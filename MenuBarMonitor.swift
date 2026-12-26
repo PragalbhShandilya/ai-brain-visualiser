@@ -104,7 +104,7 @@ struct MenuBarPresentation {
         }
         let status = freshStreaming != nil ? "Observed routed stream" :
             streaming != nil ? "Awaiting further stream progress" :
-            !routed.isEmpty ? "Awaiting model output" : s.runner.active ? "Runner active • activity only" : s.runner.available ? "No observed activity" : "Activity attribution unavailable"
+            !routed.isEmpty ? "Awaiting model output" : s.active.contains(where:{$0.model_match==false}) ? "Model mismatch • counts excluded" : s.runner.active ? "Runner active • activity only" : s.runner.available ? "No observed activity" : "Activity attribution unavailable"
         let model = safeModel + " · " + (s.provider ?? "local")
         let coverage = s.finished > 0
             ? "Final counts: \(max(0, s.finished - s.counts_missing))/\(max(0, s.finished)) routed completions"

@@ -19,9 +19,23 @@ swift test_retina.swift
 swift test_cross_level.swift
 swift test_angular.swift
 swift test_performance.swift
+swift test_motion_time.swift
+swift test_ambient_cadence.swift
+swift test_combined_pressure.swift
+swift test_accuracy_ui.swift
+swift test_four_views.swift
 "$PYTHON" -B test_runner_cadence.py
+"$PYTHON" -B test_accuracy.py
+"$PYTHON" -B test_security.py
+"$PYTHON" -B test_faults.py
+"$PYTHON" -B test_restore_disabled.py
+"$PYTHON" -B test_launcher_rollback.py
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"
 "$D/menu-test"
+swiftc MenuBarMonitor.swift test_accuracy_menu.swift -framework AppKit -o "$D/menu-accuracy"
+"$D/menu-accuracy"
+swiftc MenuBarMonitor.swift test_redirect.swift -framework AppKit -o "$D/redirect-test"
+"$PYTHON" -B test_redirect.py "$D/redirect-test"
 swiftc -typecheck prototypes/WidgetKit/UsageWidgetShared.swift prototypes/WidgetKit/UsageDesktopWidget.swift

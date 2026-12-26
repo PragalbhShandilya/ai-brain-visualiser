@@ -1,5 +1,24 @@
 # Changes
 
+## 3.0.0 beta.20 — completion and inventory reliability
+
+- Complete native and compatible API streams must have the expected terminal marker; malformed, truncated, ambiguous, unexpectedly encoded, or post-terminal application data remain unverified and do not commit exact usage counts. Valid multiline SSE remains compatible.
+- Local inventory discovery has an absolute timeout and bounded response size. Stale health snapshots become unknown/nonroutable until fresh validated inventory returns.
+- Added isolated fault tests covering cancellation, partial responses, terminal validation, absolute deadlines, recovery and no retained prompt text; four-view focus and animation regression included.
+- Default startup no longer imports ambient historical metadata; new sessions start empty.
+
+## 3.0.0 beta.19 — validation and source onboarding
+
+- Local request framing rejects ambiguous JSON, duplicate framing, unsupported content types and incomplete, slow uploads before inference routing.
+- Startup probe stays on its exact owned loopback endpoint, does not follow redirects or retain cookies, and discards unused monitor output. The local visualiser page restricts external subresources.
+- Developer source launcher checks native Apple Silicon, macOS/SDK, Python and source prerequisites; verifies a staged app before replacement, refuses to replace a running viewer, and preserves rollback backups.
+
+## 3.0.0 beta.18 — timing, accessibility and usage accuracy
+
+- Frame-rate-independent material motion and damped orbit; brief whole-path flashes stay visible under lower adaptive refresh rates. More reliable decorative idle cadence.
+- Model-identity epochs reject stale runner CPU/RSS samples. A later explicit model mismatch retracts provisional events; final reported totals remain separate. Disconnected totals are labelled last reported.
+- Native Cut/Copy/Paste/Select All and owned-window close shortcuts; wide toolbar alignment and keyboard-only camera instructions for accessibility.
+
 ## 3.0.0 beta.17 — resource-aware rendering
 
 - Adaptive rendering at native display cadence when budgets permit, with lower cadence for hidden/background/idle or observed local work under high device CPU load.

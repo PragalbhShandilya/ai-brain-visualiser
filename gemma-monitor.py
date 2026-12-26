@@ -32,8 +32,14 @@ ALLOWED_GET={"/","/api/tags","/api/ps","/api/version","/v1/models"}
 ALLOWED_POST={"/api/show","/api/chat","/api/generate","/v1/chat/completions","/v1/completions","/v1/responses"}
 INFERENCE=ALLOWED_POST-{"/api/show"}
 MAX_REQUEST=64*1024*1024
+CLIENT_READ_TIMEOUT=10.0
+CLIENT_BODY_DEADLINE=30.0
+CLIENT_WRITE_TIMEOUT=30.0
 POWER_INTERVAL=3.0
 POWER_STALE=9.0
+HEALTH_STALE=9.0
+INVENTORY_LIMIT=2*1024*1024
+STREAM_EVENT_LIMIT=8*1024*1024
 BASELINE_SAMPLES=6
 BASELINE_MAX_AGE=180.0
 ACTIVE_POWER_SAMPLES=3
@@ -56,6 +62,13 @@ def cancel_if_downstream_closes(client,upstream,finished):
 
 def number(x):
     return x if isinstance(x,(int,float)) and not isinstance(x,bool) and 0<=x<=1e18 and math.isfinite(x) else None
+def strict_json(raw):
+    def reject_constant(value):raise ValueError("non-finite JSON")
+    def finite_float(value):
+        result=float(value)
+        if not math.isfinite(result):raise ValueError("non-finite JSON")
+        return result
+    return json.loads(raw.decode("utf-8"),object_pairs_hook=_inventory.unique_object,parse_constant=reject_constant,parse_float=finite_float)
 def token_count(x):
     return x if isinstance(x,int) and not isinstance(x,bool) and 0<=x<=10**12 else None
 def seconds(value):
@@ -123,7 +136,7 @@ class Monitor:
     def __init__(self,model=None,instance_id="",display_name="AI Brain Visualiser"):
         self.model=model;self.lock=threading.RLock()
         self.instance_id=instance_id;self.display_name=display_name
-        self.connected=False;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
+        self.connected=False;self.health_sampled_at=None;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
         self.discovery_available=False;self.loaded_available=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
         self.model_digest=None;self.model_identity=("ollama:"+model+"@unverified-0") if model else None
         self.device_resources=None
@@ -131,19 +144,21 @@ class Monitor:
         self.reset_model_telemetry()
     def reset_model_telemetry(self):
         self.counter=0;self.active={};self.recent=deque(maxlen=30)
-        self.total_input=0;self.total_output=0;self.counts_missing=0;self.finished=0;self.failed=0;self.fragments=0
+        self.total_input=0;self.total_output=0;self.counts_missing=0;self.finished=0;self.failed=0;self.fragments=0;self.activity_revision=0
         self.input_reports=0;self.output_reports=0;self.cached_reports=0;self.total_cached=0;self.started=time.monotonic()
         self.runner_sampled_at=None
         self.runner=dict(available=False,found=False,cpu=None,rss_bytes=None,active=False,samples=0,observed_seconds=0.0)
         self.response_usage=dict(input=0,output=0,input_reports=0,output_reports=0,completed=0,failed=0,partial=False)
     def selected_entry(self):
         return next((row for row in self.installed if row["name"]==self.model),None)
+    def health_fresh(self):
+        return self.health_sampled_at is not None and 0<=time.monotonic()-self.health_sampled_at<=HEALTH_STALE
     def model_ready(self):
         entry=self.selected_entry()
-        return bool(self.connected and self.discovery_available and self.loaded_available and entry and entry.get("digest")==self.model_digest)
+        return bool(self.health_fresh() and self.connected and self.discovery_available and self.loaded_available and entry and entry.get("digest")==self.model_digest)
     def select_model(self,name):
         with self.lock:
-            if not self.connected or not self.discovery_available or not self.loaded_available:
+            if not self.health_fresh() or not self.connected or not self.discovery_available or not self.loaded_available:
                 return 503,"Local installed/loaded inventory unavailable. Open Ollama and try again."
             entry=next((row for row in self.installed if row["name"]==name),None) if isinstance(name,str) else None
             if not entry:return 400,"Select a confirmed installed local model. Cloud or unverified models are not routed."
@@ -220,9 +235,18 @@ class Monitor:
             reported=payload.get("model")
             if not reported and isinstance(payload.get("response"),dict):reported=payload["response"].get("model")
             if isinstance(reported,str) and reported and reported!=r["model"]:
+                if r["model_match"]:
+                    # Earlier model-less chunks were provisionally observed on
+                    # this routed model. Retract them once an explicit mismatch
+                    # is known, and invalidate UI activity baselines separately
+                    # from exact session counters and model identity epochs.
+                    self.fragments=max(0,self.fragments-r["fragments"])
+                    self.activity_revision+=1
                 r["model_match"]=False
-                r["input"]=r["output"]=r["cached"]=r["rate"]=None
-                r["live_tokens"]=r["live_packets"]=0;r["expect_live"]=False
+                r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=None
+                r["fragments"]=r["live_tokens"]=r["live_packets"]=0
+                r["first"]=r["last_progress"]=None;r["expect_live"]=False
+                r.pop("_final_usage",None)
                 return
             if not r["model_match"]:return
             # Track only the presence of payloads; never retain content, thought text or tool arguments.
@@ -311,7 +335,7 @@ class Monitor:
             self.record_responses(r);r.pop("last_progress",None);self.recent.appendleft(r)
     def set_health(self,connected,models,bridge=False,installed=None,excluded=0,loaded_known=True):
         with self.lock:
-            self.connected=connected;self.bridge=bridge
+            self.health_sampled_at=time.monotonic();self.connected=connected;self.bridge=bridge
             self.discovery_available=bool(connected and installed is not None)
             self.loaded_available=bool(connected and loaded_known)
             self.installed=installed if self.discovery_available else []
@@ -325,9 +349,15 @@ class Monitor:
                 # session epoch instead of merging different weights.
                 self.select_model(self.model)
             self.loaded=[row for row in self.all_loaded if row["name"]==self.model]
-    def runner_sample(self,found,cpu,interval,available=True,model=None,rss_bytes=None):
+            if not self.model_ready():
+                # Keep observed history but never attribute a fresh runner to
+                # an unavailable or changed local model identity.
+                self.runner.update(available=False,found=False,cpu=None,rss_bytes=None,active=False)
+                self.runner_sampled_at=None
+    def runner_sample(self,found,cpu,interval,available=True,model=None,rss_bytes=None,selection_epoch=None):
         with self.lock:
             if model is not None and model!=self.model:return
+            if selection_epoch is not None and (selection_epoch!=self.selection_epoch or (model is not None and not self.model_ready())):return
             r=self.runner;self.runner_sampled_at=time.monotonic()
             # This is the model's own CPU activity, not a token count or proof of generation.
             active=available and found and cpu is not None and cpu>=3.0
@@ -369,9 +399,11 @@ class Monitor:
             power={**self.power,"age":age}
             if age is None or age>POWER_STALE:
                 power.update(watts=None,source="unavailable")
+            health_fresh=self.health_fresh()
+            health_age=None if self.health_sampled_at is None else max(0,now-self.health_sampled_at)
             runner=dict(self.runner)
-            if self.runner_sampled_at is None or not 0<=now-self.runner_sampled_at<=5:runner.update(available=False,found=False,cpu=None,rss_bytes=None,active=False)
-            return dict(resources=self.device_resources.snapshot() if self.device_resources is not None else None,version="gemma-native-1",instance_id=self.instance_id,product_name=self.display_name,provider=self.provider,power=power,ai_power=self.ai_power.snapshot(now,self.isolated_active_model(now)),model=self.model,model_id="ollama:"+self.model if self.model else None,model_identity=self.model_identity,model_digest=self.model_digest,identity_verified=bool(self.model_digest),session_rollups=self.usage_rollups(),model_ready=self.model_ready(),selection_epoch=self.selection_epoch,installed_models=list(self.installed),discovery_available=self.discovery_available,loaded_available=self.loaded_available,excluded_models=self.excluded_models,connected=self.connected,loaded=self.loaded,bridge=self.bridge,active=active,
+            if (self.health_sampled_at is not None and not health_fresh) or self.runner_sampled_at is None or not 0<=now-self.runner_sampled_at<=5:runner.update(available=False,found=False,cpu=None,rss_bytes=None,active=False)
+            return dict(health_age=health_age,activity_revision=self.activity_revision,resources=self.device_resources.snapshot() if self.device_resources is not None else None,version="gemma-native-1",instance_id=self.instance_id,product_name=self.display_name,provider=self.provider,power=power,ai_power=self.ai_power.snapshot(now,self.isolated_active_model(now)),model=self.model,model_id="ollama:"+self.model if self.model else None,model_identity=self.model_identity,model_digest=self.model_digest,identity_verified=bool(self.model_digest),session_rollups=self.usage_rollups(),model_ready=self.model_ready(),selection_epoch=self.selection_epoch,installed_models=list(self.installed) if health_fresh else [],discovery_available=health_fresh and self.discovery_available,loaded_available=health_fresh and self.loaded_available,excluded_models=self.excluded_models if health_fresh else 0,connected=health_fresh and self.connected,loaded=self.loaded if health_fresh else [],bridge=health_fresh and self.bridge,active=active,
                         recent=list(self.recent),response_usage=dict(self.response_usage),requests=self.counter,finished=self.finished,failed=self.failed,runner=runner,
                         fragments=self.fragments,total_input=self.total_input,total_output=self.total_output,
                         counts_missing=self.counts_missing,input_reports=self.input_reports,output_reports=self.output_reports,cached_reports=self.cached_reports,total_cached=self.total_cached,uptime=now-self.started)
@@ -420,20 +452,22 @@ def runner_snapshot(model):
     except (OSError,subprocess.SubprocessError):return None
 
 def watch_runner(server):
-    previous={};then=time.monotonic();previous_model=None
+    previous={};then=time.monotonic();previous_identity=None
     while not server.stop_event.is_set():
         with server.monitor.lock:
             model=server.monitor.model if server.monitor.model_ready() else None
-        if model!=previous_model:previous={};previous_model=model
+            epoch=server.monitor.selection_epoch
+        identity=(model,epoch)
+        if identity!=previous_identity:previous={};previous_identity=identity
         current=runner_snapshot(model) if model else None;now=time.monotonic();interval=now-then
         if current is None:
-            server.monitor.runner_sample(False,None,0,False,model=model);previous={}
+            server.monitor.runner_sample(False,None,0,False,model=model,selection_epoch=epoch);previous={}
         else:
             # Compare only a continuously observed PID for the same selected model.
             shared=set(current)&set(previous)
             cpu=sum(current[p][0]-previous[p][0] for p in shared)*100/interval if shared and set(current)==set(previous) and interval>0 and all(current[p][0]>=previous[p][0] for p in shared) else None
             rss=sum(item[1] for item in current.values()) if current and all(item[1] is not None for item in current.values()) else None
-            server.monitor.runner_sample(bool(current),round(cpu,1) if cpu is not None else None,interval,model=model,rss_bytes=rss)
+            server.monitor.runner_sample(bool(current),round(cpu,1) if cpu is not None else None,interval,model=model,rss_bytes=rss,selection_epoch=epoch)
             previous=current
         then=now
         # Half-rate on confirmed idle / unavailable runner samples; direct
@@ -585,16 +619,30 @@ class OllamaProvider:
     name="ollama"
     def __init__(self,port):self.port=port
     def get(self,path,timeout=2):
-        conn=None
+        conn=None;timer=None;expired=threading.Event()
+        deadline=time.monotonic()+timeout
         try:
+            # Fixed loopback transport; never follow Location or use system proxy.
             conn=http.client.HTTPConnection("127.0.0.1",self.port,timeout=timeout)
+            conn.connect();sock=conn.sock
+            def expire():
+                expired.set()
+                if sock is not None:
+                    try:sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:pass
+            remaining=deadline-time.monotonic()
+            if remaining<=0:return None
+            timer=threading.Timer(remaining,expire);timer.daemon=True;timer.start()
             conn.request("GET",path)
             response=conn.getresponse()
-            if response.status!=200:return None
-            result=json.loads(response.read(2*1024*1024))
+            if response.status!=200 or (response.length is not None and response.length>INVENTORY_LIMIT):return None
+            body=response.read(INVENTORY_LIMIT+1)
+            if expired.is_set() or time.monotonic()>deadline or len(body)>INVENTORY_LIMIT or (response.length is not None and response.length>0):return None
+            result=strict_json(body)
             return result if isinstance(result,dict) else None
-        except (OSError,ValueError,http.client.HTTPException):return None
+        except (OSError,ValueError,http.client.HTTPException,RecursionError):return None
         finally:
+            if timer:timer.cancel()
             if conn:conn.close()
     def snapshot(self):
         version=self.get("/api/version")
@@ -632,18 +680,57 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version="HTTP/1.0"
+    def setup(self):
+        # Set an inactivity bound before BaseHTTPRequestHandler reads any
+        # request headers, not only after route selection.
+        self.request.settimeout(CLIENT_READ_TIMEOUT)
+        super().setup()
+    def read_json_body(self,limit,*,timeout=None,deadline=None):
+        lengths=self.headers.get_all("Content-Length",[])
+        if len(lengths)!=1 or not re.fullmatch(r"[0-9]{1,10}",lengths[0]) or self.headers.get_all("Transfer-Encoding",[]):
+            raise ValueError("invalid body framing")
+        size=int(lengths[0])
+        if not 0<size<=limit:raise ValueError("invalid body size")
+        self.connection.settimeout(CLIENT_READ_TIMEOUT if timeout is None else timeout)
+        expired=threading.Event()
+        def abort_slow_body():
+            expired.set()
+            try:self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:pass
+        timer=threading.Timer(CLIENT_BODY_DEADLINE if deadline is None else deadline,abort_slow_body)
+        timer.daemon=True;timer.start()
+        try:body=self.rfile.read(size)
+        finally:timer.cancel()
+        if expired.is_set() or len(body)!=size:raise ValueError("incomplete body")
+        self.connection.settimeout(CLIENT_WRITE_TIMEOUT)
+        def invalid_constant(value):raise ValueError("non-finite JSON")
+        def finite_float(value):
+            result=float(value)
+            if not math.isfinite(result):raise ValueError("non-finite JSON")
+            return result
+        # Reject ambiguous duplicates rather than validating one model field
+        # and forwarding a payload another parser can interpret differently.
+        value=json.loads(body.decode("utf-8"),object_pairs_hook=_inventory.unique_object,parse_constant=invalid_constant,parse_float=finite_float)
+        if not isinstance(value,dict):raise ValueError("expected JSON object")
+        return body,value
     def log_message(self,*args):pass
     def send_bytes(self,status,data,ctype="application/json; charset=utf-8"):
         self.send_response(status);self.send_header("Content-Type",ctype)
         self.send_header("Content-Length",str(len(data)));self.send_header("Cache-Control","no-store")
-        self.send_header("X-Content-Type-Options","nosniff");self.end_headers()
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Referrer-Policy","no-referrer")
+        if ctype.startswith("text/html"):
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'")
+            self.send_header("X-Frame-Options","DENY")
+        self.end_headers()
         if self.command!="HEAD":self.wfile.write(data)
     def error(self,status,message):
         self.send_bytes(status,json.dumps({"error":message}).encode())
     def safe(self):
         port=self.server.server_port; hosts={f"127.0.0.1:{port}",f"localhost:{port}"}
-        if self.headers.get("Host") not in hosts:return False
+        if len(self.headers.get_all("Host",[]))!=1 or self.headers.get("Host") not in hosts:return False
         # No CORS. Only command-line clients or our own origin may access the proxy.
+        if len(self.headers.get_all("Origin",[]))>1:return False
         origin=self.headers.get("Origin")
         return origin is None or origin in {"http://"+h for h in hosts}
     def do_OPTIONS(self):self.error(403,"Cross-origin access not supported")
@@ -667,11 +754,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.monitor.instance_id or self.headers.get("Origin")!=f"http://127.0.0.1:{port}" or self.headers.get("X-Observatory-Instance")!=self.server.monitor.instance_id:
                 self.error(403,"Use the app's explicit local discovery control.");return
             try:
-                if p.query or self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
-                n=int(self.headers.get("Content-Length","0"))
-                if not 0<n<=512:raise ValueError()
-                self.connection.settimeout(2)
-                query=json.loads(self.rfile.read(n),object_pairs_hook=_inventory.unique_object)
+                if p.query or self.headers.get_all("Transfer-Encoding",[]) or len(self.headers.get_all("Content-Type",[]))!=1 or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
+                _,query=self.read_json_body(512,timeout=2,deadline=2)
                 if not isinstance(query,dict) or set(query)!={"kind","origin"} or not isinstance(query["kind"],str):raise ValueError()
                 adapter=_inventory.Inventory(query["kind"],query["origin"])
                 if adapter.port in {self.server.server_port,self.server.upstream}:raise ValueError()
@@ -684,12 +768,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_bytes(200,json.dumps(result).encode());return
         if self.command=="POST" and path=="/monitor/select":
             try:
-                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
-                n=int(self.headers.get("Content-Length","0"))
-                if not 0<n<=2048:raise ValueError()
-                selection=json.loads(self.rfile.read(n))
+                if self.headers.get_all("Transfer-Encoding",[]) or len(self.headers.get_all("Content-Type",[]))!=1 or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
+                _,selection=self.read_json_body(2048,timeout=3,deadline=5)
                 if not isinstance(selection,dict) or set(selection)!={"model"}:raise ValueError()
-            except (ValueError,TypeError):
+            except (ValueError,TypeError,OSError,RecursionError):
                 self.error(400,"Expected a local model selection JSON.");return
             code,message=self.server.monitor.select_model(selection["model"])
             self.send_bytes(code,json.dumps({"message":message}).encode());return
@@ -699,15 +781,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         body=None;rid=None;strip_logprobs=False
         if self.command=="POST":
-            if self.headers.get("Transfer-Encoding"):
+            if self.headers.get_all("Transfer-Encoding",[]):
                 self.error(411,"Use a Content-Length JSON request");return
             try:
-                n=int(self.headers.get("Content-Length","0"))
-                if not 0<n<=MAX_REQUEST:raise ValueError()
-                body=self.rfile.read(n)
-                data=json.loads(body)
-                if not isinstance(data,dict):raise ValueError()
-            except (ValueError,TypeError):
+                if len(self.headers.get_all("Content-Type",[]))>1:raise ValueError()
+                body,data=self.read_json_body(MAX_REQUEST)
+            except (ValueError,TypeError,OSError,RecursionError):
                 self.error(400,"Expected JSON request body");return
             if path in INFERENCE:
                 model=data.get("model")
@@ -742,6 +821,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif isinstance(options,dict) and "include_usage" not in options:
                         options["include_usage"]=True;body=json.dumps(data).encode("utf-8")
             del data
+        self.connection.settimeout(CLIENT_WRITE_TIMEOUT)
         sent=False;ok=False;conn=None;finished=threading.Event()
         try:
             conn=http.client.HTTPConnection("127.0.0.1",self.server.upstream,timeout=300)
@@ -761,36 +841,84 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Connection","close")
             encoding=upstream.getheader("Content-Encoding")
             if encoding:self.send_header("Content-Encoding",encoding)
+            encoded=bool(encoding and encoding.strip().lower()!="identity")
             self.end_headers();sent=True; self.close_connection=True
             if self.command=="HEAD":ok=upstream.status<400;return
-            is_stream=("ndjson" in ctype or "event-stream" in ctype)
-            terminal=False
+            is_sse="event-stream" in ctype.lower()
+            is_stream=("ndjson" in ctype.lower() or is_sse)
+            terminal=False;invalid=False;done_marker=False
+            native=path in ("/api/chat","/api/generate")
+            responses=path=="/v1/responses"
+            def parse_packet(raw):
+                value=strict_json(raw)
+                if not isinstance(value,dict):raise ValueError("expected JSON object")
+                return value
+            def inspect_stream(raw):
+                nonlocal terminal,invalid,done_marker
+                clean=raw.strip()
+                if not clean:return None
+                if clean==b"[DONE]":
+                    # Compatible streaming endpoints use [DONE]. Responses
+                    # must report response.completed; an optional [DONE] after
+                    # that event is harmless. Native NDJSON uses done:true.
+                    if done_marker or native or (responses and not terminal):invalid=True
+                    elif not responses:terminal=True
+                    done_marker=True
+                    return None
+                if terminal:
+                    # Additional application data after a terminal marker is
+                    # an invalid completion. Still forward original bytes.
+                    invalid=True;return None
+                try:
+                    packet=parse_packet(clean)
+                    self.server.monitor.inspect(rid,packet)
+                    if native and packet.get("done") is True:terminal=True
+                    elif responses and packet.get("type")=="response.completed":terminal=True
+                    return packet
+                except (ValueError,TypeError,RecursionError):
+                    invalid=True;return None
             if is_stream:
+                sse_data=[];sse_size=0;sse_overflow=False
                 while True:
-                    line=upstream.readline()
+                    line=upstream.readline(STREAM_EVENT_LIMIT+1)
                     if not line:break
-                    if rid and not encoding:
-                        clean=line.strip()
-                        if clean.startswith(b"data:"):clean=clean[5:].strip()
-                        if clean==b"[DONE]":terminal=True
-                        elif clean:
-                            try:
-                                packet=json.loads(clean)
-                                self.server.monitor.inspect(rid,packet)
-                                if isinstance(packet,dict):
-                                    if packet.get("done") is True or packet.get("type")=="response.completed":terminal=True
-                                    if strip_logprobs and "logprobs" in packet:
-                                        # Native NDJSON only; SSE is never modified by native injection.
-                                        packet.pop("logprobs",None);line=json.dumps(packet,separators=(",",":"),ensure_ascii=False).encode("utf-8")+b"\n"
-                            except (ValueError,TypeError):pass
+                    if rid and not encoded:
+                        if len(line)>STREAM_EVENT_LIMIT:
+                            # Keep forwarding a giant line in bounded chunks,
+                            # but never treat its partial JSON as exact usage.
+                            invalid=True;sse_overflow=True;sse_data=[];sse_size=0
+                        elif is_sse:
+                            raw=line.rstrip(b"\r\n")
+                            if not raw:
+                                if sse_data and not sse_overflow:inspect_stream(b"\n".join(sse_data))
+                                sse_data=[];sse_size=0;sse_overflow=False
+                            elif not sse_overflow:
+                                field,_,value=raw.partition(b":")
+                                if field==b"data":
+                                    if value.startswith(b" "):value=value[1:]
+                                    sse_size+=len(value)+1
+                                    if sse_size>STREAM_EVENT_LIMIT:invalid=True;sse_overflow=True;sse_data=[];sse_size=0
+                                    else:sse_data.append(value)
+                                # SSE event/id/retry/comment/unknown fields are
+                                # not application payloads.
+                        else:
+                            packet=inspect_stream(line)
+                            if packet is not None and strip_logprobs and "logprobs" in packet:
+                                # Only explicit native enrichment modifies its
+                                # own injected token metadata.
+                                packet.pop("logprobs",None)
+                                line=json.dumps(packet,separators=(",",":"),ensure_ascii=False).encode("utf-8")+b"\n"
                     self.wfile.write(line);self.wfile.flush()
+                if rid and is_sse and sse_data:
+                    # An unterminated SSE event is not delivered as complete.
+                    invalid=True
             else:
                 data=upstream.read()
                 self.wfile.write(data);self.wfile.flush()
-                if rid and not encoding:
-                    try:self.server.monitor.inspect(rid,json.loads(data),final=True)
-                    except (ValueError,TypeError):pass
-            ok=200<=upstream.status<300 and (not rid or not is_stream or terminal)
+                if rid and not encoded:
+                    try:self.server.monitor.inspect(rid,parse_packet(data),final=True)
+                    except (ValueError,TypeError,RecursionError):invalid=True
+            ok=200<=upstream.status<300 and (not rid or (not encoded and not invalid and (not is_stream or terminal)))
         except (BrokenPipeError,ConnectionResetError):
             pass
         except (OSError,http.client.HTTPException):
@@ -813,11 +941,10 @@ def main():
     args=ap.parse_args()
     if args.model is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}",args.model):
         ap.error("Invalid local model tag.")
+    # App sessions start fresh. Do not import or pass on arbitrary ambient
+    # environment metadata; the internal handoff helper is not a startup API.
+    os.environ.pop("OBSERVATORY_RESTORE_STATE",None)
     with Server(args.port,args.upstream_port,args.model,instance_id=args.instance_id,display_name=args.display_name[:80],enrich_token_events=args.enrich_token_events) as server:
-        handoff=os.environ.pop("OBSERVATORY_RESTORE_STATE","")
-        if handoff:
-            try:server.monitor.restore_metadata(json.loads(handoff))
-            except (ValueError,TypeError):pass
         print(f"AI Brain Visualiser: http://127.0.0.1:{server.server_port}/observatory",flush=True)
         print(f"Configured clients -> 127.0.0.1:{server.server_port} -> Ollama 127.0.0.1:{server.upstream}",flush=True)
         print("Keep Terminal open. No text is logged; Ctrl+C to stop.",flush=True)

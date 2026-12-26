@@ -42,6 +42,18 @@ final class LayoutTest: NSObject, WKNavigationDelegate {
              check(el('telemetryPanel').scrollHeight>el('telemetryPanel').clientHeight&&getComputedStyle(el('telemetryPanel')).overflowY==='auto','expanded metrics should scroll within sidebar');
              check(el('resourceDetails').getClientRects().length>0&&el('deviceCPU').getClientRects().length>0&&el('runnerRSS').getClientRects().length>0,'resource controls lost');
              check(document.querySelectorAll('#fullscreenToggle').length===1&&!el('panelToggle')&&!el('headerToggle')&&!el('compactPanelToggle'),'one fullscreen control');
+             const optics=Array.from(document.querySelectorAll('.opticControls button')).map(x=>x.getBoundingClientRect());
+             check(optics.every(b=>Math.abs(b.top-optics[0].top)<=1&&b.left>=r.left&&b.right<=r.right+1),'wide optics should fit on one row');
+             check(canvas.getAttribute('aria-label').includes('arrow keys')&&canvas.getAttribute('aria-label').includes('reset zoom'),'keyboard accessibility hint missing');
+             resetView();setZoom(1);
+             const oldOrientation=JSON.stringify(orientation);
+             canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+             check(JSON.stringify(orientation)!==oldOrientation,'keyboard orbit did not move view');
+             canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'+',bubbles:true,cancelable:true}));
+             check(Math.abs(zoomTarget-1.18)<.001,'keyboard zoom did not increase');
+             canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'0',bubbles:true,cancelable:true}));
+             check(zoomTarget===1,'keyboard zoom did not reset');
+             resetView();
              window.initialCore=canvas.getBoundingClientRect().width;
              window.initialFit=brainFit(viewW,viewH).scale;
              check(el('powerWatts').textContent==='—'||el('powerNote').textContent.includes('Whole-device'),'power attribution');

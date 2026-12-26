@@ -29,7 +29,7 @@ struct TestMenuBarMonitor {
         let stalled = try show(["active":[stream.merging(["progress_age":20.0]){_,b in b}]])
         precondition(stalled.throughput == "Speed —" && stalled.status == "Awaiting further stream progress")
         let rejected = try show(["active":[stream.merging(["model_match":false]){_,b in b}],"ai_power":["watts":99.0]])
-        precondition(rejected.status == "No observed activity" && rejected.power == idle.power)
+        precondition(rejected.status == "Model mismatch • counts excluded" && rejected.power == idle.power)
         let historic = try show(["input_reports":1,"total_input":22,"finished":2,"counts_missing":1,
                                  "recent":[["status":"complete","model_match":true,"output":10,"elapsed":2.0]]])
         precondition(historic.tokens == "Input 22 · Output —" && historic.coverage.contains("1/2") && historic.throughput.contains("5.0") && historic.throughput.contains("wall"))

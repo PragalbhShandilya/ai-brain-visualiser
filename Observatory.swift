@@ -18,7 +18,15 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private let multiWindowSmoke:Bool
     private var primaryView:WKWebView? { windows.values.first(where:{$0.primary})?.view }
     private var server: Process?
-    private var diagnostics: Pipe?
+    private let probeNoRedirects = NoWidgetRedirects()
+    private lazy var probeSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest=1
+        configuration.timeoutIntervalForResource=2
+        configuration.urlCache=nil;configuration.httpCookieStorage=nil;configuration.httpShouldSetCookies=false
+        configuration.connectionProxyDictionary=[:]
+        return URLSession(configuration:configuration,delegate:probeNoRedirects,delegateQueue:nil)
+    }()
     private var stopping = false
     private var menuBarMonitor: MenuBarMonitor?
     private var menuBarToggle: NSMenuItem?
@@ -54,7 +62,42 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         quit.isEnabled = true
         sub.addItem(quit)
         root.submenu = sub
+
+        // Use AppKit's responder chain for normal text-editing operations in
+        // the key WKWebView. No clipboard contents are read by the app itself.
+        let editRoot = NSMenuItem(title:"Edit",action:nil,keyEquivalent:"")
+        let edit = NSMenu(title:"Edit")
+        for (title, selector, key) in [("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")] {
+            let item = NSMenuItem(title:title,action:NSSelectorFromString(selector),keyEquivalent:key)
+            item.target = nil
+            item.keyEquivalentModifierMask = .command
+            edit.addItem(item)
+        }
+        editRoot.submenu=edit
+        menu.addItem(editRoot)
+
+        let windowRoot = NSMenuItem(title:"Window",action:nil,keyEquivalent:"")
+        let windowMenu = NSMenu(title:"Window")
+        let close = NSMenuItem(title:"Close Window",action:#selector(closeActiveMonitorWindow),keyEquivalent:"w")
+        close.target=self
+        close.keyEquivalentModifierMask = .command
+        windowMenu.addItem(close)
+        windowRoot.submenu=windowMenu
+        menu.addItem(windowRoot)
         NSApp.mainMenu = menu
+        NSApp.windowsMenu = windowMenu
+    }
+
+    // Never close an arbitrary key window, alert, hidden window, or another
+    // application's window. The existing delegate handles last-window shutdown.
+    @objc private func closeActiveMonitorWindow() {
+        _ = closeOwnedMonitorWindow(NSApp.keyWindow)
+    }
+
+    @discardableResult private func closeOwnedMonitorWindow(_ window:NSWindow?) -> Bool {
+        guard !stopping,let window,windows[ObjectIdentifier(window)] != nil else {return false}
+        window.performClose(nil)
+        return true
     }
 
     private func prepareMenuBarMonitor() {
@@ -94,7 +137,9 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func isolatedEnvironment() -> [String:String] {
         var env=ProcessInfo.processInfo.environment
         for key in Array(env.keys) where key.hasPrefix("PYTHON") || key.hasPrefix("DYLD_") || ["VIRTUAL_ENV","CONDA_PREFIX","__PYVENV_LAUNCHER__"].contains(key) { env.removeValue(forKey:key) }
-        if releaseRuntime {env["PATH"]="/usr/bin:/bin:/usr/sbin:/sbin";env.removeValue(forKey:"OBSERVATORY_RESTORE_STATE")}
+        // Never import historical metadata from an ambient environment variable.
+        env.removeValue(forKey:"OBSERVATORY_RESTORE_STATE")
+        if releaseRuntime {env["PATH"]="/usr/bin:/bin:/usr/sbin:/sbin"}
         return env
     }
 
@@ -151,10 +196,10 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                                  "--instance-id",instanceID,"--display-name",displayName]
             process.environment=isolatedEnvironment()
             process.currentDirectoryURL = file
-            let output = Pipe()
-            process.standardOutput = output
-            process.standardError = output
-            diagnostics = output
+            // The UI never consumes stdout/stderr. Discard both to avoid
+            // deadlock on a full pipe and retaining request-related error text.
+            process.standardOutput=FileHandle.nullDevice
+            process.standardError=FileHandle.nullDevice
             process.terminationHandler = { [weak self] proc in
                 DispatchQueue.main.async {
                     guard let self = self, !self.stopping else {return}
@@ -253,10 +298,12 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         var req = URLRequest(url:origin.appendingPathComponent("monitor/state"))
         req.timeoutInterval=1
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with:req) { [weak self] data, _, _ in
+        let expectedURL=req.url
+        probeSession.dataTask(with:req) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 guard let self=self, !self.stopping, let proc=self.server, proc.isRunning else {return}
-                if let data=data,
+                if error==nil,let http=response as? HTTPURLResponse,http.statusCode==200,http.url==expectedURL,
+                   let data=data,
                    let obj=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],
                    obj["version"] as? String == "gemma-native-1",
                    obj["instance_id"] as? String == self.instanceID {
@@ -278,6 +325,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         guard !stopping else {return}
         stopping=true
         newWindowItem?.isEnabled=false
+        probeSession.invalidateAndCancel()
         stopMenuBarMonitor()
         if let child=server, child.isRunning {child.terminate();child.waitUntilExit()}
         if smokeMode {fputs("SMOKE FAIL: \(message)\n",stderr);exit(1)}
@@ -322,6 +370,17 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func finishMultiWindowSmoke() {
         guard let primary=windows.values.first(where:{$0.primary}),let child=server,child.isRunning,
               windows.count==1 else {fail("Missing owned primary monitor");return}
+        // Verify real menu action wiring without touching the system clipboard.
+        guard let edit=NSApp.mainMenu?.item(withTitle:"Edit")?.submenu,
+              let close=NSApp.windowsMenu?.item(withTitle:"Close Window"),
+              close.action == #selector(closeActiveMonitorWindow),
+              close.keyEquivalent == "w",close.keyEquivalentModifierMask == .command,
+              close.target === self,!closeOwnedMonitorWindow(nil) else {fail("Keyboard menu wiring or scope failed");return}
+        for (title,selector,key) in [("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")] {
+            guard let item=edit.item(withTitle:title),item.target==nil,
+                  item.action==NSSelectorFromString(selector),item.keyEquivalent==key,
+                  item.keyEquivalentModifierMask == .command else {fail("Edit responder wiring failed: \(title)");return}
+        }
         let pid=child.processIdentifier
         let secondary=makeMonitorWindow(primary:false,show:false)
         DispatchQueue.main.asyncAfter(deadline:.now()+2.0){[weak self] in
@@ -331,7 +390,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 guard error==nil,result as? String=="[\"ultron\",true,1.5,false,true,false]" else {self.fail("Primary camera state not available");return}
                 secondary.view.evaluateJavaScript("JSON.stringify([visualMode,fullScreen,zoomTarget,location.search,secondaryWindow,el('windowFocusSection').hidden,el('modelSelect').disabled,el('connectDetails').hidden,el('otherDiscovery').hidden])"){result,error in
                     guard error==nil,result as? String=="[\"jarvis\",false,1,\"?view=secondary\",true,false,true,true,true]" else {self.fail("Additional window state not independent: \(String(describing:result))");return}
-                    primary.window.close()
+                    guard self.closeOwnedMonitorWindow(primary.window) else {self.fail("Could not close primary owned window");return}
                     guard self.windows.count==1,self.server?.processIdentifier==pid,self.server?.isRunning==true,
                           self.applicationShouldTerminateAfterLastWindowClosed(NSApp) else {self.fail("Closing primary terminated shared monitor");return}
                     secondary.view.evaluateJavaScript("typeof render==='function'"){result,error in
@@ -340,10 +399,10 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                         // window after the original primary is closed.
                         let replacement=self.makeMonitorWindow(primary:true,show:false)
                         guard self.windows.count==2,self.server?.processIdentifier==pid else {self.fail("Replacement primary started another monitor");return}
-                        replacement.window.close()
+                        guard self.closeOwnedMonitorWindow(replacement.window) else {self.fail("Could not close replacement owned window");return}
                         guard self.windows.count==1,child.isRunning else {self.fail("Closing replacement ended active monitor");return}
                         self.multiWindowSmokeCompleted=true
-                        secondary.window.close()
+                        guard self.closeOwnedMonitorWindow(secondary.window) else {self.fail("Could not close last owned window");return}
                     }
                 }
             }
@@ -405,6 +464,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func applicationWillTerminate(_ notification:Notification) {
         stopping=true
         newWindowItem?.isEnabled=false
+        probeSession.invalidateAndCancel()
         stopMenuBarMonitor()
         if let child=server,child.isRunning {child.terminate();child.waitUntilExit()}
         if multiWindowSmoke {

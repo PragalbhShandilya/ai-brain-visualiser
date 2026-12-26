@@ -358,10 +358,13 @@ header[hidden]{display:none!important}
  /* Prevent long resource numbers from being ellipsized. */
  #deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:17px;line-height:1.25;white-space:normal;overflow:visible;overflow-wrap:anywhere;word-break:normal}
  @media(max-width:720px){#deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:16px}}
+ /* A wide stage can fit all optical controls on a single compact row.
+    Retain the existing narrow-stage wrapping and fitting rules. */
+ @media(min-width:971px){.opticControls{max-width:400px}}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
-<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick for free 360-degree rotation, scroll to orbit, or click a schematic node to stop and inspect."></canvas>
+<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, zero to reset zoom, and Escape to stop motion or exit Full Screen."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
@@ -438,10 +441,10 @@ function ambientFlash(now){
   // pairs before skipping this flash rather than inventing a short chord.
   let path=[];
   for(let attempt=0;attempt<4;attempt++){
-   const candidate=chooseRoute(geom,ambientRandom,false);
+   const candidate=chooseRoute(geom,ambientRandom,false,true);
    if(candidate.length<3||candidate.length>64)continue;
    if(!path.length)path=candidate;
-   if(candidate.length>=10&&candidate.length<=54){path=candidate;break;}
+   if(candidate.length>=(visualMode==="jarvis"?18:10)&&candidate.length<=54){path=candidate;break;}
   }
   if(path.length)ambientSignal={path,start:now,life:940+ambientRandom()*160,power:.48+ambientRandom()*.10};
  }
@@ -863,9 +866,10 @@ function sampleCrossEndpoints(g,rnd){
  const toLayer=choices[Math.floor(rnd()*choices.length)],a=group.byLayer.get(fromLayer),b=group.byLayer.get(toLayer);
  return [a[Math.floor(rnd()*a.length)],b[Math.floor(rnd()*b.length)]];
 }
-function chooseRoute(g,rnd,long){
+function chooseRoute(g,rnd,long,ambient=false){
  const r=g.routing;if(!r.total)return [];
  const organic=g===geometries.ultron;
+ const boundedAmbient=ambient&&!organic;let ambientFallback=[];
  const pool=organic?(g.routePools||(g.routePools={short:{routes:[],cursor:0,last:-1},long:{routes:[],cursor:0,last:-1}}))[long?"long":"short"]:null;
  const pooled=()=>{
   if(!pool||!pool.routes.length)return [];
@@ -878,13 +882,20 @@ function chooseRoute(g,rnd,long){
  if(pool&&pool.routes.length>=8&&rnd()<.65)return pooled();
  if(!organic)refreshJarvisBridges(g,motionClock);
  for(let tries=0;tries<(pool&&pool.routes.length>=8?4:8);tries++){
-  const cross=!organic&&rnd()<.50?sampleCrossEndpoints(g,rnd):null;
+  const cross=!organic&&rnd()<(boundedAmbient?.15:.50)?sampleCrossEndpoints(g,rnd):null;
   const group=cross?null:r.groups[sampleCDF(r.cdf,r.total,rnd)];
   const from=cross?cross[0]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=routePosition(g,from);
   const to=cross?cross[1]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=routePosition(g,to);
   if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(organic?(long?1.05:.65):(long?.72:.38)))continue;
   const path=routeShortest(g,from,to);
   if(path.length>=(long?8:5)&&path.reduce((sum,h)=>sum+h.edge.arcLength,0)>=(organic?(long?3.5:2.25):(long?1.0:.52))){
+   // Ambient is a single bounded flash. Reject oversized endpoint pairs
+   // before returning from the search, rather than repeatedly scheduling
+   // an impossible candidate and missing the user's intended idle cadence.
+   if(boundedAmbient){
+    if(path.length>64)continue;
+    if(path.length<18){if(!ambientFallback.length)ambientFallback=path;continue;}
+   }
    if(pool){
     const first=path[0].from,last=path[path.length-1].to;
     const already=pool.routes.findIndex(p=>p[0].from===first&&p[p.length-1].to===last);
@@ -894,7 +905,7 @@ function chooseRoute(g,rnd,long){
    return path;
   }
  }
- return pooled();
+ return boundedAmbient?ambientFallback:pooled();
 }
 const geometries={jarvis:buildJarvis(),ultron:buildUltron()};
 for(const g of Object.values(geometries)){
@@ -1078,8 +1089,10 @@ function dischargeEnvelope(age,life,strikes){
  let peak=0;
  for(const stroke of strikes||[{at:0,power:1,decay:100}]){
    const elapsed=age-stroke.at;if(elapsed<0)continue;
-   const rise=reduceMotion?Math.min(1,(elapsed+8)/60):Math.min(1,(elapsed+3)/17);
-   const decay=Math.exp(-elapsed/stroke.decay);
+   // A brief flat peak survives a 30Hz render budget regardless of
+   // phase. The whole route still flashes at the same physical instant.
+   const rise=reduceMotion?Math.min(1,(elapsed+8)/60):Math.min(1,elapsed/12);
+   const decay=Math.exp(-(reduceMotion?elapsed:Math.max(0,elapsed-50))/stroke.decay);
    peak=Math.max(peak,stroke.power*rise*decay);
  }
  return peak*Math.pow(Math.max(0,1-age/life),.30);
@@ -1398,13 +1411,21 @@ function frame(now){
  const interval=paceInterval(idle,!!drag||Math.hypot(...angularVelocity)>=.08);
  if(!frameDue(now,interval)){scheduleFrame();return;}
  const renderStart=renderCostClock();
- const dt=Math.min(45,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
+ // Normal 20–120Hz frame intervals use true elapsed time; bound a
+ // suspended or badly delayed frame so the camera never jumps.
+ const dt=Math.min(100,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
  zoomLevel+=(zoomTarget-zoomLevel)*(1-Math.exp(-dt/110));if(Math.abs(zoomTarget-zoomLevel)<.001)zoomLevel=zoomTarget;
  const fit=brainFit(w,h),cx=fit.cx,cy=fit.cy,scale=fit.scale*zoomLevel,p=palettes[visualMode];
  autoOrbit=false;
  if(!drag){
   const speed=Math.hypot(...angularVelocity);
-  if(speed>.025){const seconds=dt/1000;applyRotation(qAxis(angularVelocity,speed*seconds));const damping=Math.exp(-(visualMode==="jarvis"?1.08:.72)*seconds);angularVelocity=angularVelocity.map(v=>v*damping);}
+  if(speed>.025){
+   const seconds=dt/1000,lambda=visualMode==="jarvis"?1.08:.72,damping=Math.exp(-lambda*seconds);
+   // Exact integral of exponentially damped angular speed. A flick travels
+   // the same angular distance at 30Hz as 120Hz, instead of overshooting.
+   applyRotation(qAxis(angularVelocity,speed*(-Math.expm1(-lambda*seconds))/lambda));
+   angularVelocity=angularVelocity.map(v=>v*damping);
+  }
   else{
    angularVelocity=[0,0,0];
    if(!reduceMotion&&selected<0&&now-lastOrbitInput>2200){
@@ -1634,7 +1655,7 @@ function projectWindowFocus(s){
   response_usage:{input:isResponses?(input||0):0,output:isResponses?(output||0):0,input_reports:isResponses&&input!==null?1:0,output_reports:isResponses&&output!==null?1:0,partial:false}
  };
 }
-let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSelectionEpoch=null;
+let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSelectionEpoch=null,knownActivityRevision=null;
 let savedLocalModel=null;try{savedLocalModel=localStorage.getItem("observatoryLocalModel")}catch(e){}
 async function requestModelSelection(model,save=true){
  if(secondaryWindow||!model||selectionChanging)return;
@@ -1685,6 +1706,7 @@ function renderInventory(s){
  // Leave older development fixtures compatible; production always sends inventory.
  if(!Array.isArray(s.installed_models))return;
  const inventory=s.installed_models,ready=!!s.model_ready,select=el("modelSelect");
+ const validActive=s.active.filter(row=>row.model_match!==false),mismatched=s.active.some(row=>row.model_match===false);
  document.documentElement.dataset.modelReady=ready&&s.identity_verified!==false&&!s.excluded_models?"yes":"no";
  const sig=JSON.stringify([s.model,inventory.map(row=>[row.name,row.loaded])]);
  if(sig!==inventorySignature){
@@ -1709,12 +1731,12 @@ function renderInventory(s){
   else if(s.loaded_available===false)set("modelSetupNote","Loaded-model inventory unavailable. Exact routing is disabled."+excluded);
   else if(!ready)set("modelSetupNote","Previous model is unavailable. Select a confirmed installed local model."+excluded);
   else {
-   const progress=s.active.some(row=>typeof row.progress_age==="number"&&row.progress_age>=0&&row.progress_age<3&&((row.fragments||0)>0||(row.live_packets||0)>0));
-   const phase=progress?"Streaming":s.active.length?"Waiting for output":s.runner?.active?"Activity only":s.loaded?.length?"Loaded · idle":s.loaded_available===false?"Load state unknown":"Installed";
+   const progress=validActive.some(row=>typeof row.progress_age==="number"&&row.progress_age>=0&&row.progress_age<3&&((row.fragments||0)>0||(row.live_packets||0)>0));
+   const phase=progress?"Streaming":validActive.length?"Waiting for output":mismatched?"Model mismatch":s.runner?.active?"Activity only":s.loaded?.length?"Loaded · idle":s.loaded_available===false?"Load state unknown":"Installed";
    set("modelSetupNote",phase+" · "+inventory.length+" local model(s)"+excluded+(s.identity_verified===false?" · weight identity unverified (digest unavailable)":""));
   }
  }
- set("routeCoverage",!ready?"Token counts unavailable":s.active.length?"Counts reported on completion":s.finished?"Routed counts only":"Connect a client for token counts");
+ set("routeCoverage",!ready?"Token counts unavailable":validActive.length?"Counts reported on completion":mismatched?"Model mismatch · counts excluded":s.finished?"Routed counts only":"Connect a client for token counts");
  const rollups=Array.isArray(s.session_rollups)?s.session_rollups:[];
  const inputs=rollups.filter(row=>typeof row.input==="number"),outputs=rollups.filter(row=>typeof row.output==="number");
  set("allModelUsage","All local sessions · "+(inputs.length?count(inputs.reduce((a,r)=>a+r.input,0)):"—")+" input / "+(outputs.length?count(outputs.reduce((a,r)=>a+r.output,0)):"—")+" output · reported only");
@@ -1728,12 +1750,14 @@ function render(s){
  updateRenderPressure(s);
  renderInventory(s);
  s=projectWindowFocus(s);
+ set("scopeTotalLabel",(s.connected?"Reported tokens":"Last reported tokens")+" — "+(secondaryWindow&&windowFocus?"request":"session"));
  const runner=s.runner||{},autoActive=!!runner.active,matchingActive=s.active.filter(r=>r.model_match!==false);
  renderPower(s.power);renderAIPower(s.ai_power);renderResources(s.resources,runner);
  // A fresh window or restart establishes a baseline; old accumulated usage
  // is not newly generated activity. Only very recent actual progress may
  // light the initial observation bucket, regardless of the historic total.
- const newEpoch=knownFragments===null||s.fragments<knownFragments||(knownRequests!==null&&s.requests<knownRequests)||(knownSelectionEpoch!==null&&s.selection_epoch!==knownSelectionEpoch);
+ const activityRevision=s.activity_revision??0;
+ const newEpoch=knownFragments===null||s.fragments<knownFragments||(knownRequests!==null&&s.requests<knownRequests)||(knownSelectionEpoch!==null&&s.selection_epoch!==knownSelectionEpoch)||(knownActivityRevision!==null&&activityRevision!==knownActivityRevision);
  if(newEpoch&&knownFragments!==null)resetActivity();
  const currentLive=new Map(),liveDelta=matchingActive.reduce((sum,r)=>{
   const v=Number.isFinite(r.live_tokens)&&r.live_tokens>=0?r.live_tokens:0;
@@ -1747,13 +1771,14 @@ function render(s){
  else if(autoActive&&(newEpoch||knownRunnerSamples===null||runner.samples>knownRunnerSamples)){recordActivity(observedNow,1);addPulse(Math.min(1.3,.45+(runner.cpu||0)/95));}
  showActivity(observedNow);
  targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
- knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;liveTokenSnapshots=currentLive;
+ knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;knownActivityRevision=activityRevision;liveTokenSnapshots=currentLive;
  set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
  set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");
  set("runnerNote",!runner.available?"Automatic detection unavailable":!runner.found?"Runner attribution unavailable · exact model tag not visible":autoActive?"Selected model runner working · activity-only":"Selected model runner detected · idle");
  const runningRows=matchingActive;
  const streamingRows=runningRows.filter(r=>(r.fragments||r.live_packets)>0).sort((a,b)=>(a.progress_age??999999)-(b.progress_age??999999));
- const row=streamingRows[0]||runningRows[0]||s.recent[0];
+ const mismatched=s.active.filter(r=>r.model_match===false);
+ const row=streamingRows[0]||runningRows[0]||mismatched[0]||s.recent[0];
  const responses=runningRows.filter(r=>r.endpoint==="/v1/responses"),recentResponses=s.recent.filter(r=>r.endpoint==="/v1/responses"&&r.status==="complete");
  const responseUsage=s.response_usage||{input:recentResponses.reduce((a,r)=>a+(r.input||0),0),output:recentResponses.reduce((a,r)=>a+(r.output||0),0),completed:recentResponses.length,partial:true};
  const reported=(name)=>typeof responseUsage[name+"_reports"]==="number"?responseUsage[name+"_reports"]>0:typeof responseUsage[name]==="number"&&responseUsage[name]>0;
@@ -1763,11 +1788,12 @@ function render(s){
  set("responsesLive",responses.length?(count(responseFragments)+" live stream events"+(waiting?" · "+waiting+" awaiting output":"")+" · final tokens on completion"):"No active Responses stream.");
  function clientName(r){return r?.endpoint==="/v1/responses"?"Codex / Responses API":r?.client||"—";}
  const freshStreaming=streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5);
- status(freshStreaming?"Streaming":s.active.length?"Waiting for output":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",s.active.length||autoActive?"active":s.connected?"done":"error");
+ status(freshStreaming?"Streaming":runningRows.length?"Waiting for output":mismatched.length?"Model mismatch":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",runningRows.length||autoActive&&!mismatched.length?"active":mismatched.length||!s.connected?"error":"done");
+ if(mismatched.length&&!runningRows.length)set("routeCoverage","Model mismatch · counts excluded");
  set("origin",(s.model||"No model selected")+" · "+(s.connected?"Ollama connected":"waiting for Ollama"));
  set("bridgeNote",s.bridge?"An existing opt-in local bridge was detected. Only explicitly monitored requests provide exact counts.":"Choose a confirmed installed local model and use the optional endpoint below. Direct clients may bypass exact token reporting.");
- set("mode",streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5)?"Streaming":s.active.length?"Waiting for output":autoActive?"Activity only":"No observed activity");
- set("active",count(s.active.length));set("fragments",count(s.fragments));set("elapsed",fmt(row?.elapsed,1));set("first",fmt(row?.first));
+ set("mode",streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5)?"Streaming":runningRows.length?"Waiting for output":mismatched.length?"Model mismatch":autoActive?"Activity only":"No observed activity");
+ set("active",count(runningRows.length));set("fragments",count(s.fragments));set("elapsed",fmt(row?.elapsed,1));set("first",fmt(row?.first));
  const running=runningRows.length>0, live=running?liveCount(row):null;
  set("inputTokens",count(row?.input));set("inputNote",row?.input==null?(running?"Awaiting final API count":"Not reported"):"API reported");
  set("outputLabel",running?(live!==null?"Live token events":"Live stream events"):"Final output tokens");
@@ -1782,7 +1808,7 @@ function render(s){
  set("rateNote",running?(live===null?"Not a token rate":"Observed token-event rate"):finalRate.note);
  set("load",fmt(row?.load));set("finished",count(s.finished));
  set("totalIn",s.input_reports?count(s.total_input):"—");set("totalOut",s.output_reports?count(s.total_output):"—");set("total",s.input_reports||s.output_reports?count(s.total_input+s.total_output):"—");set("totalCached",s.cached_reports?count(s.total_cached):"—");set("missing",count(s.counts_missing));
- set("statsNote",row?clientName(row)+" · "+row.endpoint+" · "+(row.status||(row.fragments||row.live_packets?"streaming":"awaiting first output")):"No token-reporting local calls yet. Automatic selected-runner activity is monitored separately.");
+ set("statsNote",row?clientName(row)+" · "+row.endpoint+" · "+(row.model_match===false?"model mismatch":row.status||(row.fragments||row.live_packets?"streaming":"awaiting first output")):"No token-reporting local calls yet. Automatic selected-runner activity is monitored separately.");
  set("models",s.loaded_available===false?"Loaded model state unavailable.":s.loaded.length?"Loaded: "+s.loaded.map(m=>m.name+(m.vram!==null?" · "+(m.vram/1e9).toFixed(1)+" GB VRAM":"")).join(" | "):"Selected model not loaded.");
  set("summary",s.requests+" token-routed · "+s.failed+" incomplete/error · "+s.counts_missing+" with missing usage. Totals include reported counts only.");
  // Reuse the visible rows. Most polls change only elapsed time and live counts.
@@ -1803,8 +1829,8 @@ function render(s){
     for(let j=0;j<7;j++)tr.append(document.createElement("td"));
     body.append(tr);
    }
-   const output=r.status?count(r.output):liveCount(r)==null?count(r.fragments)+" events":count(liveCount(r))+" live";
-   const values=[r.id,clientName(r),r.endpoint,r.status||(r.fragments||r.live_packets?"streaming":"awaiting output"),count(r.input),output,fmt(r.elapsed,1)];
+   const output=r.model_match===false?"—":r.status?count(r.output):liveCount(r)==null?count(r.fragments)+" events":count(liveCount(r))+" live";
+   const values=[r.id,clientName(r),r.endpoint,r.model_match===false?"model mismatch":r.status||(r.fragments||r.live_packets?"streaming":"awaiting output"),count(r.input),output,fmt(r.elapsed,1)];
    values.forEach((value,j)=>updateText(tr.children[j],value));
   });
  }
@@ -1818,12 +1844,13 @@ function monitorDisconnected(){
  document.documentElement.dataset.modelReady="no";
  ownInstance="";clearOtherDiscovery("Local monitor disconnected. Discover again when it reconnects.");
  resetActivity();
- knownFragments=knownRequests=knownRunnerSamples=knownSelectionEpoch=null;
+ knownFragments=knownRequests=knownRunnerSamples=knownSelectionEpoch=knownActivityRevision=null;
  liveTokenSnapshots.clear();
  showActivity(performance.now());
  status("Monitor disconnected","error");
  set("origin","Reconnecting to local monitor.");
  set("mode","LAST KNOWN VALUES");
+ set("scopeTotalLabel","Last reported tokens — "+(secondaryWindow&&windowFocus?"request":"session"));
  for(const id of ["active","runnerCPU","rate","liveSession","responsesLive","runnerNote","bridgeNote"])set(id,"—");
  renderPower(null);renderAIPower(null);renderResources(null,null);
  set("statsNote","Showing the last received snapshot.");

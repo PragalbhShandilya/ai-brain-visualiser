@@ -14,18 +14,41 @@ A local AI usage tracker and interactive brain visualizer for Apple Silicon Macs
 
 This is a free MIT-licensed **source release**. A signed, notarized macOS download is planned for later; no downloadable binary is being published yet.
 
-To build and use the application locally:
+### Build and open on your Mac
 
-1. Install or open [Ollama for Mac](https://ollama.com/download/mac) with a locally downloaded model.
-2. Install Apple's Xcode Command Line Tools (`xcode-select --install`) and Python 3.9 or later. Make sure `python3` in your terminal is the installed Python.
-3. Clone or download this repository, open its folder in Terminal, then run:
+No paid Apple Developer membership, Homebrew or separate Python packages are required. This compiles an app locally from source; it is not a prebuilt download.
+
+1. Open Terminal and run `xcode-select --install` if Apple's [Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) are not already installed. Accept the system installer and wait for it to finish.
+2. Install a currently supported native Python for Mac from [python.org](https://www.python.org/downloads/macos/). The source requires Python 3.9+, but older unsupported versions are not recommended. Open a fresh Terminal window and check:
 
    ```sh
+   uname -m
+   python3 --version
+   ```
+
+   Architecture should be `arm64`. Python should report 3.9 or newer.
+3. Clone the public repository and build:
+
+   ```sh
+   git clone https://github.com/PragalbhShandilya/ai-brain-visualiser.git
+   cd ai-brain-visualiser
    bash "./Open Observatory.command"
    ```
 
-   The developer launcher compiles a native app in that folder and opens it. Future launches can use **AI Brain Visualiser Developer.app** in Finder. The locally compiled developer app uses your installed Python.
-4. Choose a verified installed Ollama model. To collect API-reported tokens, follow the **Connect token tracking** section to explicitly connect your compatible client.
+   Alternatively, click **Code → Download ZIP** on GitHub, extract the complete source folder, and open Terminal in that extracted folder before running the same `bash` command. (Type `cd ` then drag the extracted folder from Finder into Terminal, then press Enter.) Keep the folder in a writable location such as Documents, not a disk image.
+4. The launcher builds and opens **AI Brain Visualiser Developer.app** in the source folder. Double-click that app in Finder for subsequent launches; keep your installed Python. If using a custom Python environment, Finder may not inherit its Terminal path; use the official Python installer or a supported Homebrew Python path if detection fails.
+5. Install/open [Ollama for Mac](https://ollama.com/download/mac) separately and choose a confirmed locally installed model. For API-reported tokens, follow the app’s optional **Connect token tracking** instructions for a compatible client. Without Ollama or routed usage, relevant metrics may be unknown.
+
+### Upgrade an existing source build
+
+Quit AI Brain Visualiser and Observatory viewers before an upgrade, so they do not compete for the same loopback monitor port. In your cloned repository:
+
+```sh
+git pull --ff-only
+bash "./Open Observatory.command"
+```
+
+If Git reports a conflict or local changes, stop and preserve them; don't reset the repository. If you downloaded a ZIP, extract the newer source into a separate folder instead. The launcher verifies the staged app before replacing an existing build, keeps a uniquely named previous app backup, and prints its location. Old backups are not deleted automatically.
 
 The app does not automatically restart Ollama, download models, change global configuration or send prompts.
 
@@ -69,7 +92,7 @@ Monitoring uses local loopback connections. The app retains session metadata in 
 
 ## Verification for contributors
 
-Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The manual GitHub source-check workflow runs the same source-only checks; it does not package or publish binaries. The native WebKit fixture requires a local macOS window environment:
+Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The manual GitHub source-check workflow runs deterministic source checks and does not package or publish binaries. The native WebKit fixture requires a local macOS window environment; it is not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
@@ -85,13 +108,23 @@ swift test_retina.swift
 swift test_cross_level.swift
 swift test_angular.swift
 swift test_performance.swift
+swift test_motion_time.swift
+swift test_ambient_cadence.swift
+swift test_combined_pressure.swift
+swift test_accuracy_ui.swift
+swift test_four_views.swift
 python3 -B test_runner_cadence.py
+python3 -B test_accuracy.py
+python3 -B test_security.py
+python3 -B test_faults.py
+python3 -B test_restore_disabled.py
+python3 -B test_launcher_rollback.py
 python3 -B test-native-ui.py
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o /tmp/ai-brain-menu-test
 /tmp/ai-brain-menu-test
 ```
 
-For advanced local packaging, a **clean Git checkout**, Apple Silicon macOS, Xcode CLI/SDK and Python 3.14+ are required. `python3 build-release.py` produces a private, ad-hoc-signed, non-notarized beta archive and checksum in `dist/` (not for public distribution). It downloads only the pinned runtime assets, verifies hashes, includes project and third-party notices, and embeds the source commit. To verify that locally built package, run `python3 test-release.py dist/ai-brain-visualiser-3.0.0-beta.17-macos-arm64.zip`. No automatic release publishing or signing enrollment is performed. See [release checklist](RELEASING.md), [privacy](PRIVACY.md) and [security](SECURITY.md).
+For advanced private packaging and release-manager verification, see [release checklist](RELEASING.md). No prebuilt binary is available through this source release. See [privacy](PRIVACY.md) and [security](SECURITY.md).
 
 ## Project
 
