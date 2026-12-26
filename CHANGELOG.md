@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.21 — experimental llama.cpp metrics
+
+- Explicit opt-in read-only `/metrics` polling for a trusted local llama.cpp server. Separate server-scope processed input (excluding cached tokens), output, active/queued requests and reported average throughput. No routing or inference.
+- Baseline/gap/reset/disconnect remains unknown until consecutive valid samples; hidden windows pause and resume with a fresh baseline. Stop or origin/provider changes abort pending work. Ollama exact usage, request history and animation are unaffected.
+- Native LM Studio discovery accepts documented nullable format, without inferring generation or locality. Added strict parser, app-owned endpoint and native WebKit isolation tests.
+
 ## 3.0.0 beta.20 — completion and inventory reliability
 
 - Complete native and compatible API streams must have the expected terminal marker; malformed, truncated, ambiguous, unexpectedly encoded, or post-terminal application data remain unverified and do not commit exact usage counts. Valid multiline SSE remains compatible.

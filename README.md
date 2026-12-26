@@ -8,7 +8,7 @@ A local AI usage tracker and interactive brain visualizer for Apple Silicon Macs
 
 *Actual beta.20 app renderer with simulated sample telemetry. No model inference or user data; neural visuals are illustrative. Idle glows are decorative, not inference.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
-**[Get the v3.0.0-beta.20 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.20)** — download Source code (zip), then build using the steps below.
+**[Get the v3.0.0-beta.20 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.20)** — download Source code (zip), then build using the steps below. The `main` branch may contain newer development changes.
 
 ## Getting started — source release
 
@@ -65,6 +65,7 @@ The app does not automatically restart Ollama, download models, change global co
 | CPU, RAM, network | Mac-wide CPU, estimated resident RAM and device receive/send rates |
 | Matched runner | CPU and resident memory when a local model's runner can be attributed |
 | Estimated AI power | Conditional device-draw uplift above a stable idle baseline; not directly measured model power |
+| llama.cpp (experimental) | Read-only server-level processed counters, active/queued requests and reported average throughput from an explicitly enabled metrics endpoint |
 
 Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
@@ -91,13 +92,19 @@ After a successful, compatible routed request finishes, the API-reported input/o
 ## Supported models and limitations
 
 - **Ollama:** tracks confirmed, installed local models supported by Ollama. Cloud or ambiguous models are not routed.
-- **Other runtimes:** experimental, read-only discovery from a trusted loopback LM Studio or OpenAI-compatible endpoint. Usage tracking and routing are Ollama-only for now.
+- **Other runtimes:** experimental, read-only discovery from trusted loopback LM Studio and OpenAI-compatible endpoints. Native LM Studio loaded indications are reported loading state, not proof of generation. Optional llama.cpp metrics are server-level only. Exact routed usage and the brain/request history remain Ollama-only.
 - **Token counts:** exact where the API reports final usage for a routed request. Other local clients may show activity without counts. Live stream events are not exact token counts.
 - **Resources:** CPU, RAM and network are device-wide. RAM is an estimate (active, wired and physical compressor pages). Network rates cover en interfaces, excluding loopback and tunnels. Attributed runner RSS may include shared pages; it is not the model weight or GPU allocation.
 - **Power:** estimated incremental device draw is available only when a reliable idle/active comparison is possible. Other workloads may contribute. Device power is shown separately, not wall-socket power.
 - **Graphics:** the brain is an illustrative activity visualizer, not an inspection of model internals.
 
 Unavailable or stale measurements are displayed as unknown, not invented values.
+
+## Experimental llama.cpp server metrics
+
+If your own trusted local llama.cpp server already exposes its [optional `/metrics` exporter](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md#get-metrics-prometheus-compatible-metrics-exporter), choose **llama.cpp metrics** under Other runtimes, enter its explicit HTTP loopback origin (for example `http://127.0.0.1:8080`), and select **Start metrics**. Stop metrics whenever you finish; changing origin or provider stops the poll. Hidden windows pause polling and resume with a fresh baseline.
+
+The panel shows server processed input (excluding cached input) and output since a fresh baseline, active/queued requests and reported server-average generation speed. It is not per-model, per-request, billed or full prompt-token usage. The first sample, a counter reset, a sampling gap or reconnect establishes a fresh baseline; differences are unavailable until the next valid adjacent sample. A genuine unchanged counter then appears as zero. The app does not enable metrics, start a server, load models, send inference, scan ports or query request slots. Authenticated, router configurations requiring a model query, and unavailable metrics are not supported. Use only a trusted loopback endpoint; the server's model execution locality is not independently verified.
 
 ## Privacy
 
@@ -116,12 +123,16 @@ For reproducible issues, include the source tag/commit, macOS version, Apple Sil
 
 ## Verification for contributors
 
-Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The manual GitHub source-check workflow runs deterministic source checks and does not package or publish binaries. The native WebKit fixture requires a local macOS window environment; it is not included in the hosted source-only workflow:
+Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The manual GitHub source-check workflow runs deterministic source checks and does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py` and `test_llama_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
 python3 -B test_monitor.py
 python3 -B test_discovery_endpoint.py
+python3 -B test_llama_metrics.py
+python3 -B test_llama_endpoint.py
+swift test_llama_ui.swift
+swift test_llama_webkit.swift
 swift test_animation.swift
 swift test_shortest.swift
 swift test_focus.swift

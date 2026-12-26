@@ -250,7 +250,8 @@ header[hidden]{display:none!important}
  .disclosure .history .tablewrap{max-height:145px}
  @media(max-width:720px){.disclosure{padding:8px}}
  #windowFocusSection{display:flex;flex-direction:column;gap:5px}
- #windowFocusSection[hidden],#connectDetails[hidden],#otherDiscovery[hidden]{display:none!important}
+ #llamaMetrics .metric strong{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ #llamaMetrics[hidden],#windowFocusSection[hidden],#connectDetails[hidden],#otherDiscovery[hidden]{display:none!important}
  /* Restore the original cinematic instrument character without restoring old chrome. */
  :root{
   --ui-font:ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -400,12 +401,20 @@ header[hidden]{display:none!important}
 <section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
 <section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
- <p class="smallNote">Read-only discovery. Usage tracking is Ollama-only.</p>
- <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="openai-compatible">OpenAI-compatible API</option></select>
+ <p class="smallNote">Read-only discovery and optional llama.cpp server metrics.</p>
+ <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
  <label for="inventoryOrigin">Trusted loopback origin</label><input id="inventoryOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <button id="inventoryQuery">Discover models</button>
  <p class="smallNote" id="inventoryStatus" role="status">Enter a trusted local origin to discover models. No scan.</p>
  <ul class="inventoryList" id="inventoryResults"></ul>
+ <section id="llamaMetrics" aria-label="llama.cpp server metrics" hidden>
+ <div class="sectionLabel">Server processed since baseline</div><div class="metrics mini">
+ <div class="metric"><label>Processed input (excl. cached)</label><strong id="llamaIn">—</strong></div>
+ <div class="metric"><label>Processed output</label><strong id="llamaOut">—</strong></div>
+ <div class="metric"><label>Active / queued</label><strong id="llamaRequests">—</strong></div>
+ <div class="metric"><label>Server avg tok/s</label><strong id="llamaSpeed">—</strong></div>
+ </div><p class="smallNote">Server metrics only · brain and request history remain Ollama-only. Not per-model, per-request or billed counts. Requires an already enabled /metrics endpoint.</p>
+ </section>
 </section></aside></div></main>
 <script>
 "use strict";
@@ -510,6 +519,7 @@ function setRenderVisibility(visible){
    angularVelocity=[0,0,0];trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;
  }else{lastOrbitInput=performance.now();scheduleFrame();}
  requestTelemetryRefresh();
+ updateLlamaVisibility(visible);
 }
 
 const reduceMotion=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1670,8 +1680,57 @@ async function requestModelSelection(model,save=true){
 }
 el("modelSelect").addEventListener("change",event=>requestModelSelection(event.target.value));
 let ownInstance="",otherDiscoveryBusy=false,otherDiscoveryEpoch=0;
+let llamaTimer=null,llamaTracking=false,llamaBaseline=null,llamaLast=null,llamaController=null,llamaOrigin="";
+function resetLlamaValues(){llamaBaseline=null;llamaLast=null;for(const id of ["llamaIn","llamaOut","llamaRequests","llamaSpeed"])set(id,"—");}
+function stopLlamaMetrics(){
+ llamaTracking=false;llamaOrigin="";clearTimeout(llamaTimer);llamaTimer=null;if(llamaController)llamaController.abort();llamaController=null;
+ resetLlamaValues();el("llamaMetrics").hidden=true;
+ el("inventoryQuery").textContent=el("inventoryKind").value==="llamacpp"?"Start metrics":"Discover models";
+}
+function projectLlamaMetrics(row,now){
+ const valid=row&&["processed_input","processed_output","active_requests","queued_requests"].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0);
+ if(!valid){resetLlamaValues();return false;}
+ const baselineOnly=!llamaLast||now-llamaLast.time>6500||now<llamaLast.time||row.processed_input<llamaLast.input||row.processed_output<llamaLast.output;
+ if(baselineOnly)llamaBaseline={input:row.processed_input,output:row.processed_output};
+ llamaLast={input:row.processed_input,output:row.processed_output,time:now,baselineOnly};
+ set("llamaIn",baselineOnly?"—":(row.processed_input-llamaBaseline.input).toLocaleString());set("llamaOut",baselineOnly?"—":(row.processed_output-llamaBaseline.output).toLocaleString());
+ set("llamaRequests",row.active_requests+" / "+row.queued_requests);
+ set("llamaSpeed",Number.isFinite(row.output_tokens_per_second)&&row.output_tokens_per_second>=0?row.output_tokens_per_second.toFixed(1):"—");
+ return true;
+}
+function updateLlamaVisibility(visible){
+ if(!llamaTracking)return;
+ otherDiscoveryEpoch++;clearTimeout(llamaTimer);llamaTimer=null;
+ if(llamaController)llamaController.abort();llamaController=null;
+ resetLlamaValues();
+ if(visible&&ownInstance)pollLlamaMetrics(llamaOrigin,otherDiscoveryEpoch);
+ else set("inventoryStatus","Metrics paused while hidden.");
+}
+async function pollLlamaMetrics(origin,epoch){
+ if(!renderVisible||!llamaTracking||epoch!==otherDiscoveryEpoch||!ownInstance)return;
+ const controller=new AbortController();llamaController=controller;
+ const timeout=setTimeout(()=>controller.abort(),3500);
+ try{
+  const response=await fetch("/monitor/experimental-inventory",{method:"POST",headers:{"Content-Type":"application/json","X-Observatory-Instance":ownInstance},body:JSON.stringify({kind:"llamacpp",origin}),signal:controller.signal});
+  const state=await response.json();if(epoch!==otherDiscoveryEpoch||!llamaTracking)return;
+  if(response.ok&&state.metrics_available===true&&projectLlamaMetrics(state.metrics,performance.now())){
+   set("inventoryStatus",(llamaLast?.baselineOnly?"Fresh baseline · ":"Server metrics · ")+new Date().toLocaleTimeString());
+  }else{resetLlamaValues();set("inventoryStatus","Metrics unavailable. Check /metrics is enabled.");}
+ }catch(e){if(epoch===otherDiscoveryEpoch&&llamaTracking){resetLlamaValues();set("inventoryStatus","Metrics unavailable. Reconnecting locally.");}}
+ finally{clearTimeout(timeout);if(llamaController===controller)llamaController=null;
+  if(renderVisible&&epoch===otherDiscoveryEpoch&&llamaTracking)llamaTimer=setTimeout(()=>pollLlamaMetrics(origin,epoch),2000);
+ }
+}
+function toggleLlamaMetrics(){
+ if(secondaryWindow||!ownInstance||otherDiscoveryBusy)return;
+ if(llamaTracking){otherDiscoveryEpoch++;stopLlamaMetrics();set("inventoryStatus","Server metrics stopped.");return;}
+ const origin=el("inventoryOrigin").value.trim();if(!origin){clearOtherDiscovery("Enter a trusted loopback origin and port.");return;}
+ clearOtherDiscovery("Connecting to /metrics…");llamaTracking=true;llamaOrigin=origin;el("llamaMetrics").hidden=false;el("inventoryQuery").textContent="Stop metrics";
+ pollLlamaMetrics(origin,otherDiscoveryEpoch);
+}
 function clearOtherDiscovery(message){
  otherDiscoveryEpoch++;
+ stopLlamaMetrics();
  el("inventoryResults").replaceChildren();
  set("inventoryStatus",message);
 }
@@ -1697,9 +1756,9 @@ async function discoverOtherModels(){
  }catch(e){if(epoch===otherDiscoveryEpoch)set("inventoryStatus","Discovery unavailable; no model usage was inferred.");}
  finally{clearTimeout(timeout);otherDiscoveryBusy=false;el("inventoryQuery").disabled=false;}
 }
-el("inventoryQuery").addEventListener("click",discoverOtherModels);
-el("inventoryKind").addEventListener("change",()=>clearOtherDiscovery("Select Discover models to query this runtime."));
-el("inventoryOrigin").addEventListener("input",()=>clearOtherDiscovery("Select Discover models to query this origin."));
+el("inventoryQuery").addEventListener("click",()=>el("inventoryKind").value==="llamacpp"?toggleLlamaMetrics():discoverOtherModels());
+el("inventoryKind").addEventListener("change",()=>clearOtherDiscovery(el("inventoryKind").value==="llamacpp"?"Start metrics on an already enabled local llama.cpp server.":"Select Discover models to query this runtime."));
+el("inventoryOrigin").addEventListener("input",()=>clearOtherDiscovery("Select the action to query this origin."));
 function renderInventory(s){
  if(typeof s.instance_id==="string"){if(ownInstance&&ownInstance!==s.instance_id)clearOtherDiscovery("Monitor restarted. Select Discover models to refresh.");ownInstance=s.instance_id;}
  if(typeof s.product_name==="string"){set("productName",s.product_name);document.title=s.product_name;}

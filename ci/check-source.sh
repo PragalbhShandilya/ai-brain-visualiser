@@ -9,6 +9,9 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -B -m unittest -v test_inventory.py test_device_resources.py
 "$PYTHON" -B test_monitor.py
 "$PYTHON" -B test_discovery_endpoint.py
+"$PYTHON" -B test_llama_metrics.py
+"$PYTHON" -B test_llama_endpoint.py
+swift test_llama_ui.swift
 swift test_animation.swift
 swift test_shortest.swift
 swift test_focus.swift

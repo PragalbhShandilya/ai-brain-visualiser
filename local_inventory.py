@@ -7,7 +7,7 @@ import time
 import json
 import re
 
-PATHS = {"lmstudio": "/api/v1/models", "openai-compatible": "/v1/models"}
+PATHS = {"lmstudio": "/api/v1/models", "openai-compatible": "/v1/models", "llamacpp": "/metrics"}
 LIMIT = 2 * 1024 * 1024
 ORIGIN = re.compile(r"http://(localhost|127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})/?")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}")
@@ -29,7 +29,7 @@ def unique_object(pairs):
     return obj
 
 
-def uncertain(row):
+def uncertain(row, *, nullable_format=False):
     # Reject explicit remote signals even when another field suggests local.
     if not isinstance(row, dict):
         return True
@@ -43,6 +43,9 @@ def uncertain(row):
             if not isinstance(value, str) or value.lower() not in ("local", "lmstudio", "llama.cpp", "mlx"):
                 return True
         if key in ("format", "type"):
+            # Native LM Studio v1 documents format as GGUF, MLX, or null.
+            # Null cannot establish locality; preserve unknown format only.
+            if nullable_format and key == "format" and value is None: continue
             if not isinstance(value, str) or REMOTE.search(value) or "://" in value:
                 return True
         if key in ("details", "metadata", "config") and uncertain(value):
@@ -61,7 +64,7 @@ def parse_rows(payload, native, namespace):
             continue
         duplicate = key in seen
         seen.add(key)
-        if duplicate or uncertain(row) or REMOTE.search(key):
+        if duplicate or uncertain(row, nullable_format=native) or REMOTE.search(key):
             blocked.add(key)
             continue
         loaded = count = None
@@ -82,6 +85,42 @@ def parse_rows(payload, native, namespace):
     return models, len(rows) - len(models)
 
 
+# Unlabelled server-level counters only. Never expose arbitrary metric names,
+# labels, comments, paths or token content from an endpoint.
+METRICS = {
+    "llamacpp:prompt_tokens_total": ("processed_input", True),
+    "llamacpp:tokens_predicted_total": ("processed_output", True),
+    "llamacpp:requests_processing": ("active_requests", True),
+    "llamacpp:requests_deferred": ("queued_requests", True),
+    "llamacpp:predicted_tokens_seconds": ("output_tokens_per_second", False),
+}
+METRIC_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+MAX_SAFE = 9007199254740991
+
+def parse_metrics(raw):
+    values = {}
+    for line in raw.decode("utf8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"): continue
+        name = re.split(r"[\s{]", line, maxsplit=1)[0]
+        if name not in METRICS: continue
+        key, integer = METRICS[name]
+        fields = line.split()
+        if key in values or len(fields) != 2 or fields[0] != name or len(fields[1])>64 or not METRIC_NUMBER.fullmatch(fields[1]):
+            raise ValueError("invalid known metric")
+        # Decimal avoids rounding a fractional token into an integer and keeps
+        # counts representable in JavaScript without precision loss.
+        from decimal import Decimal, InvalidOperation
+        try: number = Decimal(fields[1])
+        except InvalidOperation: raise ValueError("invalid number")
+        if not number.is_finite() or number < 0 or number > MAX_SAFE:
+            raise ValueError("metric range")
+        if integer and number != number.to_integral_value(): raise ValueError("fractional count")
+        values[key] = int(number) if integer else float(number)
+    required = {"processed_input","processed_output","active_requests","queued_requests"}
+    if not required.issubset(values): raise ValueError("incomplete metrics")
+    return values
+
 class Inventory:
     def __init__(self, kind, origin, *, timeout=1.5):
         match = ORIGIN.fullmatch(origin) if isinstance(origin, str) else None
@@ -94,10 +133,13 @@ class Inventory:
 
     def snapshot(self):
         native = self.kind == "lmstudio"
+        metrics = self.kind == "llamacpp"
         state = dict(provider=self.provider, kind=self.kind, status="unavailable",
                      connected=False, discovery_available=False, models=None, excluded_models=None,
                      capabilities=dict(advertised=True, loaded_instances=native, active=False,
                                        installed=False, exact_usage=False, routing=False))
+        if metrics:
+            state.update(metrics_available=False, metrics=None, capabilities=dict(server_metrics=True, exact_usage=False, routing=False))
         conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
         timer=None
         deadline=time.monotonic()+self.timeout
@@ -114,11 +156,13 @@ class Inventory:
             if remaining<=0: return dict(state,reason="timeout")
             timer=threading.Timer(remaining,expire)
             timer.daemon=True;timer.start()
-            conn.request("GET", PATHS[self.kind], headers={"Accept": "application/json"})
+            conn.request("GET", PATHS[self.kind], headers={"Accept": "text/plain", "Accept-Encoding": "identity"} if metrics else {"Accept": "application/json"})
             response = conn.getresponse()
             state.update(connected=True, status="degraded")
             if response.status != 200:
                 return dict(state, reason="http_" + str(response.status))
+            if metrics and response.getheader("Content-Encoding", "identity").strip().lower() != "identity":
+                return dict(state, reason="invalid_encoding")
             if response.length is not None and response.length > LIMIT:
                 return dict(state,reason="invalid_size")
             body = response.read(LIMIT + 1)
@@ -126,6 +170,8 @@ class Inventory:
                 return dict(state,reason="timeout")
             if len(body) > LIMIT or (response.length is not None and response.length > 0):
                 return dict(state, reason="invalid_size")
+            if metrics:
+                return dict(state, status="available", metrics_available=True, metrics=parse_metrics(body))
             models, excluded = parse_rows(json.loads(body.decode("utf8"), object_pairs_hook=unique_object),
                                           native, self.provider)
             state.update(discovery_available=True, models=models, excluded_models=excluded,

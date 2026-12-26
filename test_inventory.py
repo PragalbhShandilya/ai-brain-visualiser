@@ -41,6 +41,27 @@ class Discovery(unittest.TestCase):
         self.assertEqual([x["loaded_instances"] for x in rows], [None,0,1])
         self.assertTrue(all(x["installed"] is x["active"] is x["usage"] is None for x in rows))
 
+    def test_documented_nullable_format(self):
+        payload={"models":[
+            {"key":"local/model","type":"llm","format":None,
+             "loaded_instances":[{"id":"local/model","config":{"context_length":4096}}],
+             "description":"FIXTURE_PRIVATE_TEXT"},
+            {"key":"remote-model","format":None,"remote_host":"https://example.invalid"},
+            {"key":"wrong-type","type":None,"format":None},
+            {"key":"wrong-format","format":False}]}
+        state=self.fetch(payload)
+        self.assertEqual(state["excluded_models"],3)
+        row=state["models"][0]
+        self.assertEqual(row["name"],"local/model")
+        self.assertIs(row["loaded"],True)
+        self.assertIsNone(row["usage"])
+        self.assertIsNone(row["active"])
+        self.assertFalse(row["identity_verified"])
+        self.assertFalse(row["routable"])
+        self.assertEqual(row["locality"],"unverified")
+        self.assertNotIn("FIXTURE_PRIVATE_TEXT",json.dumps(state))
+        self.assertEqual(self.fetch({"data":[{"id":"unknown","format":None}]},API)["models"],[])
+
     def test_namespaces(self):
         data = {"data":[{"id":"a","loaded":True,"active":True,"usage":42}]}
         item = self.fetch(data, API)["models"][0]
