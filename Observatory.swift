@@ -222,7 +222,11 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func windowDidBecomeKey(_ notification:Notification) {
         guard let window=notification.object as? NSWindow,windows[ObjectIdentifier(window)] != nil else{return}
         lastActiveWindow=ObjectIdentifier(window)
+        syncVisibility()
     }
+    func windowDidResignKey(_ notification:Notification) {syncVisibility()}
+    func applicationDidBecomeActive(_ notification:Notification) {syncVisibility()}
+    func applicationDidResignActive(_ notification:Notification) {syncVisibility()}
 
     func windowWillClose(_ notification:Notification) {
         guard let window=notification.object as? NSWindow else{return}
@@ -295,7 +299,8 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         for record in targets {
             let window=record.window
             let visible=window.isVisible && !window.isMiniaturized && !NSApp.isHidden && window.occlusionState.contains(.visible)
-            record.view.evaluateJavaScript("if (typeof setRenderVisibility === 'function') setRenderVisibility(\(visible ? "true" : "false"));",completionHandler:nil)
+            let foreground=window.isKeyWindow && NSApp.isActive
+            record.view.evaluateJavaScript("if (typeof setRenderForeground === 'function') setRenderForeground(\(foreground ? "true" : "false")); if (typeof setRenderVisibility === 'function') setRenderVisibility(\(visible ? "true" : "false"));",completionHandler:nil)
         }
     }
     func windowDidChangeOcclusionState(_ notification:Notification) {syncVisibility(notification)}

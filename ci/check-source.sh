@@ -18,6 +18,8 @@ swift test_drag_continuous.swift
 swift test_retina.swift
 swift test_cross_level.swift
 swift test_angular.swift
+swift test_performance.swift
+"$PYTHON" -B test_runner_cadence.py
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"

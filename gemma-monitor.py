@@ -1,4 +1,4 @@
-"""AI Brain Visualiser, passive local API monitor. Python 3 standard library only."""
+"""Gemma Observatory, passive local API monitor. Python 3 standard library only."""
 import argparse
 from collections import deque
 import http.client
@@ -436,7 +436,13 @@ def watch_runner(server):
             server.monitor.runner_sample(bool(current),round(cpu,1) if cpu is not None else None,interval,model=model,rss_bytes=rss)
             previous=current
         then=now
-        server.stop_event.wait(.5)
+        # Half-rate on confirmed idle / unavailable runner samples; direct
+        # activity is still detected on the next sample (at most 1 second plus
+        # command latency), active routed streams remain fast. Freshness is
+        # independently bounded to five seconds in state().
+        with server.monitor.lock:
+            busy=bool(server.monitor.active) or bool(server.monitor.runner.get("active"))
+        server.stop_event.wait(.5 if busy else 1.0)
 
 def power_sensor_number(value):
     return value if isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) else None
@@ -450,7 +456,7 @@ def signed_current(value):
 
 def parse_power_snapshot(rows):
     """Approximate whole-device electrical input from available voltage/current
-    readings. Never infer model power from CPU percentage.
+    readings. Never infer Gemma power from CPU percentage.
     Adapter input includes charging; it is not wall-socket power.
     Battery discharge is device-wide battery draw, not chip or model power.
     """
@@ -728,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.error(400,"The requested tag is no longer confirmed as an installed local model.");return
                 rid=self.server.monitor.begin_selected(model,path,client,expect_live=(self.server.enrich_token_events and native_stream) or data.get("logprobs") is True,digest=fresh_entry["digest"])
                 if rid is None:
-                    self.error(400,"Select an installed local model in AI Brain Visualiser, then route that exact model tag.");return
+                    self.error(400,"Select an installed local model in Observatory, then route that exact model tag.");return
                 if self.server.enrich_token_events and path=="/v1/chat/completions" and data.get("stream") is True:
                     options=data.get("stream_options")
                     if options is None:

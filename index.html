@@ -451,7 +451,7 @@ function ambientFlash(now){
  const power=ambientSignal.power*Math.min(1,age/55)*Math.exp(-Math.max(0,age-110)/245)*Math.max(0,1-Math.pow(age/ambientSignal.life,3));
  return {path:ambientSignal.path,power};
 }
-let renderVisible=true,frameHandle=null;
+let renderVisible=true,renderForeground=true,renderPressure=false,frameHandle=null;
 const renderCostClock=performance.now.bind(performance);
 let lastVSync=0,vsyncHistory=[],nativeRefresh=60,framesSinceRate=0,renderCost=0,heavyFrames=0,refreshBackoff=0;
 // Observe real WebKit display-link timestamps. Never advertise 120fps simply
@@ -465,21 +465,34 @@ function observeVSync(now){
  const measured=1000/median;
  nativeRefresh=[30,48,50,60,72,75,80,90,100,120,144,165,180,240].reduce((a,b)=>Math.abs(b-measured)<Math.abs(a-measured)?b:a);
 }
+// Render budgets are conservative alongside a local model. A pointer gesture
+// can still use the display cadence; idle/secondary/expensive views use a
+// stable reduced cadence without changing graph paths or telemetry counts.
 function paceInterval(idle,interacting){
  if(reduceMotion)return interacting?0:1000/(idle?4:20);
- if(idle&&!interacting)return 1000/30;
- // At <=120Hz, prefer the native frame cadence. At higher rates use a
- // whole-number divisor, avoiding an irregular pattern of dropped frames.
- if(nativeRefresh<=60)return 0;
- const divisor=Math.max(1,Math.ceil(nativeRefresh/(refreshBackoff>0?60:120)));
- return divisor===1?0:1000*divisor/nativeRefresh;
+ let cap=interacting&&renderForeground?120:(!renderForeground||idle||renderPressure)?30:120;
+ if(refreshBackoff>0)cap=Math.min(cap,interacting||nativeRefresh>60?60:30);
+ if(nativeRefresh<=cap)return 0;
+ return 1000*Math.max(1,Math.ceil(nativeRefresh/cap))/nativeRefresh;
 }
 function observeRenderCost(ms){
  renderCost=renderCost*.85+Math.max(0,ms)*.15;
  if(refreshBackoff>0){refreshBackoff--;return;}
- if(nativeRefresh>60&&renderCost>1000/Math.min(nativeRefresh,120)*.78){
-   if(++heavyFrames>=8){refreshBackoff=Math.round(nativeRefresh*3);heavyFrames=0;}
+ // Back off at ordinary 60Hz as well as high-refresh displays.
+ if(!drag&&renderCost>1000/Math.min(nativeRefresh,120)*.72){
+   if(++heavyFrames>=6){refreshBackoff=Math.max(45,Math.round(nativeRefresh*3));heavyFrames=0;}
  }else heavyFrames=Math.max(0,heavyFrames-1);
+}
+function setRenderForeground(foreground){
+ renderForeground=!!foreground;
+}
+function updateRenderPressure(state){
+ const r=state?.resources;
+ const cpu=r?.cpu_percent;
+ const busy=Array.isArray(state?.active)&&(state.active.length>0||state.runner?.active===true);
+ const known=typeof cpu==="number"&&Number.isFinite(cpu)&&cpu>=0&&cpu<=100&&typeof r?.age==="number"&&r.age>=0&&r.age<=9;
+ // Observe actual whole-device CPU only. Stale/missing data is not pressure.
+ renderPressure=!!(busy&&known&&(renderPressure?cpu>=60:cpu>=75));
 }
 function scheduleFrame(){
  if(!renderVisible||frameHandle!==null)return;
@@ -493,6 +506,7 @@ function setRenderVisibility(visible){
    if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
    angularVelocity=[0,0,0];trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;
  }else{lastOrbitInput=performance.now();scheduleFrame();}
+ requestTelemetryRefresh();
 }
 
 const reduceMotion=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -852,17 +866,35 @@ function sampleCrossEndpoints(g,rnd){
 function chooseRoute(g,rnd,long){
  const r=g.routing;if(!r.total)return [];
  const organic=g===geometries.ultron;
+ const pool=organic?(g.routePools||(g.routePools={short:{routes:[],cursor:0,last:-1},long:{routes:[],cursor:0,last:-1}}))[long?"long":"short"]:null;
+ const pooled=()=>{
+  if(!pool||!pool.routes.length)return [];
+  let i=Math.floor(rnd()*pool.routes.length);
+  if(pool.routes.length>1&&i===pool.last)i=(i+1)%pool.routes.length;
+  pool.last=i;return pool.routes[i];
+ };
+ // Warm a small bounded route pool, then reuse exact ordered routes while
+ // refreshing random endpoint choices occasionally. No dynamic amber paths.
+ if(pool&&pool.routes.length>=8&&rnd()<.65)return pooled();
  if(!organic)refreshJarvisBridges(g,motionClock);
- for(let tries=0;tries<8;tries++){
+ for(let tries=0;tries<(pool&&pool.routes.length>=8?4:8);tries++){
   const cross=!organic&&rnd()<.50?sampleCrossEndpoints(g,rnd):null;
   const group=cross?null:r.groups[sampleCDF(r.cdf,r.total,rnd)];
   const from=cross?cross[0]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=routePosition(g,from);
   const to=cross?cross[1]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=routePosition(g,to);
   if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(organic?(long?1.05:.65):(long?.72:.38)))continue;
   const path=routeShortest(g,from,to);
-  if(path.length>=(long?8:5)&&path.reduce((sum,h)=>sum+h.edge.arcLength,0)>=(organic?(long?3.5:2.25):(long?1.0:.52)))return path;
+  if(path.length>=(long?8:5)&&path.reduce((sum,h)=>sum+h.edge.arcLength,0)>=(organic?(long?3.5:2.25):(long?1.0:.52))){
+   if(pool){
+    const first=path[0].from,last=path[path.length-1].to;
+    const already=pool.routes.findIndex(p=>p[0].from===first&&p[p.length-1].to===last);
+    if(already<0){if(pool.routes.length<40){pool.routes.push(path);pool.last=pool.routes.length-1;}else{pool.routes[pool.cursor]=path;pool.last=pool.cursor;pool.cursor=(pool.cursor+1)%40;}}
+    else pool.last=already;
+   }
+   return path;
+  }
  }
- return [];
+ return pooled();
 }
 const geometries={jarvis:buildJarvis(),ultron:buildUltron()};
 for(const g of Object.values(geometries)){
@@ -1382,9 +1414,9 @@ function frame(now){
  }
  ctx.clearRect(0,0,w,h);
  ctx.save();const fade=reduceMotion?1:clamp((now-modeSince+80)/380,.18,1);ctx.globalAlpha=fade;
- const halo=ctx.createRadialGradient(cx,cy,scale*.03,cx,cy,scale*1.35);halo.addColorStop(0,rgba(p.glow,.16+.09*pulse));halo.addColorStop(.34,rgba(p.glow,.055+.04*pulse));halo.addColorStop(.68,rgba(p.glow,.018+.012*pulse));halo.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+ const halo=ctx.createRadialGradient(cx,cy,scale*.03,cx,cy,scale*1.35);halo.addColorStop(0,rgba(p.glow,.095+.035*pulse));halo.addColorStop(.34,rgba(p.glow,.038+.020*pulse));halo.addColorStop(.68,rgba(p.glow,.011+.006*pulse));halo.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
  // HUD grid, azimuth ring and sparse indexing marks, not fake telemetry.
- ctx.lineWidth=.55;ctx.strokeStyle=rgba(p.secondary,visualMode==="jarvis"?.055:.025);
+ ctx.lineWidth=.55;ctx.strokeStyle=rgba(p.secondary,visualMode==="jarvis"?.032:.018);
  for(let i=1;i<8;i++){const x=w*i/8,y=h*i/8;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
  for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();if(visualMode==="jarvis")polygonArc(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,Math.PI*2,28);else ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
  ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
@@ -1405,31 +1437,31 @@ function frame(now){
  ctx.shadowColor=rgba(p.main,.30);
  const faintStyle=rgba(p.faint,1),shellStyle=rgba(p.shell,1),mainStyle=rgba(p.main,1),brightStyle=rgba(p.bright,1);
  for(const bucket of depthBuckets)for(const e of bucket){const a=coords[e.i],b=coords[e.j],front=clamp((a.z+b.z+2.1)/4.2,0,1),highlight=e.i===selected||e.j===selected;
-  const depth=.075+Math.pow(front,1.6)*.48;
+  const depth=.045+Math.pow(front,1.82)*.43;
   const baseWidth=e.width*(.47+front*.66),energy=opticalTransmission(front,illumination.edgePower.get(e)||0);
   ctx.lineWidth=highlight?Math.max(1.3,baseWidth):Math.max(Math.min(.65,Math.max(.42,1/canvasScale)),baseWidth);
-  const edgeEnergy=visualMode==="jarvis"?.035:.065;
-  const baseAlpha=depth*e.opacity+(visualMode==="ultron"&&e.width>1.4?.07:0)+edgeEnergy*visualEnergy+.025*pulse;
+  const edgeEnergy=visualMode==="jarvis"?.012:.025;
+  const baseAlpha=depth*e.opacity+(visualMode==="ultron"&&e.width>1.4?.07:0)+edgeEnergy*visualEnergy+.010*pulse;
   const base=front>.74?p.shell:p.faint;
-  ctx.globalAlpha=fade*(highlight?.92:clamp(baseAlpha+(1-baseAlpha)*energy*.89,0,1));
+  ctx.globalAlpha=fade*(highlight?.92:clamp(baseAlpha+(1-baseAlpha)*energy*.96,0,1));
   ctx.strokeStyle=highlight?brightStyle:energy?rgba(flashColor(base,p,energy),1):front>.74?shellStyle:faintStyle;
   ctx.shadowBlur=energy>.68?1.2:0;
   traceGeometryEdge(e,coords);
  }
  ctx.shadowBlur=0;
  for(const a of coords.slice().sort((x,y)=>x.z-y.z)){const front=clamp((a.z+1.12)/2.24,0,1),highlight=related.has(a.index),r=(a.q.layer===5&&visualMode==="jarvis"?1.9:.65)+a.q.jitter*.85+front*.5+(highlight?1.8:0);
-  const pointAlpha=visualMode==="jarvis"?.20+front*.48:.10+front*.50,energy=opticalTransmission(front,illumination.nodePower.get(a.index)||0);
+  const pointAlpha=visualMode==="jarvis"?.12+front*.36:.08+front*.37,energy=opticalTransmission(front,illumination.nodePower.get(a.index)||0);
   // Light spills only from near, strongly energized junctions.
-  if(front>.58&&energy>.62&&!reduceMotion){
+  if(front>.62&&energy>.68&&!reduceMotion&&geom.links[a.index].length>=3){
    ctx.globalAlpha=fade;
-   const radius=3+7*front*energy;
+   const radius=2.5+4.5*front*energy;
    const bloom=ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,radius);
-   bloom.addColorStop(0,rgba(p.bright,.38*energy));
-   bloom.addColorStop(.36,rgba(p.main,.15*energy));
+   bloom.addColorStop(0,rgba(p.bright,.30*energy));
+   bloom.addColorStop(.36,rgba(p.main,.10*energy));
    bloom.addColorStop(1,rgba(p.main,0));
    ctx.fillStyle=bloom;ctx.fillRect(a.x-radius,a.y-radius,radius*2,radius*2);
   }
-  ctx.globalAlpha=fade*(highlight?1:Math.min(1,pointAlpha+.09*visualEnergy+.06*pulse+.55*energy));
+  ctx.globalAlpha=fade*(highlight?1:Math.min(1,pointAlpha+.035*visualEnergy+.025*pulse+.70*energy));
   ctx.fillStyle=highlight?brightStyle:energy?rgba(flashColor(front>.77?p.bright:p.main,p,energy),1):front>.77?brightStyle:mainStyle;
   ctx.beginPath();ctx.arc(a.x,a.y,(visualMode==="ultron"?r*.63:r*.75)+.16*energy,0,Math.PI*2);ctx.fill();
  }
@@ -1693,6 +1725,7 @@ function renderInventory(s){
 }
 function render(s){
  if(!s||!Array.isArray(s.active)||!Array.isArray(s.recent))throw Error("Unexpected monitor response");
+ updateRenderPressure(s);
  renderInventory(s);
  s=projectWindowFocus(s);
  const runner=s.runner||{},autoActive=!!runner.active,matchingActive=s.active.filter(r=>r.model_match!==false);
@@ -1780,6 +1813,7 @@ function render(s){
  set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
 }
 function monitorDisconnected(){
+ renderPressure=false;
  if(secondaryWindow){set("requestFocusNote","Monitor unavailable");el("requestFocus").disabled=true;}
  document.documentElement.dataset.modelReady="no";
  ownInstance="";clearOtherDiscovery("Local monitor disconnected. Discover again when it reconnects.");
@@ -1795,15 +1829,41 @@ function monitorDisconnected(){
  set("statsNote","Showing the last received snapshot.");
  el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");
 }
+let telemetryTimer=null,telemetryInFlight=false,telemetryWake=false,telemetryGeneration=0;
+// Visible active polling remains 250ms. Idle uses 500ms (ambient freshness
+// threshold is 1s). Hidden windows never light canvas and use 1.25s polling.
+function telemetryDelay(state){
+ if(!renderVisible)return 1250;
+ if(!state||!state.connected||!Array.isArray(state.active))return 500;
+ return state.active.length||state.runner?.active?250:500;
+}
+function requestTelemetryRefresh(){
+ telemetryGeneration++;
+ if(telemetryTimer!==null){clearTimeout(telemetryTimer);telemetryTimer=null;}
+ if(telemetryInFlight){telemetryWake=true;return;}
+ tick();
+}
 async function tick(){
+ if(telemetryInFlight)return;
+ telemetryInFlight=true;telemetryTimer=null;
+ const generation=telemetryGeneration;
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),3000);
+ let state=null;
  try{
   const r=await fetch("/monitor/state",{cache:"no-store",signal:controller.signal});
   if(!r.ok)throw Error("Monitor unavailable");
-  render(await r.json());
- }catch(e){monitorDisconnected();}
- finally{clearTimeout(timeout);setTimeout(tick,250);}
+  state=await r.json();
+  // A hide/resume transition invalidates an older in-flight snapshot.
+  // Reconcile exact counters on the coalesced fresh poll instead.
+  if(generation===telemetryGeneration)render(state);else state=null;
+ }catch(e){state=null;if(generation===telemetryGeneration)monitorDisconnected();}
+ finally{
+  clearTimeout(timeout);telemetryInFlight=false;
+  const delay=telemetryWake?0:telemetryDelay(state);telemetryWake=false;
+  telemetryTimer=setTimeout(tick,delay);
+ }
 }
+
 tick();
 </script></body></html>

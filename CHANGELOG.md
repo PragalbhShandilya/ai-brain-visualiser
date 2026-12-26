@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.0 beta.17 — resource-aware rendering
+
+- Adaptive rendering at native display cadence when budgets permit, with lower cadence for hidden/background/idle or observed local work under high device CPU load.
+- Visible active telemetry retains 250 ms observation polling; confirmed idle and hidden windows poll less frequently with immediate, fresh resume.
+- Bounded exact-route reuse for the static organic graph and slower idle runner checks, without caching moving amber geometry or changing API-reported usage accounting.
+- More focused wire illumination and reduced diffuse glow; added performance, freshness, and visibility race regressions.
+
 ## 3.0.0 beta.16 — angular network source update
 
 - Visualiser 1 uses straight graph edges, angular junctions and faceted concentric bands; connected flashes follow exact shortest paths.

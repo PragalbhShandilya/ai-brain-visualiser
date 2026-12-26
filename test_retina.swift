@@ -17,7 +17,7 @@ c.evaluateScript(html.components(separatedBy:"<script>")[1].components(separated
 if let f=failure {print(f);exit(1)}
 c.evaluateScript("""
 function measureCadence(hz){lastVSync=0;vsyncHistory=[];framesSinceRate=0;nativeRefresh=60;refreshBackoff=0;renderCost=0;heavyFrames=0;for(let i=1;i<=48;i++)observeVSync(1000+i*1000/hz);return nativeRefresh;}
-for(const hz of [60,90,120,144]){check(measureCadence(hz)===hz,'RAF cadence not detected '+hz);check(paceInterval(false,true)===(hz>120?2000/hz:0),'unnecessary high refresh cap');check(paceInterval(true,false)===1000/30,'idle cost changed');}
+for(const hz of [60,90,120,144]){check(measureCadence(hz)===hz,'RAF cadence not detected '+hz);check(paceInterval(false,true)===(hz>120?2000/hz:0),'unnecessary high refresh cap');check(Math.abs(paceInterval(true,false)-1000*Math.ceil(hz/30)/hz)<1e-9,'idle steady display divisor changed');}
 measureCadence(120);for(let i=0;i<30;i++)observeRenderCost(12);check(refreshBackoff>0&&Math.abs(paceInterval(false,true)-1000/60)<1e-9,'over-budget refresh not reduced');
 check(backingScale(1710,1107,2)===2&&backingScale(500,600,1)===1&&backingScale(500,600,3)===3,'Retina scale not preserved');
 check(backingScale(5000,3000,3)**2*5000*3000<=8000001,'oversized canvas escaped pixel budget');
