@@ -108,6 +108,10 @@ Use **Visualise server** after starting metrics to explicitly switch the primary
 
 The panel shows server processed input (excluding cached input) and output since a fresh baseline, active/queued requests and reported server-average generation speed. It is not per-model, per-request, billed or full prompt-token usage. The first sample, a counter reset, a sampling gap or reconnect establishes a fresh baseline; differences are unavailable until the next valid adjacent sample. A genuine unchanged counter then appears as zero. The app does not enable metrics, start a server, load models, send inference, scan ports or query request slots. Authenticated, router configurations requiring a model query, and unavailable metrics are not supported. Use only a trusted loopback endpoint; the server's model execution locality is not independently verified.
 
+## Export a session summary
+
+In the primary window, **File > Export Session Summary…** captures current reported aggregate usage and coverage in a JSON file only when you choose a destination and confirm Save. The Ollama section is the selected model's observed session, without its identity; it includes only successful routed final counts and reporting coverage (null = unknown; zero = reported zero), request totals and connection status. An explicitly monitored fresh llama.cpp source appears separately as server-level processed counts since baseline, never combined with Ollama tokens. No model names, request IDs/history, raw text, endpoint or credentials are exported. Nothing is automatically saved.
+
 ## Privacy
 
 Monitoring uses local loopback connections. The app retains session metadata in memory such as counts, timings, model and endpoint, but does not store prompts, responses, reasoning text or packet contents. It does not send activity data to a cloud service.
@@ -125,7 +129,7 @@ For reproducible issues, include the source tag/commit, macOS version, Apple Sil
 
 ## Verification for contributors
 
-Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift` and `test_power_scope_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
+Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift` and `test_session_export_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
@@ -139,6 +143,8 @@ swift test_llama_webkit.swift
 swift test_llama_source_webkit.swift
 swift test_llama_multi_webkit.swift
 swift test_power_scope_webkit.swift
+python3 -B test_session_export_policy.py
+swift test_session_export_webkit.swift
 python3 -B test_power_accuracy.py
 python3 -B test_responses_coverage.py
 swift test_responses_ui.swift

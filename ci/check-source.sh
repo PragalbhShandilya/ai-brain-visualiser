@@ -17,6 +17,7 @@ swift test_llama_source.swift
 "$PYTHON" -B test_responses_coverage.py
 swift test_responses_ui.swift
 "$PYTHON" -B test_python_resolver.py Observatory.swift
+"$PYTHON" -B test_session_export_policy.py
 swift test_animation.swift
 swift test_shortest.swift
 swift test_focus.swift

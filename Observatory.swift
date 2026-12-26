@@ -1,6 +1,8 @@
 import AppKit
 import WebKit
 import Foundation
+import CoreFoundation
+import UniformTypeIdentifiers
 
 // Shared policy for Finder and terminal-launched developer builds. Keep
 // version/architecture requirements aligned with Open Observatory.command.
@@ -28,7 +30,82 @@ enum ObservatoryPythonResolver {
 }
 // End Python resolver policy.
 
-final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate {
+// Begin session summary export policy. Only a fixed aggregate schema crosses
+// the native save boundary. No raw monitor or browser objects are serialized.
+enum SessionSummaryExport {
+    private static let maxInteger:UInt64 = 9_007_199_254_740_991
+    private static func count(_ value:Any?) -> UInt64? {
+        guard let value=value as? NSNumber,CFGetTypeID(value) != CFBooleanGetTypeID() else {return nil}
+        let n=value.doubleValue
+        guard n.isFinite,n >= 0,n <= Double(maxInteger),n.rounded(.towardZero)==n else {return nil}
+        return UInt64(n)
+    }
+    private static func boolean(_ value:Any?) -> Bool? {
+        guard let value=value as? NSNumber,CFGetTypeID(value)==CFBooleanGetTypeID() else {return nil}
+        return value.boolValue
+    }
+    private static func token(_ value:Any?,reports:UInt64) -> Any? {
+        if reports==0 {return value is NSNull ? NSNull():nil}
+        guard let n=count(value) else {return nil}
+        return NSNumber(value:n)
+    }
+    private static func ollama(_ value:Any?) -> Any? {
+        if value is NSNull {return NSNull()}
+        let keys:Set<String>=["scope","coverage","provider_connected","requests_started","requests_completed","requests_failed","requests_active","completed_missing_counts","input_reports","output_reports","cached_input_reports","input_tokens_reported","output_tokens_reported","cached_input_tokens_reported"]
+        guard let obj=value as? [String:Any],Set(obj.keys)==keys,
+              obj["scope"] as? String=="selected_ollama_session",
+              obj["coverage"] as? String=="successful_routed_final_reports_only",
+              let connected=boolean(obj["provider_connected"]),
+              let started=count(obj["requests_started"]),let complete=count(obj["requests_completed"]),
+              let failed=count(obj["requests_failed"]),let active=count(obj["requests_active"]),
+              let missing=count(obj["completed_missing_counts"]),
+              let inputReports=count(obj["input_reports"]),let outputReports=count(obj["output_reports"]),let cachedReports=count(obj["cached_input_reports"]),
+              complete+failed+active==started,missing<=complete,
+              inputReports<=complete,outputReports<=complete,cachedReports<=complete,
+              missing>=max(complete-inputReports,complete-outputReports),
+              missing<=min(complete,complete-inputReports+complete-outputReports),
+              let input=token(obj["input_tokens_reported"],reports:inputReports),
+              let output=token(obj["output_tokens_reported"],reports:outputReports),
+              let cached=token(obj["cached_input_tokens_reported"],reports:cachedReports) else {return nil}
+        return ["scope":"selected_ollama_session","coverage":"successful_routed_final_reports_only","provider_connected":connected,
+                "requests_started":started,"requests_completed":complete,"requests_failed":failed,"requests_active":active,"completed_missing_counts":missing,
+                "input_reports":inputReports,"output_reports":outputReports,"cached_input_reports":cachedReports,
+                "input_tokens_reported":input,"output_tokens_reported":output,"cached_input_tokens_reported":cached] as [String:Any]
+    }
+    private static func llama(_ value:Any?) -> Any? {
+        if value is NSNull {return NSNull()}
+        let keys:Set<String>=["scope","processed_input_excluding_cached","processed_output","active_requests","queued_requests"]
+        guard let obj=value as? [String:Any],Set(obj.keys)==keys,
+              obj["scope"] as? String=="server_aggregate_since_fresh_baseline",
+              let active=count(obj["active_requests"]),let queued=count(obj["queued_requests"]) else {return nil}
+        let input:Any,output:Any
+        if obj["processed_input_excluding_cached"] is NSNull && obj["processed_output"] is NSNull {input=NSNull();output=NSNull()}
+        else if let i=count(obj["processed_input_excluding_cached"]),let o=count(obj["processed_output"]) {input=NSNumber(value:i);output=NSNumber(value:o)}
+        else {return nil}
+        return ["scope":"server_aggregate_since_fresh_baseline","processed_input_excluding_cached":input,"processed_output":output,
+                "active_requests":active,"queued_requests":queued] as [String:Any]
+    }
+    static func sanitized(_ text:String) -> Data? {
+        guard text.utf8.count<=4096,let bytes=text.data(using:.utf8),
+              let obj=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any],
+              Set(obj.keys)==["schema_version","ollama","llama_cpp"],count(obj["schema_version"])==1,
+              let ollama=ollama(obj["ollama"]),let llama=llama(obj["llama_cpp"]),
+              !(ollama is NSNull && llama is NSNull) else {return nil}
+        let result:[String:Any]=["schema_version":1,"ollama":ollama,"llama_cpp":llama]
+        return try? JSONSerialization.data(withJSONObject:result,options:[.prettyPrinted,.sortedKeys])
+    }
+    // Native NSSavePanel is the only caller; cancellation never writes bytes.
+    static func writeIfConfirmed(_ data:Data,to url:URL?,confirmed:Bool) throws -> Bool {
+        guard confirmed,let url,url.isFileURL,url.pathExtension.lowercased()=="json",
+              let text=String(data:data,encoding:.utf8),let sanitized=sanitized(text)
+        else {return false}
+        try sanitized.write(to:url,options:.atomic)
+        return true
+    }
+}
+// End session summary export policy.
+
+final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate, NSMenuDelegate {
     private struct MonitorWindow {
         let window:NSWindow
         let view:WKWebView
@@ -39,6 +116,8 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var windowSerial = 0
     private var monitorReady = false
     private var newWindowItem:NSMenuItem?
+    private var exportItem:NSMenuItem?
+    private var exportBusy=false
     private var smokeStarted = false
     private var multiWindowSmokeCompleted = false
     private let multiWindowSmoke:Bool
@@ -89,6 +168,13 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         sub.addItem(quit)
         root.submenu = sub
 
+        let fileRoot=NSMenuItem(title:"File",action:nil,keyEquivalent:"")
+        let file=NSMenu(title:"File")
+        file.autoenablesItems=false;file.delegate=self
+        let export=NSMenuItem(title:"Export Session Summary…",action:#selector(exportSessionSummary),keyEquivalent:"")
+        export.target=self;export.isEnabled=false;file.addItem(export);exportItem=export
+        fileRoot.submenu=file;menu.addItem(fileRoot)
+
         // Use AppKit's responder chain for normal text-editing operations in
         // the key WKWebView. No clipboard contents are read by the app itself.
         let editRoot = NSMenuItem(title:"Edit",action:nil,keyEquivalent:"")
@@ -112,6 +198,56 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         menu.addItem(windowRoot)
         NSApp.mainMenu = menu
         NSApp.windowsMenu = windowMenu
+    }
+
+    private func exportRecord(requireKey:Bool=true) -> MonitorWindow? {
+        guard monitorReady,!smokeMode,!stopping,let proc=server,proc.isRunning,
+              let record=windows.values.first(where:{$0.primary}),
+              record.view.url==origin.appendingPathComponent("observatory"),
+              (!requireKey || NSApp.keyWindow === record.window),
+              record.window.isVisible,!record.window.isMiniaturized else {return nil}
+        return record
+    }
+    func menuWillOpen(_ menu:NSMenu) {
+        if menu.title=="File" {updateExportItem()}
+    }
+    private func updateExportItem() {
+        if let record=exportRecord() {exportItem?.isEnabled = !exportBusy && record.window.attachedSheet==nil}
+        else {exportItem?.isEnabled=false}
+    }
+    private func exportNotice(_ record:MonitorWindow,_ message:String) {
+        guard !stopping,windows[ObjectIdentifier(record.window)]?.view === record.view,record.window.attachedSheet==nil else{return}
+        let alert=NSAlert();alert.messageText="Session summary unavailable";alert.informativeText=message
+        alert.addButton(withTitle:"OK");alert.beginSheetModal(for:record.window)
+    }
+    @objc private func exportSessionSummary() {
+        guard !exportBusy,let record=exportRecord(),record.window.attachedSheet==nil else{return}
+        exportBusy=true;updateExportItem()
+        // UUID is app-generated. No page-driven native handler or automatic
+        // destination exists. Capture a fresh numeric snapshot at the click.
+        record.view.evaluateJavaScript("typeof exportSessionSummary==='function' ? exportSessionSummary('\(instanceID)') : null") { [weak self] result,error in
+            guard let self else{return}
+            guard let current=self.exportRecord(),current.view===record.view,record.window.attachedSheet==nil else {
+                self.exportBusy=false;self.updateExportItem();return
+            }
+            guard error==nil,let text=result as? String,let data=SessionSummaryExport.sanitized(text) else {
+                self.exportBusy=false;self.updateExportItem();self.exportNotice(record,"Wait for a fresh local session or explicit server metrics, then try again.");return
+            }
+            let save=NSSavePanel()
+            save.allowedContentTypes=[.json];save.canCreateDirectories=true
+            save.nameFieldStringValue="AI Brain Visualiser Session Summary.json"
+            save.message="Save only aggregate usage and reporting coverage. No model names, request history or conversation text."
+            save.beginSheetModal(for:record.window) { [weak self] response in
+                guard let self else{return}
+                defer {self.exportBusy=false;self.updateExportItem()}
+                guard response == .OK,let still=self.exportRecord(requireKey:false),still.view===record.view else{return}
+                do {
+                    if try !SessionSummaryExport.writeIfConfirmed(data,to:save.url,confirmed:true) {
+                        self.exportNotice(record,"Choose a local JSON file and try again.")
+                    }
+                } catch {self.exportNotice(record,"The chosen file could not be saved. Try a writable folder.")}
+            }
+        }
     }
 
     // Never close an arbitrary key window, alert, hidden window, or another
@@ -305,6 +441,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             record.view.navigationDelegate=nil
         }
         if lastActiveWindow==key {lastActiveWindow=windows.keys.first}
+        updateExportItem()
         // Explicitly enforce the same last-window quit behavior, including
         // windows that are not currently ordered on screen. A remaining view
         // keeps the process alive; only the last close ends the monitor.
@@ -363,6 +500,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func syncVisibility(_ notification:Notification?=nil) {
         guard !stopping else {return}
+        updateExportItem()
         let targets:[MonitorWindow]
         if let window=notification?.object as? NSWindow {
             targets=windows[ObjectIdentifier(window)].map{[$0]} ?? []
@@ -394,6 +532,10 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         guard let primary=windows.values.first(where:{$0.primary}),let child=server,child.isRunning,
               windows.count==1 else {fail("Missing owned primary monitor");return}
         // Verify real menu action wiring without touching the system clipboard.
+        guard let file=NSApp.mainMenu?.item(withTitle:"File")?.submenu,
+              let export=file.item(withTitle:"Export Session Summary…"),export.action==#selector(exportSessionSummary),
+              export.target===self,!export.isEnabled else {fail("Session export menu scope failed");return}
+
         guard let edit=NSApp.mainMenu?.item(withTitle:"Edit")?.submenu,
               let close=NSApp.windowsMenu?.item(withTitle:"Close Window"),
               close.action == #selector(closeActiveMonitorWindow),

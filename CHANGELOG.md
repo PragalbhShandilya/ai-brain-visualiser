@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.0 beta.24 — optional session summary export
+
+- Native File menu export from a fresh, owned primary view, with explicit Save confirmation. Strict native validation writes only the selected file, with fixed aggregate usage/coverage fields and separate optional llama.cpp server scope. Unknown counts stay null; true reported zero is retained. No session export is created automatically, no model or request identifiers, prompt/response text, endpoint or history in the JSON.
+- Added strict numeric/schema, cancel/no-write and synthetic local-only save tests, plus two offscreen native WebKit freshness/owner/source-scope fixtures.
+
 ## 3.0.0 beta.23 — trustworthy power and source checks
 
 - Estimated Ollama-related device uplift now requires a complete verified running inventory, fresh sensor baseline and samples, and one isolated request with matching model digest/session identity. Sampling gaps, request/model changes or transient overlapping requests cannot revive old active medians. Whole-Mac power stays separate.

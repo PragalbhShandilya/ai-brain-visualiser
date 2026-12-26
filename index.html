@@ -1637,6 +1637,48 @@ function focusedRequestKey(state,row){
  return JSON.stringify([state.instance_id,state.selection_epoch,row.id]);
 }
 function requestCount(value){return Number.isSafeInteger(value)&&value>=0?value:null;}
+// The export snapshot is only an aggregate numeric projection, never a copy
+// of raw monitor responses, model tags, request metadata or endpoint details.
+let sessionExportOllama=null,sessionExportOwnedAt=-Infinity;
+function projectSessionExportOllama(state,now){
+ if(!state||state.version!=="gemma-native-1"||state.provider!=="ollama"||typeof state.instance_id!=="string"||!state.instance_id||
+    typeof state.model!=="string"||!state.model||typeof state.connected!=="boolean"||!Array.isArray(state.active))return null;
+ const started=requestCount(state.requests),completed=requestCount(state.finished),failed=requestCount(state.failed),active=requestCount(state.active.length),missing=requestCount(state.counts_missing);
+ const inputReports=requestCount(state.input_reports),outputReports=requestCount(state.output_reports),cachedReports=requestCount(state.cached_reports);
+ const totals=[requestCount(state.total_input),requestCount(state.total_output),requestCount(state.total_cached)];
+ if([started,completed,failed,active,missing,inputReports,outputReports,cachedReports,...totals].some(x=>x===null)||
+    completed+failed+active!==started||missing>completed||[inputReports,outputReports,cachedReports].some(x=>x>completed)||
+    missing<Math.max(completed-inputReports,completed-outputReports)||
+    missing>Math.min(completed,(completed-inputReports)+(completed-outputReports))||
+    [inputReports,outputReports,cachedReports].some((n,i)=>n===0&&totals[i]!==0))return null;
+ return {time:now,instance:state.instance_id,summary:{
+  scope:"selected_ollama_session",coverage:"successful_routed_final_reports_only",provider_connected:state.connected,
+  requests_started:started,requests_completed:completed,requests_failed:failed,requests_active:active,completed_missing_counts:missing,
+  input_reports:inputReports,output_reports:outputReports,cached_input_reports:cachedReports,
+  input_tokens_reported:inputReports?totals[0]:null,output_tokens_reported:outputReports?totals[1]:null,cached_input_tokens_reported:cachedReports?totals[2]:null
+ }};
+}
+function projectSessionExportLlama(now){
+ if(!llamaTracking||!llamaLast||!llamaBaseline||!llamaVisualSnapshot||
+    now<llamaLast.time||now-llamaLast.time>llamaVisualFreshness||llamaVisualSnapshot.time!==llamaLast.time)return null;
+ const active=requestCount(llamaVisualSnapshot.active),queued=requestCount(llamaVisualSnapshot.queued);
+ const input=llamaLast.baselineOnly?null:requestCount(llamaLast.input-llamaBaseline.input);
+ const output=llamaLast.baselineOnly?null:requestCount(llamaLast.output-llamaBaseline.output);
+ if(active===null||queued===null||(!llamaLast.baselineOnly&&(input===null||output===null)))return null;
+ return {scope:"server_aggregate_since_fresh_baseline",processed_input_excluding_cached:input,processed_output:output,active_requests:active,queued_requests:queued};
+}
+function exportSessionSummary(expectedInstance){
+ const now=performance.now();
+ if(secondaryWindow||!renderVisible||selectionChanging||!expectedInstance||ownInstance!==expectedInstance||now<sessionExportOwnedAt||now-sessionExportOwnedAt>2500)return null;
+ const last=sessionExportOllama;
+ const ollama=last&&last.instance===expectedInstance&&now>=last.time&&now-last.time<=2500?last.summary:null;
+ const llama=projectSessionExportLlama(now);
+ if(!ollama&&!llama)return null;
+ // Only the local native File action reads this string. The instance token is
+ // an internal validation argument, not part of the exported JSON.
+ return JSON.stringify({schema_version:1,ollama,llama_cpp:llama});
+}
+
 function responsesUsageForView(state){
  if(state.response_usage)return state.response_usage;
  // Older snapshots may only include recent requests. A reported zero is still
@@ -1706,7 +1748,7 @@ let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSe
 let savedLocalModel=null;try{savedLocalModel=localStorage.getItem("observatoryLocalModel")}catch(e){}
 async function requestModelSelection(model,save=true){
  if(secondaryWindow||!model||selectionChanging)return;
- selectionChanging=true;el("modelSelect").disabled=true;
+ selectionChanging=true;sessionExportOllama=null;el("modelSelect").disabled=true;
  try{
   const response=await fetch("/monitor/select",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model})});
   const result=await response.json();
@@ -1900,6 +1942,9 @@ function render(s){
  if(!s||!Array.isArray(s.active)||!Array.isArray(s.recent))throw Error("Unexpected monitor response");
  updateRenderPressure(s);
  renderInventory(s);
+ const exportNow=performance.now();
+ sessionExportOwnedAt=!secondaryWindow&&s.version==="gemma-native-1"&&s.provider==="ollama"&&typeof s.instance_id==="string"&&s.instance_id===ownInstance&&!!ownInstance?exportNow:-Infinity;
+ sessionExportOllama=secondaryWindow||selectionChanging?null:projectSessionExportOllama(s,exportNow);
  s=projectWindowFocus(s);
  set("scopeTotalLabel",(s.connected?"Reported tokens":"Last reported tokens")+" — "+(secondaryWindow&&windowFocus?"request":"session"));
  const runner=s.runner||{},autoActive=!!runner.active,matchingActive=s.active.filter(r=>r.model_match!==false);
@@ -1992,7 +2037,7 @@ function monitorDisconnected(){
  renderPressure=false;
  if(secondaryWindow){set("requestFocusNote","Monitor unavailable");el("requestFocus").disabled=true;}
  document.documentElement.dataset.modelReady="no";
- ownInstance="";clearOtherDiscovery("Local monitor disconnected. Discover again when it reconnects.");
+ sessionExportOllama=null;sessionExportOwnedAt=-Infinity;ownInstance="";clearOtherDiscovery("Local monitor disconnected. Discover again when it reconnects.");
  resetActivity();
  knownFragments=knownRequests=knownRunnerSamples=knownSelectionEpoch=knownActivityRevision=null;
  liveTokenSnapshots.clear();
