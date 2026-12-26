@@ -8,7 +8,7 @@ A local AI usage tracker and interactive brain visualizer for Apple Silicon Macs
 
 *Actual beta.20 app renderer with simulated sample telemetry. No model inference or user data; neural visuals are illustrative. Idle glows are decorative, not inference.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
-**[Get the v3.0.0-beta.20 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.20)** — download Source code (zip), then build using the steps below. The `main` branch may contain newer development changes.
+**[Get the v3.0.0-beta.23 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.23)** — download Source code (zip), then build using the steps below. The `main` branch may contain newer development changes.
 
 ## Getting started — source release
 
