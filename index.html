@@ -359,6 +359,9 @@ header[hidden]{display:none!important}
  /* Prevent long resource numbers from being ellipsized. */
  #deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:17px;line-height:1.25;white-space:normal;overflow:visible;overflow-wrap:anywhere;word-break:normal}
  @media(max-width:720px){#deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:16px}}
+ /* Keep reported counts complete, even when a narrow card needs another line. */
+ #total,#totalIn,#totalOut,#totalCached{font-variant-numeric:tabular-nums;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal}
+ @media(max-width:560px){#totalIn,#totalOut,#totalCached{font-size:clamp(14px,3vw,21px)}}
  /* A wide stage can fit all optical controls on a single compact row.
     Retain the existing narrow-stage wrapping and fitting rules. */
  @media(min-width:971px){.opticControls{max-width:400px}}
@@ -371,7 +374,7 @@ header[hidden]{display:none!important}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
-<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, zero to reset zoom, and Escape to stop manual momentum or exit Full Screen; automatic orbit may resume."></canvas>
+<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow" id="usageSourceHeading">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
@@ -979,7 +982,7 @@ for(const g of Object.values(geometries)){
  g.radialBins=Array.from({length:36},()=>[]);
  for(const e of g.edges){e.radialMean=(radial(e.i)+radial(e.j))*.5;g.radialBins[Math.min(35,Math.floor(e.radialMean*24))].push(e);}
 }
-function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),!visualPaused);requestStaticRedraw();if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
+function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;projection=[];events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),!visualPaused);requestStaticRedraw();if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
 let saved="jarvis";try{if(localStorage.getItem("observatoryTheme")==="ultron")saved="ultron"}catch(e){}setMode(saved,false);
 el("jarvisMode").addEventListener("click",()=>setMode("jarvis"));el("ultronMode").addEventListener("click",()=>setMode("ultron"));
 // Fit the complete rotating volume (including worst-case perspective and
@@ -1059,7 +1062,36 @@ el("zoomReset").addEventListener("click",()=>setZoom(1));
 canvas.addEventListener("gesturestart",e=>{e.preventDefault();gestureZoom=true;gestureStartZoom=zoomTarget;},{passive:false});
 canvas.addEventListener("gesturechange",e=>{e.preventDefault();setZoom(gestureStartZoom*e.scale);},{passive:false});
 canvas.addEventListener("gestureend",e=>{e.preventDefault();gestureZoom=false;},{passive:false});
-function clickNode(x,y){let nearest=-1,d=18;for(const n of projection){const v=Math.hypot(n.x-x,n.y-y);if(v<d){d=v;nearest=n.index}}selected=nearest;const links=geom.edges.filter(e=>e.i===selected||e.j===selected).length;el("nodeInfo").textContent=selected<0?"":"SCHEMATIC NODE "+String(selected+1).padStart(3,"0")+" / "+links+" LINKS";}
+function visibleNodeLinks(index){return (geom.links[index]||[]).filter(h=>h.edge.visualAllowed!==false);}
+function selectNode(index){
+ if(!Number.isInteger(index)||index<0||index>=geom.points.length)index=-1;
+ if(selected===index)return;
+ selected=index;angularVelocity=[0,0,0];autoOrbit=false;lastOrbitInput=performance.now();
+ el("nodeInfo").textContent=index<0?"":"SCHEMATIC NODE "+String(index+1).padStart(3,"0")+" / "+visibleNodeLinks(index).length+" LINKS";
+ requestStaticRedraw();
+}
+function nearestNode(x,y,radius){
+ let nearest=-1,d=radius;
+ for(const n of projection){const v=Math.hypot(n.x-x,n.y-y);if(v<d){d=v;nearest=n.index;}}
+ return nearest;
+}
+function clickNode(x,y){selectNode(nearestNode(x,y,18));}
+function selectCentralNode(){
+ const fit=brainFit(viewW,viewH);selectNode(nearestNode(fit.cx,fit.cy,Infinity));
+}
+function followNodeLink(dx,dy){
+ if(selected<0){selectCentralNode();return;}
+ const origin=projection[selected];if(!origin)return;
+ let best=-1,score=0;
+ for(const hop of visibleNodeLinks(selected)){
+  const point=projection[hop.to];if(!point||point.x<0||point.x>viewW||point.y<0||point.y>viewH)continue;
+  const x=point.x-origin.x,y=point.y-origin.y,d=Math.hypot(x,y);
+  if(d<.1)continue;
+  const alignment=(x*dx+y*dy)/d;
+  if(alignment>score){score=alignment;best=hop.to;}
+ }
+ if(best>=0)selectNode(best);
+}
 canvas.addEventListener("pointerdown",e=>{
  if(e.button!==0&&e.pointerType==="mouse")return;
  angularVelocity=[0,0,0];const time=performance.now();lastOrbitInput=time;autoOrbit=false;
@@ -1101,11 +1133,15 @@ canvas.addEventListener("wheel",e=>{
 },{passive:false});
 canvas.addEventListener("keydown",e=>{
  const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,18],ArrowDown:[0,-18]};
- if(d[e.key]){e.preventDefault();angularVelocity=[0,0,0];lastOrbitInput=performance.now();applyPixelOrbit(...d[e.key]);requestStaticRedraw();}
+ if(d[e.key]){e.preventDefault();
+  if(e.shiftKey){const [x,y]=d[e.key];followNodeLink(x/18,-y/18);}
+  else{angularVelocity=[0,0,0];lastOrbitInput=performance.now();applyPixelOrbit(...d[e.key]);requestStaticRedraw();}
+ }
+ if(e.key==="Enter"||e.key===" "){e.preventDefault();if(selected<0)selectCentralNode();}
  if(e.key==="+"||e.key==="="){e.preventDefault();setZoom(zoomTarget*1.18);}
  if(e.key==="-"){e.preventDefault();setZoom(zoomTarget/1.18);}
  if(e.key==="0"){e.preventDefault();setZoom(1);}
- if(e.key==="Escape"){angularVelocity=[0,0,0];lastOrbitInput=performance.now();selected=-1;el("nodeInfo").textContent="";requestStaticRedraw();}
+ if(e.key==="Escape"){angularVelocity=[0,0,0];lastOrbitInput=performance.now();selectNode(-1);requestStaticRedraw();}
 });
 function pickWeighted(items,weights,rnd){
  if(!items.length)return null;
@@ -1487,9 +1523,9 @@ function frame(now,staticRedraw=false){
  for(let i=1;i<8;i++){const x=w*i/8,y=h*i/8;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
  for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();if(visualMode==="jarvis")polygonArc(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,Math.PI*2,28);else ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
  ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
- // Pointer drag owns only the camera. Material/neuronal motions keep their
- // existing timebase; a stationary inspection still holds the pose.
- if((drag||selected<0)&&!reduceMotion&&!visualPaused)motionClock+=dt;
+ // Inspection holds only the camera; the selected node marker follows the
+ // live material geometry as paths and layers continue to animate.
+ if(!reduceMotion&&!visualPaused)motionClock+=dt;
  if(visualMode==="jarvis"){
    refreshJarvisBridges(geom,motionClock);
    layerPoses=geom.localLayerPoses.map(local=>qNorm(qMul(orientation,local)));
@@ -1497,7 +1533,7 @@ function frame(now,staticRedraw=false){
  const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
  projection=coords;const illumination=visualPaused?{edgePower:new Map(),nodePower:new Map()}:collectPathFlashes(now);
  const related=new Set(selected<0?[]:[selected]);
- if(selected>=0)for(const e of geom.edges){if(e.i===selected)related.add(e.j);else if(e.j===selected)related.add(e.i);}
+ if(selected>=0)for(const h of visibleNodeLinks(selected))related.add(h.to);
  // Far-to-near wire order and intensity create volumetric depth.
  const depthBuckets=Array.from({length:9},()=>[]);
  for(const e of geom.edges){if(e.visualAllowed===false)continue;const band=clamp(Math.floor((coords[e.i].z+coords[e.j].z+2.5)*1.65),0,8);depthBuckets[band].push(e);}

@@ -20,6 +20,7 @@ swift test_responses_ui.swift
 "$PYTHON" -B test_session_export_policy.py
 "$PYTHON" -B test_long_session.py
 swift test_pause.swift
+swift test_node_inspection_reduced.swift
 swift test_animation.swift
 swift test_shortest.swift
 swift test_focus.swift

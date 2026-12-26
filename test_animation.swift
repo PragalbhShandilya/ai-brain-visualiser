@@ -58,8 +58,8 @@ check(JSON.stringify(ringRuns([0,1,2,3,4],()=>true))===JSON.stringify([[0,1,2,3,
 check(ringRuns([0,1,2,3,4],()=>false).length===0,'disconnected ring invented a path');
 const gimbalTracks=geometries.jarvis.tracks.filter(t=>t.every(h=>geometries.jarvis.points[h.from].layer===4));
 check(gimbalTracks.length>=20&&gimbalTracks.every(t=>t.length>=4&&t.every(h=>h.edge.visualAllowed)),'gimbal tracks missing or invalid');
-check(geometries.jarvis.edges.every(e=>e.visualAllowed),'Visualiser 1 retained an unsupported structural chord');
-check(geometries.jarvis.tracks.every(t=>t.every(h=>h.edge.visualAllowed)),'Visualiser 1 registered an invalid ring track');
+check(geometries.jarvis.edges.every(e=>e.visualAllowed),'JARVIS retained an unsupported structural chord');
+check(geometries.jarvis.tracks.every(t=>t.every(h=>h.edge.visualAllowed)),'JARVIS registered an invalid ring track');
 const u=geometries.ultron;
 check(u.peripheralPaths.length===9&&u.peripheralPaths.every(ids=>ids.length>=27&&ids.every((id,i)=>i===0||u.links[ids[i-1]].some(h=>h.to===id&&h.edge.width<.7))),'peripheral axon branches missing, thick, or disconnected');
 check(u.peripheralPaths.every(ids=>ids.slice(1,-1).some(id=>u.links[id].length>2)),'peripheral axon lacks connected side branch');
@@ -128,9 +128,9 @@ check(geometries.ultron.tracks.some(p=>p.length>=26),'missing connected multi-be
 for(const g of Object.values(geometries))for(const path of g.tracks)check(path.every((h,i)=>i===0||path[i-1].to===h.from),'discontinuous track');
 
 setMode('jarvis',false);time+=100;addPulse(1.4);let ringFlash=collectPathFlashes(time+200);
-check(ringFlash.edgePower.size>0&&Array.from(ringFlash.edgePower.keys()).every(e=>e.visualAllowed),'Visualiser 1 flash crossed unsupported chord');
+check(ringFlash.edgePower.size>0&&Array.from(ringFlash.edgePower.keys()).every(e=>e.visualAllowed),'JARVIS flash crossed unsupported chord');
 trackSignals.forEach(verifyForks);
-setMode('ultron',false);time+=600;addPulse(1.3);
+setMode('ultron',false);check(projection.length===0,'stale geometry retained across mode change');frame(4660);check(projection.length===geom.points.length,'new mode geometry not redrawn');time+=600;addPulse(1.3);
 
 
 const path=trackSignals.find(x=>x.path.length>3),boundary=path.lengths[1];

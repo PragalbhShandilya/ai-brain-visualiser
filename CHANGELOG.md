@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.26 — compact readability and accessible node inspection
+
+- Complete long token counts stay readable in compact windows, rather than ellipsizing, with existing theme and layout preserved.
+- Node inspection holds the camera while material motion and activity flashes continue. Enter/Space selects a nearby node, Shift+arrows traverse actual visible graph links, Escape clears inspection; explicit Pause and Reduce Motion remain respected. No extra visible controls.
+- Offscreen tests verify both visualisers at 480×560 and 1200×850, connected keyboard navigation, moving material and stable inspection camera, source/pause/reduced-motion and two-window independence.
+
 ## 3.0.0 beta.25 — optional visual pause
 
 - Native View menu pauses or resumes continuous canvas animation per focused owned window, default active; telemetry and usage export remain current, manual orbit/zoom/mode/resize gives a static redraw, resume observes fresh progress without replay. No persistent setting or visible control added.

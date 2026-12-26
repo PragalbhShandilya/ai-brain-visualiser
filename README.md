@@ -69,7 +69,7 @@ The app does not automatically restart Ollama, download models, change global co
 
 Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
-Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
+Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
 
 ## Connect token tracking
 
@@ -121,7 +121,7 @@ Monitoring uses local loopback connections. The app retains session metadata in 
 - **No model detected?** Start Ollama and run `ollama list` in Terminal to check that a local model is installed. The model inventory refreshes; cloud and ambiguous identities are excluded. Avoid starting a second Ollama server.
 - **No token totals?** Use the app's optional token-tracking connection and finish a supported request. A direct client may provide activity only.
 - **Monitor port already in use?** Quit existing AI Brain Visualiser/Observatory windows and reopen one app. Do not kill an unfamiliar process or expose port 11435 externally.
-- **Keyboard control:** Tab to focus the visualiser. Arrow keys orbit; plus/minus zoom; 0 resets zoom; Escape stops manual momentum or restores panels; automatic orbit may resume. Command-N opens a new view; Command-W closes the focused view.
+- **Keyboard control:** Tab to focus the visualiser. Arrow keys orbit; plus/minus zoom; 0 resets zoom; Enter or Space selects a schematic node near the centre; Shift+arrows follow visible connected links. Escape clears inspection, stops manual momentum or restores panels; automatic orbit may resume. Command-N opens a new view; Command-W closes the focused view.
 - **Resource or power value unavailable?** The app needs valid, fresh readings; it does not fabricate estimates. AI power also needs an appropriate baseline.
 - **Local build cannot open?** Check the developer build prerequisites and the exact Terminal error. Report reproducible problems through [GitHub Issues](https://github.com/PragalbhShandilya/ai-brain-visualiser/issues) using the issue template. Do not share private logs, prompts, keys, account identifiers or local paths. Do not disable macOS security controls.
 
@@ -129,7 +129,7 @@ For reproducible issues, include the source tag/commit, macOS version, Apple Sil
 
 ## Verification for contributors
 
-Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift`, `test_session_export_webkit.swift` and `test_pause_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
+Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift`, `test_session_export_webkit.swift`, `test_pause_webkit.swift`, `test_node_inspection_webkit.swift` and `test_token_count_fit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
@@ -148,6 +148,9 @@ swift test_session_export_webkit.swift
 python3 -B test_long_session.py
 swift test_pause.swift
 swift test_pause_webkit.swift
+swift test_node_inspection_reduced.swift
+swift test_node_inspection_webkit.swift
+swift test_token_count_fit.swift index.html
 python3 -B test_power_accuracy.py
 python3 -B test_responses_coverage.py
 swift test_responses_ui.swift
