@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.22 — explicit server activity visual source
+
+- Optional primary brain source switch after explicit llama.cpp metrics start. Fresh server processing drives illustrative paths; queued/stale/hidden/unknown states do not simulate activity. A source label remains visible with panels hidden. Default Ollama remains separate, including exact routed counts, history, timeline and secondary request views.
+- Compatible Responses API totals cover all clients with incomplete reported-field coverage; Codex is identified only by its reported product category. No raw User-Agent is retained. True zero and unknown remain distinct.
+- Native Finder launcher checks that Python is ARM64 and meets the runtime version requirement; bundled production runtime stays isolated. Keyboard instructions clarify automatic orbit may resume after Escape. Added deterministic and native synthetic fixtures; no live llama.cpp or LM Studio runtime claim.
+
 ## 3.0.0 beta.21 — experimental llama.cpp metrics
 
 - Explicit opt-in read-only `/metrics` polling for a trusted local llama.cpp server. Separate server-scope processed input (excluding cached tokens), output, active/queued requests and reported average throughput. No routing or inference.

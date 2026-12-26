@@ -362,13 +362,19 @@ header[hidden]{display:none!important}
  /* A wide stage can fit all optical controls on a single compact row.
     Retain the existing narrow-stage wrapping and fitting rules. */
  @media(min-width:971px){.opticControls{max-width:400px}}
+/* Only an explicitly selected aggregate source adds a small brain label. */
+#brainSourceBadge[hidden]{display:none!important}
+#brainSourceBadge{max-width:150px;font-size:10px;line-height:1.35;color:var(--accent);white-space:normal}
+:root[data-brain-source="llamacpp"] .coreTop{justify-content:space-between}
+#llamaVisualSource{margin-top:7px;width:100%}
+#llamaVisualSource[aria-pressed=true]{border-color:var(--accent)}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
-<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, zero to reset zoom, and Escape to stop motion or exit Full Screen."></canvas>
-<div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
+<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, zero to reset zoom, and Escape to stop manual momentum or exit Full Screen; automatic orbit may resume."></canvas>
+<div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
-<aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
+<aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow" id="usageSourceHeading">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
 <div class="modelSetup">
  <label for="modelSelect">Ollama model</label>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
@@ -384,7 +390,7 @@ header[hidden]{display:none!important}
 <div class="metric" id="devicePowerCard"><label id="powerLabel">Mac power</label><strong id="powerWatts">—</strong><small id="powerNote">Waiting for a supported sensor · not model-only</small></div>
 
 </div>
-<div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream progress</span><span><i></i>Runner only</span><span>Not token counts</span></div></div>
+<div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle" id="timelineSourceHeading">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream progress</span><span><i></i>Runner only</span><span>Not token counts</span></div></div>
 
 <section class="detailSection" id="resourceDetails" aria-labelledby="resourceDetailsTitle"><h3 id="resourceDetailsTitle" class="sectionTitle">Mac resources</h3><div class="metrics mini">
 <div class="metric"><label>Mac CPU</label><strong id="deviceCPU">—</strong><small>All cores</small></div>
@@ -392,7 +398,7 @@ header[hidden]{display:none!important}
 <div class="metric"><label>Network ↓</label><strong id="deviceRX">—</strong><small>Device receive</small></div>
 <div class="metric"><label>Network ↑</label><strong id="deviceTX">—</strong><small>Device send</small></div>
 </div><p class="smallNote">Network: en interfaces only. Device totals, not model usage.</p></section>
-<section class="detailSection" id="usageDetails" aria-labelledby="usageDetailsTitle"><h3 id="usageDetailsTitle" class="sectionTitle">Usage details</h3><p id="aiPowerMethod" class="smallNote"></p><p id="allModelUsage" class="smallNote">All local sessions: no reported usage yet</p><div id="responsesSummary" class="responsesSummary">Codex / Responses API: awaiting usage</div><div id="responsesLive" class="small">No active Responses stream.</div><div class="sectionLabel">Latest observed request</div><div class="metrics mini">
+<section class="detailSection" id="usageDetails" aria-labelledby="usageDetailsTitle"><h3 id="usageDetailsTitle" class="sectionTitle">Usage details</h3><p id="aiPowerMethod" class="smallNote"></p><p id="allModelUsage" class="smallNote">All local sessions: no reported usage yet</p><div id="responsesSummary" class="responsesSummary">Responses API · all clients: awaiting usage</div><div id="responsesLive" class="small">No active Responses stream.</div><div class="sectionLabel">Latest observed request</div><div class="metrics mini">
 <div class="metric"><label id="inputLabel">Input tokens</label><strong id="inputTokens">—</strong><small id="inputNote"></small></div><div class="metric primary"><label id="outputLabel">Output tokens</label><strong id="outputTokens">—</strong><small id="outputNote"></small></div>
 <div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>Time to first output (s)</label><strong id="first">—</strong></div>
 <div class="metric"><label>Load time (s)</label><strong id="load">—</strong></div><div class="metric"><label>Stream events</label><strong id="fragments">0</strong></div>
@@ -413,7 +419,7 @@ header[hidden]{display:none!important}
  <div class="metric"><label>Processed output</label><strong id="llamaOut">—</strong></div>
  <div class="metric"><label>Active / queued</label><strong id="llamaRequests">—</strong></div>
  <div class="metric"><label>Server avg tok/s</label><strong id="llamaSpeed">—</strong></div>
- </div><p class="smallNote">Server metrics only · brain and request history remain Ollama-only. Not per-model, per-request or billed counts. Requires an already enabled /metrics endpoint.</p>
+ </div><p class="smallNote">Server aggregate · not per-model, per-request or billed counts. Requires an already enabled /metrics endpoint.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
  </section>
 </section></aside></div></main>
 <script>
@@ -423,6 +429,14 @@ const palettes={jarvis:{main:[255,172,60],bright:[255,222,142],hot:[255,250,231]
 let visualMode="jarvis",selected=-1,projection=[],drag=null,moved=false,geom,events=[],pulse=0,sequence=0,viewW=0,viewH=0,lastFrame=0,fitTop=58,fitBottom=46;
 let orientation=[1,0,0,0],angularVelocity=[0,0,0],lastOrbitInput=0,autoOrbit=false,shockwaves=[],pulseSerial=0,lightning=[],lastLightning=-1000,visualEnergy=0,targetEnergy=0,modeSince=0,motionClock=0,layerPoses=[],nodeFlares=new Map(),edgeAfterglow=new Map(),trackSignals=[],zoomLevel=1,zoomTarget=1,gestureStartZoom=1,gestureZoom=false;
 const firingDensity=2;
+let visualSource="ollama",llamaVisualSnapshot=null,llamaVisualPhase="Unavailable";
+const llamaVisualFreshness=4500;
+function idleFreshness(){return visualSource==="llamacpp"?llamaVisualFreshness:1000;}
+function confirmAmbientObservation(now){
+ if(now-ambientConfirmedAt>idleFreshness())ambientNext=now+2500+ambientRandom()*2500;
+ ambientConfirmedAt=now;
+}
+
 // Decorative idle signals are independent of observed activity and never
 // increment counters, the activity strip, status, or the real pulse state.
 let ambientConfirmedAt=-Infinity,ambientNext=Infinity,ambientSignal=null;
@@ -437,11 +451,10 @@ function confirmAmbient(state,now){
   ((r.found===true&&Number.isFinite(r.cpu))||(r.found===false&&Array.isArray(state.loaded)&&state.loaded.length===0))&&
   (!state.recent.length||state.recent[0].status==="complete");
  if(!idle){clearAmbient();return;}
- if(now-ambientConfirmedAt>1000)ambientNext=now+2500+ambientRandom()*2500;
- ambientConfirmedAt=now;
+ confirmAmbientObservation(now);
 }
 function ambientFlash(now){
- if(!renderVisible||reduceMotion||now-ambientConfirmedAt>1000||targetEnergy>0||visualEnergy>.015||pulse>.02){
+ if(!renderVisible||reduceMotion||now-ambientConfirmedAt>idleFreshness()||targetEnergy>0||visualEnergy>.015||pulse>.02){
   ambientSignal=null;return null;
  }
  if(now>=ambientNext){
@@ -944,7 +957,7 @@ for(const g of Object.values(geometries)){
  g.radialBins=Array.from({length:36},()=>[]);
  for(const e of g.edges){e.radialMean=(radial(e.i)+radial(e.j))*.5;g.radialBins[Math.min(35,Math.floor(e.radialMean*24))].push(e);}
 }
-function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
+function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),true);if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
 let saved="jarvis";try{if(localStorage.getItem("observatoryTheme")==="ultron")saved="ultron"}catch(e){}setMode(saved,false);
 el("jarvisMode").addEventListener("click",()=>setMode("jarvis"));el("ultronMode").addEventListener("click",()=>setMode("ultron"));
 // Fit the complete rotating volume (including worst-case perspective and
@@ -1415,6 +1428,7 @@ function frameDue(now,interval){
 }
 function frame(now){
  if(!renderVisible)return;
+ expireLlamaVisual(now);
  const w=viewW,h=viewH;if(!w||!h){scheduleFrame();return;}
  // Use a rolling deadline so small display-link jitter cannot halve the frame rate.
  const idle=visualEnergy<.015&&targetEnergy===0&&pulse<.02&&Math.abs(zoomTarget-zoomLevel)<.002;
@@ -1544,7 +1558,9 @@ function updateText(node,value){
 const set=(id,x)=>updateText(el(id),x);
 const fmt=(x,d=2)=>typeof x==="number"&&Number.isFinite(x)?x.toFixed(d):"—";
 const count=x=>typeof x==="number"?x.toLocaleString():"—";
-function status(text,kind=""){set("statusText",text);el("status").className="status "+kind;}
+let lastOllamaStatus="CONNECTING";
+function updateOllamaStatusLabel(){set("statusText",(visualSource==="llamacpp"?"Ollama · ":"")+lastOllamaStatus);}
+function status(text,kind=""){lastOllamaStatus=text;updateOllamaStatusLabel();el("status").className="status "+kind;}
 function liveCount(row){
  if(!row)return null;
  if(typeof row.output==="number")return row.output;
@@ -1568,7 +1584,9 @@ function liveUsageLabel(active){
  if(unknown.length)parts.push(count(unknown.reduce((a,r)=>a+(r.fragments||0),0))+" stream events · final counts pending");
  return parts.join(" · ")||"no live events";
 }
-function resetActivity(){clearAmbient();activityHistory.clear();trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;targetEnergy=visualEnergy=0;}
+function resetVisualSignals(){clearAmbient();trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;targetEnergy=visualEnergy=0;}
+function resetActivity(){activityHistory.clear();if(visualSource==="ollama")resetVisualSignals();}
+
 function renderAIPower(power){
  const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
  set("aiPowerWatts",valid?"≈ "+fmt(power.watts,1)+" W":"—");
@@ -1619,6 +1637,25 @@ function focusedRequestKey(state,row){
  return JSON.stringify([state.instance_id,state.selection_epoch,row.id]);
 }
 function requestCount(value){return Number.isSafeInteger(value)&&value>=0?value:null;}
+function responsesUsageForView(state){
+ if(state.response_usage)return state.response_usage;
+ // Older snapshots may only include recent requests. A reported zero is still
+ // a report; absent, failed and mismatched counts never become zero usage.
+ const rows=(state.recent||[]).filter(r=>r.endpoint==="/v1/responses"&&r.status==="complete"&&r.model_match!==false);
+ const totals={input:0,output:0,input_reports:0,output_reports:0,completed:rows.length,partial:true};
+ for(const r of rows)for(const k of ["input","output"]){const n=requestCount(r[k]);if(n!==null){totals[k]+=n;totals[k+"_reports"]++;}}
+ return totals;
+}
+function responseCoverageSuffix(usage){
+ const total=requestCount(usage.completed),input=requestCount(usage.input_reports),output=requestCount(usage.output_reports);
+ return total!==null&&total>0&&input!==null&&output!==null&&input<=total&&output<=total&&(input<total||output<total)
+   ?" · reports "+input+"/"+total+" in, "+output+"/"+total+" out":"";
+}
+function clientName(row){
+ // Caller identity is not authenticated. Never infer Codex from endpoint.
+ if(row?.client==="Codex")return "Codex (reported)";
+ return row?.client||"—";
+}
 function projectWindowFocus(s){
  if(!secondaryWindow)return s;
  const activeRows=s.active.filter(r=>focusedRequestKey(s,r)!==null);
@@ -1662,7 +1699,7 @@ function projectWindowFocus(s){
   total_input:input||0,total_output:output||0,total_cached:cached||0,
   input_reports:input===null?0:1,output_reports:output===null?0:1,cached_reports:cached===null?0:1,
   runner:{available:false,active:false,samples:0},ai_power:null,
-  response_usage:{input:isResponses?(input||0):0,output:isResponses?(output||0):0,input_reports:isResponses&&input!==null?1:0,output_reports:isResponses&&output!==null?1:0,partial:false}
+  response_usage:{input:isResponses?(input||0):0,output:isResponses?(output||0):0,input_reports:isResponses&&input!==null?1:0,output_reports:isResponses&&output!==null?1:0,completed:completed&&isResponses?1:0,partial:false}
  };
 }
 let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSelectionEpoch=null,knownActivityRevision=null;
@@ -1681,8 +1718,62 @@ async function requestModelSelection(model,save=true){
 el("modelSelect").addEventListener("change",event=>requestModelSelection(event.target.value));
 let ownInstance="",otherDiscoveryBusy=false,otherDiscoveryEpoch=0;
 let llamaTimer=null,llamaTracking=false,llamaBaseline=null,llamaLast=null,llamaController=null,llamaOrigin="";
-function resetLlamaValues(){llamaBaseline=null;llamaLast=null;for(const id of ["llamaIn","llamaOut","llamaRequests","llamaSpeed"])set(id,"—");}
+// Explicit visual source changes affect only decorative visual signals. The
+// accounting feed, request history, activity strip and request focus stay Ollama.
+function setLlamaPhase(phase){
+ if(llamaVisualPhase!==phase)llamaVisualPhase=phase;
+ if(visualSource==="llamacpp")set("brainSourceBadge","llama.cpp · "+phase);
+}
+function clearLlamaVisual(phase="Unavailable"){
+ llamaVisualSnapshot=null;
+ if(visualSource==="llamacpp"){resetVisualSignals();setLlamaPhase(phase);}
+}
+function expireLlamaVisual(now){
+ if(visualSource==="llamacpp"&&llamaVisualSnapshot&&(now<llamaVisualSnapshot.time||now-llamaVisualSnapshot.time>llamaVisualFreshness))clearLlamaVisual("Unavailable");
+}
+function refreshLlamaVisual(now,pulseOnObservation=false){
+ if(visualSource!=="llamacpp")return;
+ const row=llamaVisualSnapshot;
+ if(!renderVisible||!row||now<row.time||now-row.time>llamaVisualFreshness){
+  clearLlamaVisual(renderVisible?"Unavailable":"Paused");return;
+ }
+ if(row.active>0){
+  if(llamaVisualPhase!=="Processing")resetVisualSignals();
+  setLlamaPhase("Processing");
+  if(pulseOnObservation)addPulse(Math.min(1.05,.52+.10*row.active));
+  // This is a fresh reported server processing gauge, not a token rate.
+  targetEnergy=Math.min(.65,.32+.07*row.active);return;
+ }
+ const phase=row.queued>0?"Queued":"Idle";
+ if(llamaVisualPhase!==phase)resetVisualSignals();
+ setLlamaPhase(phase);targetEnergy=0;
+ if(row.queued===0&&!reduceMotion)confirmAmbientObservation(now);else clearAmbient();
+}
+function observeLlamaVisual(row,now){
+ llamaVisualSnapshot={active:row.active_requests,queued:row.queued_requests,time:now};
+ refreshLlamaVisual(now,true);
+}
+function setVisualSource(source){
+ if(source==="llamacpp"&&(secondaryWindow||!llamaTracking))return;
+ if(source!=="llamacpp"&&source!=="ollama"||source===visualSource)return;
+ visualSource=source;resetVisualSignals();
+ document.documentElement.dataset.brainSource=source;
+ const external=source==="llamacpp";
+ el("brainSourceBadge").hidden=!external;el("llamaVisualSource").setAttribute("aria-pressed",String(external));
+ set("llamaVisualSource",external?"Visualise Ollama":"Visualise server");
+ set("usageSourceHeading",external?"Ollama usage":"Usage");
+ set("timelineSourceHeading",external?"Ollama activity · 8 s":"Observed activity · 8 s");
+ updateOllamaStatusLabel();
+ if(external){setLlamaPhase("Unavailable");refreshLlamaVisual(performance.now(),true);}
+ // Returning to Ollama does not replay stored progress. A fresh poll updates
+ // its energy and any subsequently observed activity as usual.
+ else requestTelemetryRefresh();
+ adjust();
+}
+el("llamaVisualSource").addEventListener("click",()=>setVisualSource(visualSource==="llamacpp"?"ollama":"llamacpp"));
+function resetLlamaValues(){clearLlamaVisual(renderVisible?"Unavailable":"Paused");llamaBaseline=null;llamaLast=null;for(const id of ["llamaIn","llamaOut","llamaRequests","llamaSpeed"])set(id,"—");}
 function stopLlamaMetrics(){
+ if(visualSource==="llamacpp")setVisualSource("ollama");
  llamaTracking=false;llamaOrigin="";clearTimeout(llamaTimer);llamaTimer=null;if(llamaController)llamaController.abort();llamaController=null;
  resetLlamaValues();el("llamaMetrics").hidden=true;
  el("inventoryQuery").textContent=el("inventoryKind").value==="llamacpp"?"Start metrics":"Discover models";
@@ -1696,6 +1787,7 @@ function projectLlamaMetrics(row,now){
  set("llamaIn",baselineOnly?"—":(row.processed_input-llamaBaseline.input).toLocaleString());set("llamaOut",baselineOnly?"—":(row.processed_output-llamaBaseline.output).toLocaleString());
  set("llamaRequests",row.active_requests+" / "+row.queued_requests);
  set("llamaSpeed",Number.isFinite(row.output_tokens_per_second)&&row.output_tokens_per_second>=0?row.output_tokens_per_second.toFixed(1):"—");
+ observeLlamaVisual(row,now);
  return true;
 }
 function updateLlamaVisibility(visible){
@@ -1824,12 +1916,12 @@ function render(s){
  },0);
  const fragmentDelta=newEpoch?0:Math.max(0,s.fragments-knownFragments),realDelta=Math.max(liveDelta,fragmentDelta);
  const observedNow=performance.now();
- confirmAmbient(s,observedNow);
+ if(visualSource==="ollama")confirmAmbient(s,observedNow);
  const freshInitialProgress=newEpoch&&matchingActive.some(r=>typeof r.progress_age==="number"&&r.progress_age>=0&&r.progress_age<.35&&((r.fragments||0)>0||(r.live_packets||0)>0));
- if(realDelta>0||freshInitialProgress){recordActivity(observedNow,2);addPulse(Math.min(1.5,.45+realDelta*.11));}
- else if(autoActive&&(newEpoch||knownRunnerSamples===null||runner.samples>knownRunnerSamples)){recordActivity(observedNow,1);addPulse(Math.min(1.3,.45+(runner.cpu||0)/95));}
+ if(realDelta>0||freshInitialProgress){recordActivity(observedNow,2);if(visualSource==="ollama")addPulse(Math.min(1.5,.45+realDelta*.11));}
+ else if(autoActive&&(newEpoch||knownRunnerSamples===null||runner.samples>knownRunnerSamples)){recordActivity(observedNow,1);if(visualSource==="ollama")addPulse(Math.min(1.3,.45+(runner.cpu||0)/95));}
  showActivity(observedNow);
- targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
+ if(visualSource==="ollama")targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
  knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;knownActivityRevision=activityRevision;liveTokenSnapshots=currentLive;
  set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
  set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");
@@ -1838,14 +1930,13 @@ function render(s){
  const streamingRows=runningRows.filter(r=>(r.fragments||r.live_packets)>0).sort((a,b)=>(a.progress_age??999999)-(b.progress_age??999999));
  const mismatched=s.active.filter(r=>r.model_match===false);
  const row=streamingRows[0]||runningRows[0]||mismatched[0]||s.recent[0];
- const responses=runningRows.filter(r=>r.endpoint==="/v1/responses"),recentResponses=s.recent.filter(r=>r.endpoint==="/v1/responses"&&r.status==="complete");
- const responseUsage=s.response_usage||{input:recentResponses.reduce((a,r)=>a+(r.input||0),0),output:recentResponses.reduce((a,r)=>a+(r.output||0),0),completed:recentResponses.length,partial:true};
+ const responses=runningRows.filter(r=>r.endpoint==="/v1/responses");
+ const responseUsage=responsesUsageForView(s);
  const reported=(name)=>typeof responseUsage[name+"_reports"]==="number"?responseUsage[name+"_reports"]>0:typeof responseUsage[name]==="number"&&responseUsage[name]>0;
- set("responsesSummary","Codex / Responses API: "+(reported("input")?count(responseUsage.input):"—")+" in · "+(reported("output")?count(responseUsage.output):"—")+" out"+(responseUsage.partial?" · known history":""));
+ set("responsesSummary","Responses API · "+(secondaryWindow&&windowFocus?"request":"all clients")+": "+(reported("input")?count(responseUsage.input):"—")+" in · "+(reported("output")?count(responseUsage.output):"—")+" out"+responseCoverageSuffix(responseUsage)+(responseUsage.partial?" · known history":""));
  const responseFragments=responses.reduce((a,r)=>a+(r.fragments||0),0);
  const waiting=responses.filter(r=>!r.fragments&&!r.live_packets).length;
  set("responsesLive",responses.length?(count(responseFragments)+" live stream events"+(waiting?" · "+waiting+" awaiting output":"")+" · final tokens on completion"):"No active Responses stream.");
- function clientName(r){return r?.endpoint==="/v1/responses"?"Codex / Responses API":r?.client||"—";}
  const freshStreaming=streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5);
  status(freshStreaming?"Streaming":runningRows.length?"Waiting for output":mismatched.length?"Model mismatch":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",runningRows.length||autoActive&&!mismatched.length?"active":mismatched.length||!s.connected?"error":"done");
  if(mismatched.length&&!runningRows.length)set("routeCoverage","Model mismatch · counts excluded");

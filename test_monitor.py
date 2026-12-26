@@ -133,7 +133,7 @@ codex.end(a,True);s=codex.state();assert s["response_usage"]["input"]==11977 and
 assert "PRIVATE" not in json.dumps(s)
 h=m.Monitor("gemma4:12b");h.restore_metadata(s);assert h.state()["response_usage"]==s["response_usage"]
 old=dict(s);old.pop("response_usage");h=m.Monitor("gemma4:12b");h.restore_metadata(old);assert h.state()["response_usage"]==s["response_usage"]
-print("PASS: Responses streams vs exact final counters, independent Codex totals and session handoff.")
+print("PASS: Responses streams vs exact final counters, independent Responses totals and session handoff.")
 
 # Real electrical sensor readings, unit sanity checks, signed battery current,
 # explicit unavailable fallback, and no stale or model-specific watts.

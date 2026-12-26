@@ -46,6 +46,18 @@ ACTIVE_POWER_SAMPLES=3
 BACKGROUND_CPU_LIMIT=60.0
 BACKGROUND_CPU_SHIFT=10.0
 
+def reported_client(path, user_agent, source):
+    """Fixed labels from request metadata, never authenticated caller identity."""
+    # Match a leading self-reported product rather than an arbitrary substring.
+    # Raw User-Agent and source header are never retained.
+    ua=user_agent.lower()
+    if re.match(r"^codex(?:[_-][a-z0-9_-]+)?(?:/[^\s]+)?(?:\s|$)",ua):return "Codex"
+    if path=="/v1/responses":return "Responses API"
+    if source=="app-proxy":return "Ollama app route"
+    if source=="default-api":return "Default API"
+    if "ollama" in ua:return "Ollama CLI"
+    return "Local client"
+
 def cancel_if_downstream_closes(client,upstream,finished):
     """Release the upstream local request even if it is waiting for its next stream chunk."""
     while not finished.wait(.25):
@@ -792,9 +804,7 @@ class Handler(BaseHTTPRequestHandler):
                 model=data.get("model")
                 # Only the confirmed selected installed local model may be routed.
                 # Never forward an unverified model or launch a cloud inference.
-                ua=self.headers.get("User-Agent","").lower()
-                source=self.headers.get("X-Observatory-Source")
-                client="Codex" if "codex" in ua else ("Responses API" if path=="/v1/responses" else ("Ollama app route" if source=="app-proxy" else ("Default API" if source=="default-api" else ("Ollama CLI" if "ollama" in ua else "Local client"))))
+                client=reported_client(path,self.headers.get("User-Agent",""),self.headers.get("X-Observatory-Source"))
                 native_stream=path in {"/api/chat","/api/generate"} and data.get("stream",True) is not False
                 # Opt in to native per-token metadata for the selected local streaming API.
                 # The client sees its original response shape: added token metadata is stripped.

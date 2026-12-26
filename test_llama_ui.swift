@@ -7,8 +7,8 @@ let js=JSContext()!
 js.exceptionHandler={_,e in print("FAIL",e?.toString() ?? "");exit(1)}
 js.evaluateScript("""
 const values={};function set(k,v){values[k]=v}
-let otherDiscoveryEpoch=0,ownInstance='test',renderVisible=true;
-function el(k){return {value:'llamacpp'}}
+let otherDiscoveryEpoch=0,ownInstance='test',renderVisible=true,visualSource='ollama',llamaVisualSnapshot=null,llamaVisualPhase='Unavailable';
+function el(k){return {value:'llamacpp',addEventListener(){}}}
 function clearTimeout(t){};function pollLlamaMetrics(o,e){}
 """)
 js.evaluateScript(String(source[start..<end]))

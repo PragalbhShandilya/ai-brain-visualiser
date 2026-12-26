@@ -2,6 +2,32 @@ import AppKit
 import WebKit
 import Foundation
 
+// Shared policy for Finder and terminal-launched developer builds. Keep
+// version/architecture requirements aligned with Open Observatory.command.
+enum ObservatoryPythonResolver {
+    static let probeArguments = ["-I","-B","-c",
+        "import sys,platform; raise SystemExit(0 if sys.version_info >= (3,9) and platform.machine() == 'arm64' else 1)"]
+
+    static func candidates(path:String) -> [String] {
+        path.split(separator:":").filter{$0.hasPrefix("/")}.map{String($0)+"/python3"} +
+        ["/opt/homebrew/bin/python3","/usr/local/bin/python3",
+         "/Library/Frameworks/Python.framework/Versions/Current/bin/python3","/usr/bin/python3"]
+    }
+
+    static func select(candidates:[String],isExecutable:(String)->Bool,
+                       developerToolsAvailable:()->Bool,probe:(URL)->Bool) -> URL? {
+        var tried=Set<String>()
+        for candidate in candidates where tried.insert(candidate).inserted && isExecutable(candidate) {
+            // Avoid opening Apple's developer tools installer via the system stub.
+            if candidate == "/usr/bin/python3" && !developerToolsAvailable() {continue}
+            let url=URL(fileURLWithPath:candidate)
+            if probe(url) {return url}
+        }
+        return nil
+    }
+}
+// End Python resolver policy.
+
 final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate {
     private struct MonitorWindow {
         let window:NSWindow
@@ -146,37 +172,34 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     // Finder does not reliably inherit a shell PATH. Resolve the installed
     // interpreter at runtime, without shipping a build machine's absolute path.
     private func resolvePython() -> URL? {
-        let fm = FileManager.default
+        let fm=FileManager.default
+        func compatible(_ url:URL)->Bool {
+            let probe=Process()
+            probe.executableURL=url
+            probe.arguments=ObservatoryPythonResolver.probeArguments
+            probe.environment=isolatedEnvironment()
+            probe.standardOutput=FileHandle.nullDevice
+            probe.standardError=FileHandle.nullDevice
+            do {try probe.run();probe.waitUntilExit();return probe.terminationStatus==0}
+            catch {return false}
+        }
         if let bundled=Bundle.main.resourceURL?.appendingPathComponent("runtime/python/bin/python3"),
-           fm.isExecutableFile(atPath:bundled.path) {
+           fm.isExecutableFile(atPath:bundled.path),compatible(bundled) {
             return bundled
         }
         // A recipient build must never fall back to a host toolchain.
         if releaseRuntime {return nil}
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        var candidates = path.split(separator: ":").filter { $0.hasPrefix("/") }.map { String($0) + "/python3" }
-        candidates += ["/opt/homebrew/bin/python3", "/usr/local/bin/python3",
-                       "/Library/Frameworks/Python.framework/Versions/Current/bin/python3", "/usr/bin/python3"]
-        var tried = Set<String>()
-        for candidate in candidates where tried.insert(candidate).inserted && fm.isExecutableFile(atPath: candidate) {
-            // The macOS system stub may queue a developer-tools installation.
-            // Do not invoke that stub when Command Line Tools are absent.
-            if candidate == "/usr/bin/python3" {
-                let check = Process()
-                check.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
-                check.arguments = ["-p"]
-                check.standardOutput = FileHandle.nullDevice; check.standardError = FileHandle.nullDevice
-                do { try check.run(); check.waitUntilExit(); if check.terminationStatus != 0 { continue } }
-                catch { continue }
-            }
-            let probe = Process()
-            probe.executableURL = URL(fileURLWithPath: candidate)
-            probe.arguments = ["-c", "import sys; raise SystemExit(0 if sys.version_info >= (3,9) else 1)"]
-            probe.standardOutput = FileHandle.nullDevice; probe.standardError = FileHandle.nullDevice
-            do { try probe.run(); probe.waitUntilExit(); if probe.terminationStatus == 0 { return probe.executableURL } }
-            catch { continue }
+        func developerToolsAvailable()->Bool {
+            let check=Process()
+            check.executableURL=URL(fileURLWithPath:"/usr/bin/xcode-select")
+            check.arguments=["-p"]
+            check.standardOutput=FileHandle.nullDevice;check.standardError=FileHandle.nullDevice
+            do {try check.run();check.waitUntilExit();return check.terminationStatus==0}
+            catch {return false}
         }
-        return nil
+        return ObservatoryPythonResolver.select(
+            candidates:ObservatoryPythonResolver.candidates(path:ProcessInfo.processInfo.environment["PATH"] ?? ""),
+            isExecutable:fm.isExecutableFile(atPath:),developerToolsAvailable:developerToolsAvailable,probe:compatible)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -186,7 +209,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         _ = makeMonitorWindow(primary:true,show:!smokeMode)
         do {
             guard let python = resolvePython() else {
-                fail(releaseRuntime ? "The bundled runtime is missing. Re-download a complete AI Brain Visualiser app." : "Python 3.9 or later is required for development builds.")
+                fail(releaseRuntime ? "The bundled native Python runtime is missing or incompatible. Obtain a complete, verified AI Brain Visualiser app." : "Install a native Apple Silicon (universal2) Python 3.9 or newer from python.org/downloads/macos, then reopen the app. Finder may not see custom Terminal environments.")
                 return
             }
             let process = Process()

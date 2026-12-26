@@ -12,6 +12,10 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -B test_llama_metrics.py
 "$PYTHON" -B test_llama_endpoint.py
 swift test_llama_ui.swift
+swift test_llama_source.swift
+"$PYTHON" -B test_responses_coverage.py
+swift test_responses_ui.swift
+"$PYTHON" -B test_python_resolver.py Observatory.swift
 swift test_animation.swift
 swift test_shortest.swift
 swift test_focus.swift
