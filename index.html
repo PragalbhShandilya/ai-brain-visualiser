@@ -546,14 +546,18 @@ function jarvisLocalPose(layer,clock){
  const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
  return qMul(qAxis([0,0,1],roll),qMul(qAxis([0,1,0],t*v),qAxis([1,0,0],pitch)));
 }
-// A flexible cross-shell wire is defined between actual moving contact nodes.
-// All its interior points share this continuous pose-dependent curve, ending
-// at the exact ring contacts, with no screen-space line or detached endpoints.
+// Discrete zigzag offsets at actual polygon vertices; all wire segments
+// are straight edges between real nodes, without smoothed curves.
+function angularOffset(index,phase){
+ const h=Math.sin((index+1)*12.9898+phase*78.233)*43758.5453;
+ return h-Math.floor(h);
+}
 function transferPosition(a,b,u,phase){
  const r=Math.max(Math.hypot(a.x,a.y,a.z),Math.hypot(b.x,b.y,b.z));
- const bow=Math.sin(Math.PI*u),bend=.16*bow*Math.sin(phase+u*Math.PI*3);
- const lift=.10*bow*Math.sin(phase*.7-u*Math.PI*2);
- const p={x:a.x+(b.x-a.x)*u+bend*Math.cos(phase),y:a.y+(b.y-a.y)*u+lift,z:a.z+(b.z-a.z)*u+bend*Math.sin(phase)};
+ const index=Math.round(u*16),en=Math.min(u,1-u)*2,sign=index%2?1:-1;
+ const side=sign*(.035+angularOffset(index,phase)*.042)*en;
+ const lift=(angularOffset(index,phase+4)-.5)*.10*en;
+ const p={x:a.x+(b.x-a.x)*u+side*Math.cos(phase),y:a.y+(b.y-a.y)*u+lift,z:a.z+(b.z-a.z)*u+side*Math.sin(phase)};
  const len=Math.hypot(p.x,p.y,p.z),max=r+.025;
  if(len>max){p.x*=max/len;p.y*=max/len;p.z*=max/len;}return p;
 }
@@ -564,7 +568,7 @@ function buildJarvis(){
  // Layered, engineered spheres: latitude tracks and concentric platters.
  const radii=[.28,.52,.76,.98];
  for(let L=0;L<radii.length;L++){
-  const radius=radii[L],count=L===0?56:84,latitudes=L===0?[-.32,0,.32]:[-.70,-.42,-.14,.14,.42,.70];
+  const radius=radii[L],count=L===0?36:48,latitudes=L===0?[-.32,0,.32]:[-.70,-.42,-.14,.14,.42,.70];
   for(let k=0;k<latitudes.length;k++){
    const y=latitudes[k]*radius,r=Math.sqrt(radius*radius-y*y),ids=[];
    for(let i=0;i<count;i++){
@@ -578,7 +582,7 @@ function buildJarvis(){
  }
  // A family of intersecting gimbal/meridian rings, tilted in different planes.
  for(let k=0;k<6;k++){
-  const radius=k<3?.95:.63,ids=[],n=72;
+  const radius=k<3?.95:.63,ids=[],n=48;
   for(let i=0;i<n;i++){
    const a=i*2*Math.PI/n,p=rotate({x:radius*Math.cos(a),y:radius*Math.sin(a),z:0},.42+k*.35,k*.62,k*.25);
    ids.push(point(p.x,p.y,p.z,4));
@@ -599,11 +603,11 @@ function buildJarvis(){
   const a=points[from],b=points[to],ra=Math.hypot(a.x,a.y,a.z),rb=Math.hypot(b.x,b.y,b.z);
   const ua=[a.x/ra,a.y/ra,a.z/ra],ub=[b.x/rb,b.y/rb,b.z/rb],theta=Math.acos(clamp(ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2],-1,1));
   const cross=[ua[1]*ub[2]-ua[2]*ub[1],ua[2]*ub[0]-ua[0]*ub[2],ua[0]*ub[1]-ua[1]*ub[0]],norm=Math.hypot(...cross)||1;
-  const side=cross.map(x=>x/norm),count=Math.max(18,Math.ceil(theta*25)),ids=[from];
+  const side=cross.map(x=>x/norm),count=Math.max(9,Math.ceil(theta*13)),ids=[from];
   for(let h=1;h<count;h++){
    const t=h/count,den=Math.sin(theta)||1,v=theta<.001?ua:ua.map((x,l)=>x*Math.sin((1-t)*theta)/den+ub[l]*Math.sin(t*theta)/den);
-   const wave=Math.sin(Math.PI*t)*(.09*Math.sin(t*Math.PI*7+phase)+.035*Math.sin(t*Math.PI*3-phase));
-   const w=v.map((x,i)=>x+side[i]*wave),r=.98+.012*Math.sin(t*Math.PI*2)*Math.sin(t*Math.PI),d=Math.hypot(...w)||1;
+   const wave=Math.min(t,1-t)*2*(h%2?1:-1)*(.040+angularOffset(h,phase)*.045);
+   const w=v.map((x,i)=>x+side[i]*wave),r=.98,d=Math.hypot(...w)||1;
    ids.push(point(w[0]*r/d,w[1]*r/d,w[2]*r/d,3));
   }
   ids.push(to);for(let h=1;h<ids.length;h++)connect(ids[h-1],ids[h],width,opacity);
@@ -619,12 +623,22 @@ function buildJarvis(){
   const first=outer[k%3],last=outer[k%3+3],i=(k*19+12)%first.ids.length;
   wovenRail(first.ids[i],last.ids[(i+24+k*5)%last.ids.length],k*1.3,.59,.45);
  }
+ // Short straight diagonal edges connect adjacent rings on the same
+ // shell into a faceted map, not isolated decorative rings.
+ for(let layer=0;layer<4;layer++){
+  const bands=rings.filter(r=>r.L===layer);
+  for(let k=0;k<bands.length-1;k++)for(let j=0;j<5;j++){
+   const from=bands[k].ids[(j*11+k*7+layer*3)%bands[k].ids.length],a=points[from];
+   const choices=bands[k+1].ids.map(to=>({to,d:Math.hypot(points[to].x-a.x,points[to].y-a.y,points[to].z-a.z)})).filter(x=>x.d>.055&&x.d<.225).sort((a,b)=>a.d-b.d);
+   if(choices.length)connect(from,choices[Math.min(choices.length-1,j%3)].to,.60,.48);
+  }
+ }
  // Fine spherical meridians define the outside of the reactor and its apertures.
  for(let k=0;k<9;k++){
    const ids=[],angle=k*Math.PI/9;
-   for(let j=0;j<52;j++){const a=j*2*Math.PI/52;
+   for(let j=0;j<36;j++){const a=j*2*Math.PI/36;
      ids.push(point(.985*Math.sin(a)*Math.cos(angle),.985*Math.cos(a),.985*Math.sin(a)*Math.sin(angle),3));}
-   for(let j=0;j<52;j++)if((j+2*k)%17>2)connect(ids[j],ids[(j+1)%52],.70,.44);
+   for(let j=0;j<36;j++)if((j+2*k)%17>2)connect(ids[j],ids[(j+1)%36],.70,.44);
    longPaths.push(...ringRuns(ids,j=>(j+2*k)%17>2));
  }
  // Bright concentric nucleus with engineered radial spokes.
@@ -634,7 +648,7 @@ function buildJarvis(){
  // from the nucleus and the tilted gimbals. Actual endpoints rotate with their
  // own rings; dynamically posed intermediate vertices are part of the graph.
  function connectLevels(from,to,phase){
-  const a=points[from],b=points[to],ids=[from],bridgeEdges=[],steps=24;
+  const a=points[from],b=points[to],ids=[from],bridgeEdges=[],steps=16;
   for(let i=1;i<steps;i++){const u=i/steps,p=transferPosition(a,b,u,phase),id=point(p.x,p.y,p.z,-1);points[id].transfer=true;ids.push(id);}
   ids.push(to);
   for(let i=1;i<ids.length;i++){const edge={i:ids[i-1],j:ids[i],width:.63,opacity:.48,crossLevel:true};edges.push(edge);bridgeEdges.push(edge);}
@@ -648,7 +662,7 @@ function buildJarvis(){
    const bands=rings.filter(r=>r.L===layer),band=bands[(k*2+layer)%bands.length];
    contacts.push(band.ids[(k*23+layer*11+7)%band.ids.length]);
   }
-  contacts.push(gimbals[k*2][(k*19+5)%72]);
+  contacts.push(gimbals[k*2][(k*19+5)%gimbals[k*2].length]);
   for(let i=1;i<contacts.length;i++)connectLevels(contacts[i-1],contacts[i],k*2.1+i*.7);
  }
  return {points,edges,longPaths,transfers,bridgeTime:NaN,localLayerPoses:[]};
@@ -762,7 +776,7 @@ function buildUltron(){
 function edgeArcLength(e,points){
  const a=points[e.i],b=points[e.j],delta=(p,q)=>[p.x-q.x,p.y-q.y,p.z-q.z];
  const chord=Math.hypot(...delta(a,b)),limit=chord*.42;
- if(e.curveBefore==null||e.curveAfter==null)return Math.max(1e-6,chord);
+ if(e.linear===true||e.curveBefore==null||e.curveAfter==null)return Math.max(1e-6,chord);
  const tangent=(p,q)=>{const v=delta(p,q).map(x=>x/6),d=Math.hypot(...v);return v.map(x=>x*Math.min(1,limit/Math.max(1e-9,d)));};
  const ta=tangent(b,points[e.curveBefore]),tb=tangent(points[e.curveAfter],a);
  const aa=[a.x,a.y,a.z],bb=[b.x,b.y,b.z],c=aa.map((x,i)=>x+ta[i]),d=bb.map((x,i)=>x-tb[i]);
@@ -866,6 +880,7 @@ for(const g of Object.values(geometries)){
  }).filter(path=>path.length>=3);
  const radial=i=>Math.hypot(g.points[i].x,g.points[i].y,g.points[i].z);
  for(const e of g.edges){
+   if(g===geometries.jarvis)e.linear=true;
    const a=g.points[e.i],b=g.points[e.j];e.visualAllowed=g!==geometries.jarvis||e.crossLevel===true||(a.layer===b.layer&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.24);
  }
  g.edgeWeights=g.edges.map(e=>e.visualAllowed?.055+8*Math.pow(Math.min(1,(radial(e.i)+radial(e.j))*.5),3.6):0);
@@ -1158,6 +1173,9 @@ function projectPoint(q,index,cx,cy,scale,now){
 }
 // The iris is aligned with the instrument display. Its opening follows
 // smoothed load, so closely spaced stream packets never snap the blades.
+function polygonArc(cx,cy,rx,ry,start,end,segments=16){
+ for(let i=0;i<=segments;i++){const angle=start+(end-start)*i/segments,x=cx+rx*Math.cos(angle),y=cy+ry*Math.sin(angle);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+}
 function drawIris(cx,cy,scale,p){
  const t=motionClock*.001,load=reduceMotion?0:visualEnergy;
  const aperture=.045+.046*load+.004*Math.sin(t*1.4);
@@ -1170,15 +1188,15 @@ function drawIris(cx,cy,scale,p){
   const r=aperture*scale,R=.153*scale;
   ctx.beginPath();
   ctx.moveTo(r,0);
-  ctx.quadraticCurveTo(.105*scale,-R*.08,R*.86,-R*.51);
+  ctx.lineTo(.105*scale,-R*.08);ctx.lineTo(R*.86,-R*.51);
   ctx.lineTo(R*.97,-R*.24);
-  ctx.quadraticCurveTo(.11*scale,r*.47,r*Math.cos(step),r*Math.sin(step));
+  ctx.lineTo(.11*scale,r*.47);ctx.lineTo(r*Math.cos(step),r*Math.sin(step));
   ctx.closePath();
   ctx.fillStyle=rgba(i%4===0?p.bright:p.main,.07+.08*load);
   ctx.fill();
   ctx.strokeStyle=rgba(p.main,.32+.2*load);
   ctx.lineWidth=.7;ctx.stroke();
-  ctx.beginPath();ctx.arc(0,0,r,0,step*.85);
+  ctx.beginPath();polygonArc(0,0,r,r,0,step*.85,1);
   ctx.strokeStyle=rgba(p.hot,.84);ctx.lineWidth=1.6;ctx.stroke();
  }
  ctx.restore();
@@ -1224,8 +1242,8 @@ function drawReactorBands(cx,cy,scale,now,p){
    ctx.strokeStyle=rgba(i%7===0?p.bright:p.main,alpha);
    ctx.lineWidth=(i%5===0?1.9:.85)*(j===0?1.3:1);
    ctx.beginPath();
-   for(let k=0;k<=7;k++){
-    const a=start+(end-start)*k/7,q=rotate({x:tr.r*Math.cos(a),y:tr.r*Math.sin(a),z:0},tr.a,tr.b,0),v=qRotate(orientation,q),pers=3.45/(3.45-v.z*.72);
+   for(let k=0;k<=1;k++){
+    const a=start+(end-start)*k,q=rotate({x:tr.r*Math.cos(a),y:tr.r*Math.sin(a),z:0},tr.a,tr.b,0),v=qRotate(orientation,q),pers=3.45/(3.45-v.z*.72);
     const x=cx+v.x*scale*pers,y=cy+v.y*scale*pers;
     if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
    }
@@ -1243,8 +1261,8 @@ function drawReactorBands(cx,cy,scale,now,p){
    ctx.fillStyle=rgba(i%7===0?p.bright:p.main,.12+energy*.19+(.5+z*.5)*.12);
    ctx.beginPath();ctx.arc(x,y,.45+cloud()*.75,0,Math.PI*2);ctx.fill();
  }
- ctx.strokeStyle=rgba(p.bright,.75+energy*.18);ctx.lineWidth=1.25;ctx.beginPath();ctx.arc(cx,cy,r,t*.42,t*.42+Math.PI*1.6);ctx.stroke();
- ctx.strokeStyle=rgba(p.main,.66);ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.arc(cx,cy,r*1.24,-t*.38,-t*.38+Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ ctx.strokeStyle=rgba(p.bright,.75+energy*.18);ctx.lineWidth=1.25;ctx.beginPath();polygonArc(cx,cy,r,r,t*.42,t*.42+Math.PI*1.6,12);ctx.stroke();
+ ctx.strokeStyle=rgba(p.main,.66);ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();polygonArc(cx,cy,r*1.24,r*1.24,-t*.38,-t*.38+Math.PI*2,16);ctx.stroke();ctx.setLineDash([]);
 }
 function collectPathFlashes(now){
  const edgePower=new Map(),nodePower=new Map();
@@ -1311,7 +1329,7 @@ function curveControls(edge,coords){
  return [a.x+ta[0],a.y+ta[1],b.x-tb[0],b.y-tb[1]];
 }
 function traceGeometryEdge(edge,coords){
- const a=coords[edge.i],b=coords[edge.j],c=curveControls(edge,coords);
+ const a=coords[edge.i],b=coords[edge.j],c=visualMode==="jarvis"?null:curveControls(edge,coords);
  ctx.beginPath();ctx.moveTo(a.x,a.y);
  if(c)ctx.bezierCurveTo(c[0],c[1],c[2],c[3],b.x,b.y);else ctx.lineTo(b.x,b.y);
  ctx.stroke();
@@ -1368,7 +1386,7 @@ function frame(now){
  // HUD grid, azimuth ring and sparse indexing marks, not fake telemetry.
  ctx.lineWidth=.55;ctx.strokeStyle=rgba(p.secondary,visualMode==="jarvis"?.055:.025);
  for(let i=1;i<8;i++){const x=w*i/8,y=h*i/8;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
- for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
+ for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();if(visualMode==="jarvis")polygonArc(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,Math.PI*2,28);else ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
  ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
  // Pointer drag owns only the camera. Material/neuronal motions keep their
  // existing timebase; a stationary inspection still holds the pose.

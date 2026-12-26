@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.16 — angular network source update
+
+- Visualiser 1 uses straight graph edges, angular junctions and faceted concentric bands; connected flashes follow exact shortest paths.
+- Fewer amber graph edges preserve the interconnected network while reducing rendering work.
+- Added checks for straight-edge tracing, rotating cross-shell attachment and exact route weights; Visualiser 2 is unchanged.
+
 ## 3.0.0 beta.15 — cross-level source update
 
 - Visualiser 1 has thin flexible connections from the central nucleus through its inner, middle and outer rotating rings and tilted gimbals.
