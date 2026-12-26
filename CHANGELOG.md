@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.0 beta.23 — trustworthy power and source checks
+
+- Estimated Ollama-related device uplift now requires a complete verified running inventory, fresh sensor baseline and samples, and one isolated request with matching model digest/session identity. Sampling gaps, request/model changes or transient overlapping requests cannot revive old active medians. Whole-Mac power stays separate.
+- Device resource freshness is aged conservatively from earliest acquisition, so a delayed collection cannot make older CPU data look new.
+- Usage/menu power labels specify Ollama even when the brain shows llama.cpp aggregate activity. Menu selects the freshest matched stream. Added native two-view, power scope and deterministic freshness regressions.
+- Automatic source-only checks on the public repository, using the standard Apple Silicon hosted runner with read-only permissions and no artifacts, cache or binary publication.
+
 ## 3.0.0 beta.22 — explicit server activity visual source
 
 - Optional primary brain source switch after explicit llama.cpp metrics start. Fresh server processing drives illustrative paths; queued/stale/hidden/unknown states do not simulate activity. A source label remains visible with panels hidden. Default Ollama remains separate, including exact routed counts, history, timeline and secondary request views.

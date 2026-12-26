@@ -386,7 +386,7 @@ header[hidden]{display:none!important}
 
 <div class="metrics"><div class="metric total"><label id="scopeTotalLabel">Reported tokens — session</label><strong id="total">—</strong><small><span id="liveSession">No live events</span></small></div>
 
-<div class="metric primary"><label>Input tokens</label><strong id="totalIn">—</strong></div><div class="metric primary"><label>Output tokens</label><strong id="totalOut">—</strong></div><div class="metric"><label id="rateLabel">Output tokens / s</label><strong id="rate">—</strong><small id="rateNote">Native eval rate if reported</small></div><div class="metric"><label>Cached input</label><strong id="totalCached">—</strong><small>Included in input count</small></div><div class="metric primary" id="aiPowerCard"><label>Est. AI power</label><strong id="aiPowerWatts">—</strong><small id="aiPowerNote">Waiting for an idle baseline.</small></div>
+<div class="metric primary"><label>Input tokens</label><strong id="totalIn">—</strong></div><div class="metric primary"><label>Output tokens</label><strong id="totalOut">—</strong></div><div class="metric"><label id="rateLabel">Output tokens / s</label><strong id="rate">—</strong><small id="rateNote">Native eval rate if reported</small></div><div class="metric"><label>Cached input</label><strong id="totalCached">—</strong><small>Included in input count</small></div><div class="metric primary" id="aiPowerCard"><label>Est. Ollama power</label><strong id="aiPowerWatts">—</strong><small id="aiPowerNote">Waiting for an idle baseline.</small></div>
 <div class="metric" id="devicePowerCard"><label id="powerLabel">Mac power</label><strong id="powerWatts">—</strong><small id="powerNote">Waiting for a supported sensor · not model-only</small></div>
 
 </div>
@@ -1590,7 +1590,7 @@ function resetActivity(){activityHistory.clear();if(visualSource==="ollama")rese
 function renderAIPower(power){
  const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
  set("aiPowerWatts",valid?"≈ "+fmt(power.watts,1)+" W":"—");
- set("aiPowerNote",valid?"Device draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
+ set("aiPowerNote",valid?"Mac draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
  set("aiPowerMethod",valid?"Power estimate: "+power.baseline_samples+" idle / "+power.active_samples+" active samples.":"");
 }
 function resourceNumber(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;}

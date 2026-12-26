@@ -85,20 +85,22 @@ struct MenuBarPresentation {
         return "Mac CPU \(cpu) · RAM est. \(memory) · Net ↓\(net(r.network_rx_bytes_s)) ↑\(net(r.network_tx_bytes_s))"
     }
 
-    static let unavailable = Self(status: "Monitor unavailable • data not current", title: "AI —", model: "No fresh data",
-                                  coverage: "Coverage unknown", tokens: "Input — · Output —", throughput: "Speed —", power: "Est. AI device uplift —", resources: resourceLine(nil))
+    static let unavailable = Self(status: "Monitor unavailable • data not current", title: "Ollama —", model: "No fresh data",
+                                  coverage: "Coverage unknown", tokens: "Input — · Output —", throughput: "Speed —", power: "Est. Ollama uplift —", resources: resourceLine(nil))
 
     static func make(_ s: MenuBarSnapshot) -> Self {
         let safeModel = s.model.map { String(String.UnicodeScalarView($0.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.prefix(45))) } ?? "No model selected"
         guard s.connected, s.model_ready else {
             return Self(status: s.connected ? "Select a verified local model" : "Ollama offline",
-                        title: "AI —", model: safeModel, coverage: "No current local source", tokens: "Input — · Output —",
-                        throughput: "Speed —", power: "Est. AI device uplift —", resources: resourceLine(s.resources))
+                        title: "Ollama —", model: safeModel, coverage: "No current local source", tokens: "Input — · Output —",
+                        throughput: "Speed —", power: "Est. Ollama uplift —", resources: resourceLine(s.resources))
         }
         let routed = s.active.filter { $0.model_match == true }
-        let streaming = routed.first { r in
+        // Prefer the newest reported routed progress across concurrent
+        // requests; a stalled earlier row must not mask another live stream.
+        let streaming = routed.filter { r in
             (r.fragments ?? 0) > 0 || (r.live_packets ?? 0) > 0
-        }
+        }.min { (valid($0.progress_age) ?? .infinity) < (valid($1.progress_age) ?? .infinity) }
         let freshStreaming = streaming.flatMap { row in
             (valid(row.progress_age) ?? 999) <= 5 ? row : nil
         }
@@ -128,12 +130,12 @@ struct MenuBarPresentation {
         }
         let power: String
         if freshStreaming != nil, let w = valid(s.ai_power?.watts), w > 0 {
-            power = "Est. AI device uplift " + format(w,suffix:"W")
-        } else { power = "Est. AI device uplift —" }
+            power = "Est. Ollama uplift " + format(w,suffix:"W")
+        } else { power = "Est. Ollama uplift —" }
         let title: String
         if !routed.isEmpty {
-            title = rate.map { "AI " + format($0, suffix:"events/s") } ?? "AI •"
-        } else { title = s.runner.active ? "AI •" : "AI" }
+            title = rate.map { "Ollama " + format($0, suffix:"events/s") } ?? "Ollama •"
+        } else { title = s.runner.active && !s.active.contains(where:{$0.model_match==false}) ? "Ollama •" : "Ollama" }
         return Self(status:status,title:title,model:model,coverage:coverage,tokens:tokens,throughput:speed,power:power,resources:resourceLine(s.resources))
     }
 }
@@ -244,11 +246,11 @@ final class MenuBarMonitor: NSObject {
 
     private func present(_ value: MenuBarPresentation) {
         let fields = [value.status, value.model, value.coverage, value.tokens, value.throughput, value.power, value.resources,
-                      "Power is estimated device uplift, not measured model watts."]
+                      "Ollama uplift is estimated Mac draw above idle, not measured model watts."]
         for (menu, text) in zip(details,fields) { menu.title = text }
         item?.button?.title = value.title
         item?.button?.toolTip = "\(value.status) · \(value.model)"
-        item?.button?.setAccessibilityLabel("AI usage monitor: \(value.status)")
+        item?.button?.setAccessibilityLabel("Ollama usage monitor: \(value.status)")
     }
     @objc private func openWindow() { openApp() }
     @objc private func hideSelf() { disable(); onDisable() }

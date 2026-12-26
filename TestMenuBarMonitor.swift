@@ -14,7 +14,8 @@ struct TestMenuBarMonitor {
         }
         func show(_ extras:[String:Any] = [:]) throws -> MenuBarPresentation { .make(try snapshot(extras)!) }
         let idle = try show()
-        precondition(idle.status == "No observed activity" && idle.tokens == "Input — · Output —")
+        precondition(idle.status == "No observed activity" && idle.tokens == "Input — · Output —" && idle.title == "Ollama")
+        precondition(idle.power == "Est. Ollama uplift —")
         let zero = try show(["finished":1,"input_reports":1,"output_reports":1])
         precondition(zero.tokens == "Input 0 · Output 0")
         let offline = try show(["connected":false, "finished":1,"input_reports":1,"total_input":20])
@@ -25,9 +26,13 @@ struct TestMenuBarMonitor {
         precondition(runner.status.contains("activity only") && runner.throughput == "Speed —")
         let stream: [String:Any]  = ["model_match":true,"fragments":5,"live_packets":4,"live_tokens":10,"elapsed":3.0,"first":1.0,"progress_age":0.1]
         let current = try show(["active":[stream],"ai_power":["watts":4.2]])
-        precondition(current.status == "Observed routed stream" && current.throughput.contains("5.0") && current.power.contains("4.2"))
+        precondition(current.status == "Observed routed stream" && current.throughput.contains("5.0") && current.power.contains("4.2") && current.title.hasPrefix("Ollama "))
         let stalled = try show(["active":[stream.merging(["progress_age":20.0]){_,b in b}]])
         precondition(stalled.throughput == "Speed —" && stalled.status == "Awaiting further stream progress")
+        let concurrent = try show(["active":[stream.merging(["progress_age":20.0]){_,b in b},stream],"ai_power":["watts":4.2]])
+        precondition(concurrent.status == current.status && concurrent.throughput == current.throughput && concurrent.title == current.title)
+        let externalOnly = try show(["llama_metrics":["active_requests":3,"queued_requests":2,"processed_output":500]])
+        precondition(externalOnly.title == idle.title && externalOnly.tokens == idle.tokens && externalOnly.status == idle.status && externalOnly.power == idle.power)
         let rejected = try show(["active":[stream.merging(["model_match":false]){_,b in b}],"ai_power":["watts":99.0]])
         precondition(rejected.status == "Model mismatch • counts excluded" && rejected.power == idle.power)
         let historic = try show(["input_reports":1,"total_input":22,"finished":2,"counts_missing":1,
@@ -54,6 +59,6 @@ struct TestMenuBarMonitor {
         precondition(malformed == nil)
         precondition(MenuBarMonitor(origin:URL(string:"https://example.com")!,instanceID:"x",openApp:{},onDisable:{}) == nil)
         precondition(MenuBarMonitor(origin:URL(string:"http://127.0.0.1:54321")!,instanceID:"x",openApp:{},onDisable:{}) != nil)
-        print("PASS: 18 metadata and safety cases; no UI shown or polling started")
+        print("PASS: menu’s Ollama-only labels, concurrent fresh-stream selection, external aggregate isolation, metadata and safety cases; no UI shown or polling started")
     }
 }

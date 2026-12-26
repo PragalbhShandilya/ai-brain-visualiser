@@ -126,6 +126,11 @@ class DeviceResources:
     def empty():
         return {"cpu_percent":None,"memory_used_bytes":None,"memory_total_bytes":None,"network_rx_bytes_s":None,"network_tx_bytes_s":None,"memory_convention":MEMORY_CONVENTION,"network_scope":NETWORK_SCOPE}
     def sample(self):
+        # CPU ticks are read before two potentially slow subprocesses. Age the
+        # entire snapshot from the earliest acquisition, never completion.
+        # This conservative shared age can expire later-read RAM/network a bit
+        # early, but cannot make an older CPU observation look newer.
+        cycle_at=self.clock()
         if self._mach is None:self._mach=MachResources()
         values=self.empty()
         ticks=self._mach.cpu();cpu_at=self.clock()
@@ -145,7 +150,7 @@ class DeviceResources:
                 values["network_tx_bytes_s"]=rates["tx_bytes_s"]
         self.old_net=net;self.old_net_at=net_at if net else None
         with self.lock:
-            self.values=values;self.sampled_at=self.clock()
+            self.values=values;self.sampled_at=cycle_at
     def snapshot(self):
         with self.lock:
             age=None if self.sampled_at is None else self.clock()-self.sampled_at

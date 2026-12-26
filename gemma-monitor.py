@@ -98,6 +98,8 @@ class IncrementalPower:
     def unavailable(self,reason,clear_active=True):
         if clear_active:self.active.clear();self.active_model=None
         self.result=dict(watts=None,reason=reason,baseline_samples=len(self.idle),active_samples=len(self.active))
+    def invalidate_history(self,reason):
+        self.idle.clear();self.unavailable(reason)
     def stable_baseline(self,now):
         if len(self.idle)<BASELINE_SAMPLES or self.idle[-1][0]-self.idle[0][0]<15 or now-self.idle[-1][0]>BASELINE_MAX_AGE:return None
         values=[row[1] for row in self.idle];cpu=[row[2] for row in self.idle]
@@ -105,6 +107,10 @@ class IncrementalPower:
         if max(values)-min(values)>max(.8,median*.12) or max(cpu)-min(cpu)>BACKGROUND_CPU_SHIFT:return None
         return median,statistics.median(cpu)
     def observe(self,sample,now,quiet,active_model,background):
+        # A suspended or stalled sampler cannot bridge an unobserved interval.
+        # Clear BOTH the idle baseline and active median before using new data.
+        if self.updated is not None and not 0<=now-self.updated<=POWER_STALE:
+            self.invalidate_history("power sampling gap; collecting a new idle baseline")
         self.updated=now;source=sample.get("source");watts=sample.get("watts")
         if source not in ("adapter_input","battery_draw") or not isinstance(watts,(int,float)) or isinstance(watts,bool) or not math.isfinite(watts) or watts<=0 or sample.get("charging"):
             self.source=None;self.idle.clear();self.unavailable("power sensor unavailable or battery charging");return
@@ -137,8 +143,8 @@ class IncrementalPower:
             self.unavailable("no measurable positive uplift above idle",False);return
         self.result=dict(watts=round(delta,2),reason="estimated incremental device draw; other workloads may contribute",source=source,baseline_watts=round(idle,2),baseline_samples=len(self.idle),active_samples=len(self.active))
     def snapshot(self,now,active_model):
-        if self.updated is None or now-self.updated>POWER_STALE:
-            return dict(watts=None,reason="waiting for a fresh power sample",baseline_samples=len(self.idle),active_samples=0)
+        if self.updated is None or not 0<=now-self.updated<=POWER_STALE:
+            return dict(watts=None,reason="waiting for a fresh power sample",baseline_samples=0,active_samples=0)
         result=dict(self.result)
         if result.get("watts") is not None and (not active_model or active_model!=self.active_model):
             result.update(watts=None,reason="no isolated, confirmed routed inference",active_samples=0)
@@ -149,7 +155,7 @@ class Monitor:
         self.model=model;self.lock=threading.RLock()
         self.instance_id=instance_id;self.display_name=display_name
         self.connected=False;self.health_sampled_at=None;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
-        self.discovery_available=False;self.loaded_available=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
+        self.discovery_available=False;self.loaded_available=False;self.running_inventory_complete=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
         self.model_digest=None;self.model_identity=("ollama:"+model+"@unverified-0") if model else None
         self.device_resources=None
         self.power=dict(watts=None,source="unavailable",charging=False);self.power_sampled=None;self.ai_power=IncrementalPower()
@@ -182,6 +188,7 @@ class Monitor:
                 # Snapshot only metadata, keyed by model identity, never raw content.
                 self.sessions[self.model_identity]={k:prior[k] for k in ("model","model_identity","model_digest","finished","failed","fragments","total_input","total_output","counts_missing","input_reports","output_reports","cached_reports","total_cached","requests","recent","response_usage","uptime","runner")}
                 self.sessions[self.model_identity]["active"]=[]
+            self.ai_power.unavailable("selected model identity changed; collecting fresh active samples")
             self.model=name;self.model_digest=digest;self.selection_epoch+=1
             self.model_identity="ollama:"+name+"@"+(digest if digest else "unverified-"+str(self.selection_epoch))
             self.reset_model_telemetry()
@@ -228,6 +235,9 @@ class Monitor:
                 self.runner["observed_seconds"]=number(old.get("observed_seconds")) or 0
     def begin(self,model,path,client,expect_live=False):
         with self.lock:
+            # Any request transition (including an overlap shorter than the
+            # sensor interval) invalidates the active median, not the quiet baseline.
+            self.ai_power.unavailable("request changed; collecting fresh active power samples")
             self.counter+=1; rid=self.counter
             self.active[rid]={"id":rid,"model":model,"endpoint":path,"client":client,"started":time.monotonic(),
                               "first":None,"last_progress":None,"fragments":0,"live_tokens":0,"live_packets":0,"expect_live":expect_live,"input":None,"output":None,"cached":None,"rate":None,"eval":None,"load":None,"model_match":True}
@@ -327,6 +337,7 @@ class Monitor:
         with self.lock:
             r=self.active.pop(rid,None)
             if r is None:return
+            self.ai_power.unavailable("request ended; waiting for fresh isolated inference")
             r["elapsed"]=time.monotonic()-r.pop("started")
             if r.pop("api_error",False):ok=False
             if not r["model_match"]:
@@ -345,11 +356,16 @@ class Monitor:
                 if r["cached"] is not None:self.total_cached+=r["cached"];self.cached_reports+=1
             else:self.failed+=1
             self.record_responses(r);r.pop("last_progress",None);self.recent.appendleft(r)
-    def set_health(self,connected,models,bridge=False,installed=None,excluded=0,loaded_known=True):
+    def set_health(self,connected,models,bridge=False,installed=None,excluded=0,loaded_known=True,running_complete=False):
         with self.lock:
             self.health_sampled_at=time.monotonic();self.connected=connected;self.bridge=bridge
             self.discovery_available=bool(connected and installed is not None)
             self.loaded_available=bool(connected and loaded_known)
+            self.running_inventory_complete=bool(connected and self.discovery_available and self.loaded_available and running_complete)
+            # A filtered/unknown running row could be a second workload.
+            # Never let a later fresh snapshot revive an estimate across that uncertainty.
+            if not self.running_inventory_complete:
+                self.ai_power.invalidate_history("running model inventory incomplete; isolation unavailable")
             self.installed=installed if self.discovery_available else []
             self.excluded_models=excluded if self.discovery_available else 0
             self.all_loaded=models if connected else []
@@ -361,6 +377,8 @@ class Monitor:
                 # session epoch instead of merging different weights.
                 self.select_model(self.model)
             self.loaded=[row for row in self.all_loaded if row["name"]==self.model]
+            if self.ai_power.active and (not self.model_ready() or len(self.all_loaded)!=1 or self.all_loaded[0]["name"]!=self.model):
+                self.ai_power.unavailable("model isolation changed; collecting fresh active power samples")
             if not self.model_ready():
                 # Keep observed history but never attribute a fresh runner to
                 # an unavailable or changed local model identity.
@@ -389,15 +407,19 @@ class Monitor:
     def isolated_active_model(self,now):
         # A request must actually be making recent observed token/stream progress,
         # not merely queued; no other loaded model or concurrent route is allowed.
-        if not self.model_ready() or not self.loaded_available or len(self.all_loaded)!=1 or self.all_loaded[0]["name"]!=self.model or len(self.active)!=1:return None
+        if not self.model_ready() or not self.running_inventory_complete or not self.model_digest or len(self.all_loaded)!=1 or self.all_loaded[0]["name"]!=self.model or len(self.active)!=1:return None
         row=next(iter(self.active.values()));progress=row.get("last_progress")
-        if not row.get("model_match") or progress is None or now-progress>5:return None
-        return self.model
+        if not row.get("model_match") or progress is None or not 0<=now-progress<=5:return None
+        # Internal sampling key binds active history to weights, selection and
+        # the exact isolated routed request, not a reusable display tag.
+        return (self.model_identity,self.selection_epoch,row["id"])
     def power_sample(self,sample,background=None):
         with self.lock:
             self.power=dict(sample)
             now=time.monotonic();self.power_sampled=now
-            quiet=self.model_ready() and self.loaded_available and not self.all_loaded and not self.active and not self.runner["active"]
+            quiet=self.model_ready() and self.running_inventory_complete and not self.all_loaded and not self.active and not self.runner["active"]
+            if not self.health_fresh() or not self.running_inventory_complete:
+                self.ai_power.invalidate_history("running model inventory incomplete or stale; isolation unavailable")
             self.ai_power.observe(sample,now,quiet,self.isolated_active_model(now),background)
     def state(self):
         with self.lock:
@@ -625,6 +647,17 @@ def discover_local_models(tags,running):
     loaded=[dict(name=name,digest=model_digest(item),size=number(item.get("size")),vram=number(item.get("size_vram")),context=number(item.get("context_length"))) for item in ps if (name:=local_model_name(item)) in installed]
     return ordered,loaded,excluded
 
+def running_inventory_complete(running,installed,loaded):
+    """Only for power isolation; filtered inventory may still support routing.
+    Every raw running row must be represented by a confirmed same-digest
+    installed entry. Unknown running entries cannot establish idle/isolation.
+    """
+    if installed is None or not isinstance(running,dict) or not isinstance(running.get("models"),list):return False
+    rows=running["models"]
+    if len(rows)!=len(loaded):return False
+    installed_digests={r["name"]:r.get("digest") for r in installed}
+    return all(r.get("digest") and installed_digests.get(r["name"])==r["digest"] for r in loaded)
+
 class OllamaProvider:
     """Local-provider adapter. Future runtimes can implement the inventory
     contract separately; only this Ollama adapter is currently instrumented."""
@@ -659,19 +692,19 @@ class OllamaProvider:
     def snapshot(self):
         version=self.get("/api/version")
         if not version or not isinstance(version.get("version"),str):
-            return False,None,[],False,0,False
+            return False,None,[],False,0,False,False
         tags=self.get("/api/tags");running=self.get("/api/ps")
         installed,loaded,excluded=discover_local_models(tags,running)
         bridge=False
         if self.port==11434:
             found=self.get("/observatory-bridge/status",.6)
             bridge=bool(found and found.get("version")=="observatory-bridge-1")
-        return True,installed,loaded,bridge,excluded,bool(isinstance(running,dict) and isinstance(running.get("models"),list))
+        return True,installed,loaded,bridge,excluded,bool(isinstance(running,dict) and isinstance(running.get("models"),list)),running_inventory_complete(running,installed,loaded)
 
 def check_health(server):
     while not server.stop_event.is_set():
-        connected,installed,loaded,bridge,excluded,loaded_known=server.provider.snapshot()
-        server.monitor.set_health(connected,loaded,bridge,installed,excluded,loaded_known)
+        connected,installed,loaded,bridge,excluded,loaded_known,running_complete=server.provider.snapshot()
+        server.monitor.set_health(connected,loaded,bridge,installed,excluded,loaded_known,running_complete)
         server.stop_event.wait(2)
 
 class Server(ThreadingHTTPServer):

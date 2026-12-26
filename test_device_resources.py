@@ -48,6 +48,47 @@ class ResourceTest(unittest.TestCase):
         now[0]=9.;current[0]=NET;m.ticks=(1,2,3,4);sampler.sample()
         self.assertIsNone(sampler.snapshot()["network_rx_bytes_s"]);self.assertIsNone(sampler.snapshot()["cpu_percent"])
         now[0]=20.;self.assertIsNone(sampler.snapshot()["memory_used_bytes"])
+    def test_slow_sampling_uses_oldest_acquisition_age(self):
+        class FakeMach:
+            ticks=(0,0,0,0)
+            def cpu(self):return self.ticks
+            def memory_total(self):return 16*1024**3
+        m=FakeMach();now=[0.];current=[NET]
+        def delayed_command(args):
+            # Two bounded 2-second subprocesses after CPU acquisition.
+            now[0]+=2.0
+            return VM if "vm_stat" in args[0] else current[0]
+        sampler=DeviceResources(m,delayed_command,lambda:now[0])
+        sampler.sample()
+        self.assertEqual(now[0],4.0)
+        self.assertEqual(sampler.snapshot()["age"],4.0)
+        self.assertIsNone(sampler.snapshot()["cpu_percent"]) # no interval yet
+        self.assertGreater(sampler.snapshot()["memory_used_bytes"],0)
+        now[0]=7.0;m.ticks=(20,10,60,10)
+        current[0]=NET.replace("2000","2700").replace("3000","4400")
+        sampler.sample()
+        self.assertEqual(now[0],11.0)
+        valid=sampler.snapshot()
+        self.assertEqual(valid["age"],4.0)
+        self.assertEqual(valid["cpu_percent"],40.0)
+        self.assertEqual(valid["network_rx_bytes_s"],100.0)
+        self.assertEqual(valid["network_tx_bytes_s"],200.0)
+        now[0]=16.0 # exactly 9s since acquisition; still acceptable
+        self.assertEqual(sampler.snapshot()["cpu_percent"],40.0)
+        now[0]=17.0 # 6s after completion, 10s since CPU acquisition
+        stale=sampler.snapshot()
+        self.assertEqual(stale["age"],10.0)
+        for key in ("cpu_percent","memory_used_bytes","memory_total_bytes","network_rx_bytes_s","network_tx_bytes_s"):
+            self.assertIsNone(stale[key],key)
+        # A fresh cycle recovers; freshness is not permanently disabled.
+        m.ticks=(40,20,120,20)
+        current[0]=NET.replace("2000","3700").replace("3000","6400")
+        sampler.sample()
+        again=sampler.snapshot()
+        self.assertEqual(again["age"],4.0)
+        self.assertEqual(again["cpu_percent"],40.0)
+        self.assertEqual(again["network_rx_bytes_s"],100.0)
+        self.assertEqual(again["network_tx_bytes_s"],200.0)
     def test_missing_hardware(self):
         class Missing:
             def cpu(self):return None

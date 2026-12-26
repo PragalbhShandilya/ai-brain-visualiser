@@ -144,9 +144,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),Target) as target,ThreadingHTTPServer((
         mode["inventory"]="drip";start=time.monotonic();result=proxy.provider.get("/api/tags",timeout=.15);elapsed=time.monotonic()-start
         if result is not None or elapsed>.30:failures.append(("inventory-drip","per-recv timeout permits prolonged inventory",round(elapsed,3),result is not None))
         mode["inventory"]="nonfinite";assert proxy.provider.get("/api/tags",timeout=.2) is None
-        mode["inventory"]="bad";connected,installed,loaded,bridge,excluded,known=proxy.provider.snapshot();proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known)
+        mode["inventory"]="bad";connected,installed,loaded,bridge,excluded,known,complete=proxy.provider.snapshot();proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known,complete)
         assert not proxy.monitor.state()["model_ready"]
-        mode["inventory"]="normal";connected,installed,loaded,bridge,excluded,known=proxy.provider.snapshot();proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known)
+        mode["inventory"]="normal";connected,installed,loaded,bridge,excluded,known,complete=proxy.provider.snapshot();proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known,complete)
         assert proxy.monitor.state()["model_ready"]
         print("PASS: inventory stall/invalid degrades, fresh inventory restores selected model")
         proxy.monitor.health_sampled_at-=10
@@ -154,7 +154,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Target) as target,ThreadingHTTPServer((
         assert not stale["model_ready"] and not stale["connected"] and not stale["installed_models"] and not stale["loaded_available"]
         assert proxy.monitor.begin_selected(name,"/api/chat","fixture",digest="sha256:"+digest) is None
         assert proxy.monitor.select_model(name)[0]==503
-        proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known)
+        proxy.monitor.set_health(connected,loaded,bridge,installed,excluded,known,complete)
         assert proxy.monitor.state()["model_ready"]
         print("PASS: stale health snapshot is unknown/nonroutable; fresh health restores selection")
         time.sleep(.65)

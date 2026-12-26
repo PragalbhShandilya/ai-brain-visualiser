@@ -1,5 +1,10 @@
 name: Source checks (Apple Silicon)
-on:
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 permissions:
   contents: read
@@ -8,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
+    # Fail closed if visibility is unknown or the repo becomes private. Do not
+    # incur a paid hosted runner job or run this workflow in unrelated forks.
+    if: ${{ github.repository == 'PragalbhShandilya/ai-brain-visualiser' && github.event.repository.visibility == 'public' }}
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -22,4 +30,5 @@ jobs:
           swift --version
       - name: Verify source
         run: bash ci/check-source.sh
-# Source-only manual check; no artifact upload, release job or signing secrets.
+# Source-only check in an unprivileged public runner. No artifacts, caches,
+# release job, self-hosted runner, signing secrets, or pull_request_target.
