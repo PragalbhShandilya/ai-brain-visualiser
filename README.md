@@ -70,6 +70,24 @@ Use **Command-N** to open another view and focus on an observed local routed req
 
 Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
 
+## Connect token tracking
+
+Select a confirmed installed Ollama model and open **Connect token tracking** in the Usage panel. Copy the command for your client and keep the visualiser open. For example, if `qwen2.5:7b` is already installed and selected:
+
+```sh
+OLLAMA_HOST=http://127.0.0.1:11435 ollama run qwen2.5:7b
+```
+
+For a compatible Codex CLI version, the app also shows an experimental base-URL override:
+
+```sh
+CODEX_OSS_BASE_URL=http://127.0.0.1:11435/v1 codex --oss --local-provider ollama -m qwen2.5:7b
+```
+
+Replace the example model tag with your selected model. This starts a separate local CLI chat, not an existing Codex desktop conversation. The Codex override is experimental and may change; only clients with explicit base-URL configuration can use this connection. Ollama's default upstream port is 11434; the visualiser's opt-in local route is 11435, with `/v1` for compatible clients. The inline environment variables apply to the launched command only. Quit that client and reopen it normally to stop routing. Never expose the loopback endpoint to another network.
+
+After a successful, compatible routed request finishes, the API-reported input/output counts appear. Direct clients may show observed activity but no counts, and live stream events are not exact tokens. A dash means unknown, never zero. Earlier requests aren't imported retroactively; the app's memory-only session totals reset when it quits.
+
 ## Supported models and limitations
 
 - **Ollama:** tracks confirmed, installed local models supported by Ollama. Cloud or ambiguous models are not routed.
@@ -87,10 +105,14 @@ Monitoring uses local loopback connections. The app retains session metadata in 
 
 ## Troubleshooting
 
-- **No model detected?** Start Ollama and ensure a model is downloaded locally. The model list refreshes.
+- **No model detected?** Start Ollama and run `ollama list` in Terminal to check that a local model is installed. The model inventory refreshes; cloud and ambiguous identities are excluded. Avoid starting a second Ollama server.
 - **No token totals?** Use the app's optional token-tracking connection and finish a supported request. A direct client may provide activity only.
+- **Monitor port already in use?** Quit existing AI Brain Visualiser/Observatory windows and reopen one app. Do not kill an unfamiliar process or expose port 11435 externally.
+- **Keyboard control:** Tab to focus the visualiser. Arrow keys orbit; plus/minus zoom; 0 resets zoom; Escape stops momentum or restores panels. Command-N opens a new view; Command-W closes the focused view.
 - **Resource or power value unavailable?** The app needs valid, fresh readings; it does not fabricate estimates. AI power also needs an appropriate baseline.
-- **Local build cannot open?** Check the developer build prerequisites and the exact Terminal error. Report reproducible problems through GitHub Issues without private logs or prompt contents. Do not disable macOS security controls.
+- **Local build cannot open?** Check the developer build prerequisites and the exact Terminal error. Report reproducible problems through [GitHub Issues](https://github.com/PragalbhShandilya/ai-brain-visualiser/issues) using the issue template. Do not share private logs, prompts, keys, account identifiers or local paths. Do not disable macOS security controls.
+
+For reproducible issues, include the source tag/commit, macOS version, Apple Silicon chip, Python and Ollama/client versions, and brief synthetic steps. Read [SECURITY](SECURITY.md) before reporting vulnerabilities.
 
 ## Verification for contributors
 
