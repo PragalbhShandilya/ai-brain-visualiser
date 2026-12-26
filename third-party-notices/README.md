@@ -1,0 +1,3 @@
+# Third-party runtime notices
+
+These are the upstream dependency license texts from the already verified Astral Python Build Standalone CPython 3.13.18 Apple Silicon runtime (release 20261215), with pinned asset URLs and SHA-256 values in RUNTIME-SOURCES.txt. The build extracts these notices directly from the verified upstream full archive and includes them alongside the project's MIT license. Python and bundled dependencies retain their original licenses, not the project's MIT license. Ollama and separately downloaded model weights are not distributed. Some notices cover optional upstream components absent from the stripped runtime.

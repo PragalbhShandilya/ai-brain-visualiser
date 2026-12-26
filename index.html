@@ -1,0 +1,1638 @@
+<!doctype html>
+<html lang="en" data-theme="jarvis"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Brain Visualiser</title>
+<style>
+:root{color-scheme:dark;--bg:#03070c;--black:#02050a;--card:#08111b;--line:#234052;--muted:#85a6b9;--text:#e3f5ff;--accent:#ffb451;--accentRGB:255,180,81;--secondary:#62c9fd}
+:root[data-theme=ultron]{--accent:#66d6ff;--accentRGB:102,214,255;--secondary:#acceff}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;font:12px/1.5 system-ui,-apple-system,sans-serif;color:var(--text);background:radial-gradient(ellipse at 28% 28%,#111b29 0%,#050911 55%,#02050a 100%);min-height:100vh}body:before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#8ddcff04 4px 5px);z-index:5}
+button{font:600 10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.11em;text-transform:uppercase;color:#a0bbce;background:#07121d;border:1px solid #315269;cursor:pointer;padding:9px 12px;white-space:nowrap}button:hover{border-color:var(--accent);color:var(--accent)}button:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1600px,100%);padding:17px 23px 20px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #304657;padding:0 0 13px;margin:0 0 13px}.brand{display:flex;gap:13px;align-items:center}.eyebrow{color:var(--accent);font:10px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.20em;text-transform:uppercase}.brand h1{font:600 22px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.10em;margin:2px 0 0;color:#e1f4ff}.tagline{color:#647e91;font:9px ui-monospace,Menlo,monospace;margin-top:3px;letter-spacing:.14em}
+.modebar{display:flex;align-items:center;gap:5px}.modebar button{min-width:93px;border-color:#2a4356}.modebar button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgba(var(--accentRGB),.09);box-shadow:inset 0 0 18px rgba(var(--accentRGB),.07)}.status{display:flex;align-items:center;gap:7px;letter-spacing:.12em;font:10px ui-monospace,Menlo,monospace;color:#9fb5c1;white-space:nowrap}.status i{height:7px;width:7px;background:#7793a4;border-radius:50%;box-shadow:0 0 8px currentColor}.status.active i{background:var(--accent);color:var(--accent);animation:pulse 1.6s infinite}.status.done i{background:#50dace;color:#50dace}.status.error i{background:#ff6c83;color:#ff6c83}@keyframes pulse{50%{opacity:.4}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:12px;align-items:stretch}
+.panel{background:linear-gradient(130deg,#0a1521eb,#050b13f5);border:1px solid #1b3549;position:relative;min-width:0;box-shadow:inset 0 0 30px #0b68900a}.panel:before,.panel:after{position:absolute;content:"";width:14px;height:14px;pointer-events:none;z-index:2}.panel:before{left:-1px;top:-1px;border-left:2px solid var(--accent);border-top:2px solid var(--accent)}.panel:after{right:-1px;bottom:-1px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+.core{height:650px;min-height:440px;overflow:hidden;background:radial-gradient(ellipse at 50% 54%,rgba(var(--accentRGB),.055) 0%,transparent 52%),linear-gradient(120deg,#050a10,#02060c);isolation:isolate}.core:before,.core:after{width:24px;height:24px}.core canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}.core canvas.dragging{cursor:grabbing}.core canvas:focus-visible{outline:1px solid var(--accent);outline-offset:-4px}
+.coreTop{position:absolute;top:15px;left:16px;right:15px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:3;gap:8px}.coreTop button{pointer-events:auto;padding:7px 11px;background:#05121be8}.coreTop h2{font:500 15px ui-monospace,Menlo,monospace;letter-spacing:.06em;margin:4px 0 5px;color:#daeeff}.coreTop .mode{font:9px ui-monospace,Menlo,monospace;color:var(--accent);border:1px solid rgba(var(--accentRGB),.45);padding:3px 6px;display:inline-block;letter-spacing:.08em}.coord{font:10px ui-monospace,Menlo,monospace;color:#648fa9;text-align:right;margin-top:8px}.coreBottom{position:absolute;bottom:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}.coreBottom .hints{font:9px/1.6 ui-monospace,Menlo,monospace;letter-spacing:.09em;text-transform:uppercase;color:#8aaec6}.coreBottom .nodeName{font:10px ui-monospace,Menlo,monospace;color:var(--accent);margin-top:5px}.coreBottom .disclaimer{text-align:right;font:9px/1.6 ui-monospace,Menlo,monospace;color:#739eb7;text-transform:uppercase;letter-spacing:.05em}
+.telemetry{padding:15px 14px 13px;display:flex;flex-direction:column;gap:11px}.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #234356;padding-bottom:7px}.heading .eyebrow{font-size:10px;letter-spacing:.12em}.small{font:10px/1.5 ui-monospace,Menlo,monospace;color:#7599b1}.model{font:10px/1.5 ui-monospace,Menlo,monospace;color:#98cbdc;letter-spacing:.02em;white-space:normal}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}.metric{min-width:0;background:#07121d;border:1px solid #1e3b4d;padding:8px 8px 7px;box-shadow:inset 2px 0 0 #355b711f}.metric label{display:block;text-transform:uppercase;letter-spacing:.06em;color:#81a9bf;font:9px/1.4 ui-monospace,Menlo,monospace}.metric strong{font:500 24px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.06em;color:#d9f5ff;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:5px 0 0}.metric small{color:#6d94ac;font-size:9px}.total{padding:12px;grid-column:1/-1;background:linear-gradient(125deg,rgba(var(--accentRGB),.10),#0a121a 86%);border-color:rgba(var(--accentRGB),.54);position:relative}.total strong{font-size:36px;letter-spacing:-.075em;color:var(--accent);line-height:1.1}.total:after{content:"";position:absolute;right:10px;top:10px;width:14px;height:14px;border-right:1px solid var(--accent);border-top:1px solid var(--accent)}.primary strong{color:var(--accent);font-size:26px}.sectionLabel{font:9px/1.4 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.13em;color:#7d9db2;margin-top:2px;border-left:2px solid var(--accent);padding-left:6px}
+.mini .metric{padding:7px 8px}.mini .metric strong{font-size:18px;margin-top:3px}.mini .metric small{font-size:9px}.smallNote{font-size:10px;color:#87a7bc;margin:0}.sourceNote{margin-top:auto;border-top:1px solid #21394b;padding-top:8px;color:#8ba6b8;font-size:10px}.sourceNote b{color:var(--accent);font-weight:500}
+.bottom{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-top:12px}.bottom .panel{padding:13px 15px;max-height:270px;overflow:auto}.bottom .heading{padding-bottom:8px;margin-bottom:8px}.tablewrap{overflow:auto;min-height:80px;max-height:145px}table{border-collapse:collapse;width:100%;white-space:nowrap;font:10px ui-monospace,Menlo,monospace;color:#c1ddeb}td,th{padding:8px 7px;text-align:left;border-bottom:1px solid #1b3342}th{color:#719bb2;text-transform:uppercase;font-weight:500}code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#02080f;border:1px solid #1c3e51;padding:8px;color:#a1e9ff;font:11px/1.5 ui-monospace,Menlo,monospace;margin:7px 0}.info p{font-size:10px;color:#83a5ba;margin:7px 0}.footer{font:9px/1.5 ui-monospace,Menlo,monospace;color:#668398;margin:11px 0 0;letter-spacing:.13em;text-align:center}
+@media(max-width:970px){.wrap{padding:12px}.main{grid-template-columns:minmax(0,1fr) 303px}.core{height:640px}.brand h1{font-size:18px}.modebar button{min-width:75px;padding:8px}.metric strong{font-size:21px}}@media(max-width:720px){header{flex-wrap:wrap}.main,.bottom{grid-template-columns:1fr}.core{height:480px}.telemetry{gap:8px}.metrics{grid-template-columns:repeat(2,1fr)}.brand h1{font-size:18px}}@media(max-width:460px){.core{height:365px;min-height:365px}.coreTop h2{font-size:12px}.coreTop{left:10px;right:10px;top:10px}.coreBottom{left:10px;right:10px;bottom:8px}.coreBottom .disclaimer{max-width:105px}.tagline{display:none}.status{font-size:9px}.wrap{padding:9px}}
+.opticControls{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap;max-width:340px}.opticControls button{padding:6px 8px}.opticControls #zoomReset{min-width:49px}.coreTop .opticControls{pointer-events:auto}@media(max-width:720px){.opticControls{max-width:180px}.opticControls button{padding:5px 6px;font-size:9px}}.responsesSummary{font:10px/1.5 ui-monospace,Menlo,monospace;color:var(--accent);border-top:1px solid rgba(var(--accentRGB),.23);padding-top:7px;margin-top:8px}.total #responsesLive{display:block;white-space:normal;margin-top:3px}
+/* Keep the hologram and key side metrics visible together at normal Mac window sizes.
+   The detailed telemetry panel scrolls independently, rather than stretching the stage. */
+@media(min-width:721px){
+ .main{align-items:start}
+ .core{height:clamp(430px,calc(100vh - 112px),860px);min-height:430px}
+ .telemetry{height:clamp(430px,calc(100vh - 112px),860px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#36566a transparent;gap:7px;padding:11px 12px}
+ .telemetry>*{flex-shrink:0}
+ .telemetry .heading{position:sticky;top:-11px;z-index:4;background:#091521;padding-top:9px}
+ .telemetry .metric{padding:6px 8px}
+ .telemetry .metric strong{font-size:22px;margin-top:3px}
+ .telemetry .metric.total{padding:9px 10px}
+ .telemetry .metric.total strong{font-size:33px}
+ .telemetry .mini .metric strong{font-size:17px}
+ .telemetry .sectionLabel{margin-top:2px}
+ .telemetry .sourceNote{margin-top:2px}
+}
+ .activityTimeline{margin:7px 0 4px;padding:6px 7px 5px;border:1px solid rgba(var(--accentRGB),.18);background:rgba(4,12,20,.34)}
+ .activityTimeline .timelineTitle{font:9px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:5px}
+ #activityStrip{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:2px;height:8px}
+ #activityStrip span{background:rgba(82,126,150,.13);border-radius:1px}
+ #activityStrip .runner{background:#6b899c}
+ #activityStrip .stream{background:var(--accent);box-shadow:0 0 3px rgba(var(--accentRGB),.38)}
+ .timelineLegend{display:flex;flex-wrap:wrap;gap:8px;font:8px/1.4 ui-monospace,Menlo,monospace;color:#7896a8;margin-top:5px}
+ .timelineLegend i{display:inline-block;width:6px;height:6px;margin-right:3px;background:#6b899c}.timelineLegend .streamKey{background:var(--accent)}
+/* Native window fit: the instrument remains inside the viewport. Only the
+   telemetry column (including history and routing) scrolls. */
+html,body{height:100%;overflow:hidden}
+.wrap{width:100%;height:100vh;display:flex;flex-direction:column;padding:12px 16px 10px;gap:9px}
+header{flex:0 0 auto;flex-wrap:wrap;margin:0;padding:0 0 9px;gap:9px}
+header[hidden]{display:none!important}
+:root[data-header=closed] .coreTop{justify-content:flex-end}
+:root[data-header=closed] .coreTop>div:first-child{display:none}
+:root[data-header=closed][data-panel=closed] .wrap{padding:0;gap:0}
+:root[data-header=closed][data-panel=closed] .footer{display:none}
+.main{flex:1 1 0;min-height:0;position:relative;grid-template-rows:minmax(0,1fr);align-items:stretch}
+.core{height:auto;min-height:0;min-width:0}
+.telemetry{height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#36566a transparent;gap:8px;padding:11px 12px}
+.telemetry>*{flex-shrink:0}
+.telemetry>.heading{position:sticky;top:-11px;z-index:4;background:#091521;padding-top:8px}
+.telemetry[hidden]{display:none!important}
+:root[data-panel=closed] .main{grid-template-columns:minmax(0,1fr)}
+.telemetry .bottom{display:grid;grid-template-columns:minmax(0,1fr);margin-top:0;gap:8px}
+.telemetry .bottom .panel{max-height:none;padding:8px}
+.telemetry .bottom .tablewrap{min-height:45px}
+.telemetry .sourceNote{margin-top:0}
+.footer{flex:0 0 auto;margin:0}
+#fullscreenToggle{min-width:105px;color:var(--accent);border-color:rgba(var(--accentRGB),.5)}
+#jarvisMode,#ultronMode{text-transform:none}
+@media(max-width:720px){
+ .wrap{padding:9px;gap:7px}
+ .main{grid-template-columns:minmax(0,1fr) minmax(180px,42%)}
+ .telemetry{position:relative;width:auto;min-width:0;background:#07121b;padding:8px}
+ .telemetry .metrics{grid-template-columns:minmax(0,1fr)}
+ .coreTop{justify-content:flex-end;left:8px;right:8px}
+ .coreTop>div:first-child{display:none}
+ .coreTop .opticControls{max-width:none}
+ .coreTop .opticControls button{font-size:9px;padding:5px 6px}
+ .coreTop .coord{font-size:8px}
+ .brand h1{font-size:16px}
+
+
+ .tagline{display:none}
+ .coreTop h2{font-size:12px}
+ .coreBottom .disclaimer{max-width:115px}
+}
+@media(max-height:620px){
+ .wrap{padding-top:8px;padding-bottom:7px;gap:6px}
+ .footer{display:none}
+ header{padding-bottom:7px}
+ .coreTop{top:10px}
+ .coreBottom{bottom:8px}
+}
+ .modelSetup{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #274657;background:#07121d}
+ .modelSetup label{font:10px ui-monospace,Menlo,monospace;color:var(--accent)}
+ .modelSetup select{width:100%;min-width:0;padding:7px 8px;border:1px solid #315269;background:#0a1724;color:var(--text);font:12px system-ui}
+ .modelSetup select:focus-visible,.modelSetup a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ .setupActions{display:flex;gap:12px;flex-wrap:wrap;font-size:11px}
+ .setupActions a{color:#9ed9f6;text-decoration:underline}
+ .setupActions[hidden]{display:none}
+ .modelSetup input{width:100%;min-width:0;padding:7px;border:1px solid #315269;background:#0a1724;color:var(--text);font:12px system-ui}
+ .modelSetup summary{cursor:pointer;color:var(--text);font:11px system-ui}
+ .inventoryList{list-style:none;padding:0;margin:3px 0;max-height:180px;overflow:auto}
+ .inventoryList li{padding:6px 0;border-bottom:1px solid #234052;overflow-wrap:anywhere;color:var(--text);font-size:11px}
+ /* Quiet application chrome; the glowing activity visualisation is unchanged. */
+ body:before,.panel:before,.panel:after,.total:after{display:none}
+ .brand h1{font:600 18px/1.25 system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none;margin:0}
+ .coreTop h2,.eyebrow,.heading .eyebrow,.sectionLabel,.metric label,.small,.status,.footer{font-family:system-ui,-apple-system,sans-serif;letter-spacing:0;text-transform:none}
+ .metric label{font-size:11px;line-height:1.35}
+ .eyebrow,.heading .eyebrow,.sectionLabel{font-weight:600;font-size:12px}
+ button{font-family:system-ui,-apple-system,sans-serif;font-size:11px;letter-spacing:0;text-transform:none}
+ .visuallyHidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;clip:rect(0,0,0,0)!important;overflow:hidden!important;white-space:nowrap!important}
+ /* Cohesive, native-style interface. Keep the visualiser itself cinematic. */
+ :root {
+  --ui-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;
+  --radius:8px;--control-radius:6px;--control-height:32px;
+  --ui-surface:#101820;--ui-raised:#141f29;--ui-border:#293a48;
+  --ui-fg:#eef4f8;--ui-secondary:#a3b7c5;--ui-muted:#8399aa;
+  --ui-ring:var(--accent);--ui-success:#65d4af;--ui-error:#fa8595;
+ }
+ html,body{font:400 12px/1.45 var(--ui-font);color:var(--ui-fg);background:#080d13}
+ body{background:#080d13;font-variant-numeric:tabular-nums}
+ .wrap{padding:12px 16px;gap:12px}
+ header{min-height:42px;padding:0 0 10px;gap:12px;border-bottom:1px solid var(--ui-border)}
+ .brand h1{font:600 20px/1.25 var(--ui-font);letter-spacing:-.025em;color:var(--ui-fg)}
+ .modebar{gap:4px;padding:3px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--radius)}
+ button,.coreTop button,.opticControls button{
+  display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-height);
+  border:1px solid var(--ui-border);border-radius:var(--control-radius);padding:0 11px;
+  font:500 12px/1.25 var(--ui-font);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;
+  color:var(--ui-secondary);background:var(--ui-raised);box-shadow:none
+ }
+ .modebar button{min-width:92px;min-height:28px;padding:0 12px;border:1px solid transparent;background:none}
+ .modebar button[aria-pressed=true]{color:var(--accent);border-color:rgba(var(--accentRGB),.4);background:rgba(var(--accentRGB),.10);box-shadow:none}
+ button:hover,.modebar button:hover,.coreTop button:hover{color:var(--ui-fg);border-color:var(--accent)}
+ button:disabled,.modelSetup select:disabled{opacity:.55;cursor:default}
+ button:focus-visible,.modelSetup select:focus-visible,.modelSetup input:focus-visible,.setupActions a:focus-visible,summary:focus-visible{
+  outline:2px solid var(--ui-ring);outline-offset:2px
+ }
+ .status,.coord,.coreTop .mode,.small,.smallNote,.sourceNote,.footer,.responsesSummary,.timelineLegend,
+ .activityTimeline .timelineTitle,.sectionLabel,.eyebrow,.heading .eyebrow,.model,.metric label,.metric small,
+ .coreBottom .nodeName,.coreBottom .disclaimer,.modelSetup label,.modelSetup summary,.info p,table,th,td,code{
+  font-family:var(--ui-font);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none
+ }
+ .status{font-size:12px;line-height:1.4;font-weight:500;color:var(--ui-secondary);gap:7px}
+ .status i{box-shadow:none}
+ .status.done i{background:var(--ui-success);color:var(--ui-success)}
+ .status.error i{background:var(--ui-error);color:var(--ui-error)}
+ .main{gap:12px;grid-template-columns:minmax(0,1fr) clamp(298px,30vw,352px)}
+ .panel{border:1px solid var(--ui-border);border-radius:var(--radius);box-shadow:none;background:var(--ui-surface)}
+ .core{background:radial-gradient(ellipse at 50% 54%,rgba(var(--accentRGB),.055) 0%,transparent 52%),linear-gradient(120deg,#050a10,#02060c)}
+ .coreTop{top:12px;left:12px;right:12px;gap:8px;align-items:flex-start}
+ .coreTop h2{font:600 14px/1.3 var(--ui-font);color:var(--ui-fg);margin:0 0 5px}
+ .coreTop .mode{font:500 11px/1.3 var(--ui-font);color:var(--ui-secondary);border:0;background:none;padding:0}
+ .opticControls{gap:4px;max-width:310px}
+ .opticControls #zoomOut,.opticControls #zoomIn{min-width:30px;padding:0 8px}
+ .opticControls #zoomReset{min-width:52px;padding:0 8px}
+ #fullscreenToggle{min-width:96px;color:var(--accent);border-color:rgba(var(--accentRGB),.46);background:rgba(var(--accentRGB),.075)}
+ .coreBottom{bottom:12px;left:12px;right:12px}
+ .coreBottom .disclaimer{font:400 10px/1.4 var(--ui-font);color:var(--ui-muted)}
+ .coreBottom .nodeName{font:500 11px/1.4 var(--ui-font)}
+ .telemetry{background:var(--ui-surface);padding:12px;gap:10px;border-radius:var(--radius);scrollbar-color:#40505b transparent}
+ .telemetry>.heading{top:-12px;background:var(--ui-surface);padding:10px 0 8px;margin:-3px 0 0;z-index:4}
+ .heading{border-bottom:1px solid var(--ui-border);padding-bottom:8px}
+ .heading .eyebrow,.sectionLabel{font:600 13px/1.35 var(--ui-font);color:var(--ui-fg)}
+ .sectionLabel{border:0;padding:0;margin:8px 0 0}
+ .model{font-size:12px;color:var(--ui-secondary);font-weight:500}
+ .modelSetup{padding:10px;gap:7px;border-radius:var(--radius);border-color:var(--ui-border);background:var(--ui-raised)}
+ .modelSetup label{font:500 12px/1.35 var(--ui-font);color:var(--ui-secondary)}
+ .modelSetup select,.modelSetup input{
+  min-height:var(--control-height);padding:5px 8px;font:400 12px/1.3 var(--ui-font);
+  border:1px solid var(--ui-border);border-radius:var(--control-radius);background:var(--ui-surface);color:var(--ui-fg)
+ }
+ .modelSetup summary{font:500 12px/1.35 var(--ui-font);color:var(--ui-fg);cursor:pointer}
+ .setupActions,.setupActions a{font-size:12px;line-height:1.4}
+ .setupActions a{color:var(--accent)}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .telemetry .metric,.telemetry .mini .metric{padding:9px 10px;border:1px solid var(--ui-border);border-radius:var(--radius);background:var(--ui-raised);box-shadow:none;min-width:0}
+ .metric label{font:500 11px/1.35 var(--ui-font);color:var(--ui-secondary)}
+ .telemetry .metric strong{font:550 25px/1.2 var(--ui-font);font-variant-numeric:tabular-nums;letter-spacing:-.045em;margin:5px 0 0;color:var(--ui-fg)}
+ .telemetry .primary strong{color:var(--accent)}
+ .telemetry .mini .metric strong{font:550 21px/1.2 var(--ui-font);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+ .metric small,.telemetry .mini .metric small,.small,.smallNote,.info p{font:400 11px/1.4 var(--ui-font);color:var(--ui-secondary)}
+ .telemetry .metric.total{padding:12px;background:rgba(var(--accentRGB),.07);border-color:rgba(var(--accentRGB),.35)}
+ .telemetry .metric.total strong{font:600 36px/1.14 var(--ui-font);font-variant-numeric:tabular-nums;letter-spacing:-.055em;color:var(--accent)}
+ .responsesSummary{font:500 11px/1.4 var(--ui-font);color:var(--ui-secondary);border-color:rgba(var(--accentRGB),.22);margin-top:8px;padding-top:8px}
+ .activityTimeline{padding:9px 10px;border:1px solid var(--ui-border);border-radius:var(--radius);margin:0;background:var(--ui-raised)}
+ .activityTimeline .timelineTitle{font:500 11px/1.35 var(--ui-font);color:var(--ui-secondary)}
+ .timelineLegend{font:400 10px/1.35 var(--ui-font);gap:8px;color:var(--ui-muted)}
+ .sourceNote{border-color:var(--ui-border);font:400 11px/1.45 var(--ui-font);color:var(--ui-secondary)}
+ .telemetry .bottom{gap:10px}
+ .telemetry .bottom .panel{padding:10px;background:var(--ui-raised)}
+ table{font-size:11px;line-height:1.4;color:var(--ui-fg)}
+ th{font-weight:500;color:var(--ui-secondary)}
+ td,th{border-color:var(--ui-border)}
+ code{font:400 11px/1.45 var(--ui-font);font-variant-numeric:tabular-nums;border-radius:var(--control-radius);border-color:var(--ui-border);background:var(--ui-surface);color:var(--ui-fg)}
+ .footer{font:400 11px/1.35 var(--ui-font);color:var(--ui-muted)}
+ :root[data-header=closed][data-panel=closed] .core{border-radius:0}
+ @media(max-width:970px){
+  .main{grid-template-columns:minmax(0,1fr) 302px}
+  .brand h1{font-size:18px}
+  .opticControls{max-width:230px}
+ }
+ @media(max-width:720px){
+  :root{--control-height:28px}
+  .wrap{padding:8px;gap:8px}
+  header{min-height:0;gap:6px;padding-bottom:7px}
+  .brand h1{font-size:16px}
+  .status{font-size:11px}
+  .modebar{padding:2px;gap:2px}
+  .modebar button{min-width:auto;min-height:24px;font-size:11px;padding:0 7px}
+  .main{gap:8px;grid-template-columns:minmax(0,1fr) minmax(180px,43%)}
+  .telemetry{padding:8px;gap:8px}
+  .telemetry>.heading{top:-8px;padding:6px 0}
+  .telemetry .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .telemetry .metric,.telemetry .mini .metric{padding:7px}
+  .telemetry .metric.total{padding:9px}
+  .telemetry .metric.total strong{font-size:30px}
+  .telemetry .metric strong{font-size:21px}
+  .telemetry .mini .metric strong{font-size:18px}
+  .metric label{font-size:10px}
+  .modelSetup{padding:8px}
+  .coreTop{top:8px;left:8px;right:8px}
+  .opticControls{gap:4px;max-width:100%}
+  .opticControls button{min-height:28px;font-size:11px;padding:0 7px}
+  .opticControls #zoomOut,.opticControls #zoomIn{min-width:28px}
+  .opticControls #zoomReset{min-width:44px}
+  #fullscreenToggle{min-width:88px}
+  .coreBottom{left:8px;right:8px;bottom:8px}
+ }
+ @media(max-height:620px){.wrap{padding-top:8px;padding-bottom:8px}}
+ @media(prefers-reduced-motion:reduce){.status.active i{animation:none}}
+
+ [hidden]{display:none!important}
+ :root[data-model-ready=yes] #modelSetupNote{display:none}
+ .coreTop{justify-content:flex-end}
+ .coreTop>div:first-child{display:none}
+ .disclosure{border:1px solid var(--ui-border);border-radius:var(--radius);padding:10px;background:var(--ui-raised)}
+ details:not([open])>:not(summary){display:none!important}
+ details.modelSetup{display:block}
+ details.modelSetup[open]{display:flex}
+ .disclosure>summary{cursor:pointer;font:500 12px/1.4 var(--ui-font);color:var(--ui-fg)}
+ .disclosure[open]>summary{margin-bottom:8px}
+ .disclosure .sectionLabel{margin:10px 0 7px}
+ .disclosure .panel{padding:0;background:none;border:0;box-shadow:none}
+ .disclosure .modelSetup{margin-top:8px}
+ .disclosure .smallNote{margin:4px 0}
+ .disclosure .metrics{margin:0 0 8px}
+ .disclosure .responsesSummary{border:0;padding-top:0;margin-top:6px}
+ .disclosure .sourceNote{margin-top:8px}
+ .disclosure .history .tablewrap{max-height:145px}
+ @media(max-width:720px){.disclosure{padding:8px}}
+ #windowFocusSection{display:flex;flex-direction:column;gap:5px}
+ #windowFocusSection[hidden],#connectDetails[hidden],#otherDiscovery[hidden]{display:none!important}
+ /* Restore the original cinematic instrument character without restoring old chrome. */
+ :root{
+  --ui-font:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ui-surface:#08121c;--ui-raised:#0a1722;--ui-border:#244052;
+  --ui-fg:#e3f5ff;--ui-secondary:#9fbace;--ui-muted:#819eb2;
+  --radius:3px;--control-radius:3px;--control-height:30px;
+  --ui-success:#50dace;--ui-error:#ff8194;
+ }
+ html,body{background:#03070c;color:var(--ui-fg)}
+ body{background:radial-gradient(ellipse at 28% 28%,#111b29 0%,#050911 55%,#02050a 100%)}
+ .brand h1{font:600 19px/1.25 var(--ui-font);letter-spacing:.035em;color:#e1f4ff}
+ header{border-color:#304657}
+ .panel{background:linear-gradient(130deg,#0a1521eb,#050b13f5);border-color:#1b3549;box-shadow:inset 0 0 28px #0b68900a}
+ .core{background:radial-gradient(ellipse at 50% 54%,rgba(var(--accentRGB),.055) 0%,transparent 52%),linear-gradient(120deg,#050a10,#02060c)}
+ .telemetry{background:linear-gradient(145deg,#0a1420,#07111a);border-color:#244052}
+ .telemetry>.heading{background:#0a1420}
+ .heading .eyebrow,.sectionLabel{font:600 11px/1.4 var(--ui-font);letter-spacing:.055em;color:var(--accent)}
+ .modebar{background:#07121d;border-color:#2a4356;padding:3px}
+ button,.coreTop button,.opticControls button{font:600 11px/1.25 var(--ui-font);letter-spacing:.015em;background:#07121d;border-color:#315269;color:#a9c4d6}
+ .modebar button[aria-pressed=true],#fullscreenToggle{background:rgba(var(--accentRGB),.09);border-color:rgba(var(--accentRGB),.52);color:var(--accent);box-shadow:none}
+ .status{font:500 11px/1.35 var(--ui-font);color:#a9c4d6;letter-spacing:.015em}
+ .status i{box-shadow:0 0 6px currentColor}
+ .telemetry .metric,.telemetry .mini .metric,.disclosure,.modelSetup,.activityTimeline{
+  border-color:#234153;background:#07131d;box-shadow:inset 1px 0 0 #355b711a
+ }
+ .metric label,.modelSetup label{font:500 11px/1.4 var(--ui-font);color:#a0bdcf}
+ .telemetry .metric strong{font:500 25px/1.2 var(--ui-font);letter-spacing:-.065em;color:#d9f5ff;font-variant-numeric:tabular-nums}
+ .telemetry .primary strong{color:var(--accent)}
+ .telemetry .mini .metric strong{font:500 20px/1.2 var(--ui-font);letter-spacing:-.04em}
+ .telemetry .metric.total{background:linear-gradient(125deg,rgba(var(--accentRGB),.105),#0a121a 86%);border-color:rgba(var(--accentRGB),.46)}
+ .telemetry .metric.total strong{font:500 36px/1.14 var(--ui-font);color:var(--accent);letter-spacing:-.075em}
+ .disclosure>summary,.modelSetup summary{font:500 11px/1.4 var(--ui-font);color:#c1ddeb}
+ .modelSetup select,.modelSetup input{font:400 11px/1.4 var(--ui-font);background:#0a1724;color:#e3f5ff;border-color:#315269}
+ .model,.small,.smallNote,.metric small,.telemetry .mini .metric small,.info p,.sourceNote,.responsesSummary,.footer,.coreBottom .disclaimer,.timelineLegend,.activityTimeline .timelineTitle,.setupActions a,code,table,td,th{font-family:var(--ui-font)}
+ .activityTimeline .timelineTitle{color:var(--accent)}
+ .sourceNote,.metric small,.smallNote,.info p{color:#9bb5c7}
+ .telemetry .bottom .panel{background:#08121c}
+ .coreTop .opticControls button{background:#05121be8}
+ #fullscreenToggle{background:rgba(var(--accentRGB),.08)}
+ .footer{font-size:10px;color:#839eb1}
+ @media(max-width:970px){.brand h1{font-size:17px}}
+ @media(max-width:720px){
+  :root{--control-height:28px}
+  .brand h1{font-size:15px;letter-spacing:0}
+  .modebar button{font-size:10px;padding:0 6px}
+  .status{font-size:10px}
+  .metric label{font-size:10px}
+  .telemetry .metric strong{font-size:21px}
+  .telemetry .metric.total strong{font-size:30px}
+  .telemetry .mini .metric strong{font-size:18px}
+  .opticControls button{font-size:10px}
+ }
+
+ /* Expanded aligned instrumentation, without collapsible chrome. */
+ .telemetry{padding:12px;gap:12px}
+ .telemetry>.heading{top:-12px;padding:10px 0 8px;margin:-3px 0 0}
+ .modelSetup,.detailSection,.activityTimeline{border:1px solid var(--ui-border);border-radius:var(--radius);padding:10px;background:#07131d;box-shadow:none;min-width:0}
+ .modelSetup,.detailSection{display:flex;flex-direction:column;gap:8px}
+ .modelSetup select,.modelSetup input,.modelSetup button{width:100%;min-height:var(--control-height);margin:0}
+ .detailSection[hidden]{display:none!important}
+ .detailSection .sectionTitle{font:600 11px/1.35 var(--ui-font);color:var(--accent);letter-spacing:.035em;margin:0;padding:0 0 7px;border-bottom:1px solid var(--ui-border)}
+ .detailSection .sectionLabel{margin:3px 0 0;padding:7px 0 0;border-top:1px solid var(--ui-border)}
+ .detailSection .metrics{margin:0}
+ .detailSection .smallNote,.detailSection p{margin:0;line-height:1.4}
+ .detailSection .responsesSummary{padding:0;margin:0;border:0}
+ .detailSection .sourceNote{margin:0;padding:7px 0 0}
+ .detailSection .panel{border:0;background:none;padding:0;box-shadow:none}
+ .detailSection .history{display:flex;flex-direction:column;gap:5px}
+ .detailSection .history .tablewrap{min-height:45px;max-height:145px}
+ .detailSection .info{display:flex;flex-direction:column;gap:6px}
+ .detailSection code{padding:8px;margin:0;overflow-wrap:anywhere}
+ .metrics{gap:8px;align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .telemetry .metric,.telemetry .mini .metric{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:9px 10px;min-width:0;min-height:68px}
+ .telemetry .metric.total{min-height:94px;padding:12px}
+ .metric label{width:100%;min-height:1.4em;line-height:1.4}
+ .telemetry .metric strong,.telemetry .mini .metric strong{width:100%;margin:4px 0 0;line-height:1.2}
+ .metric small{display:block;width:100%;margin-top:4px;line-height:1.35}
+ .metric small:empty,#aiPowerMethod:empty{display:none}
+ .telemetry .mini .metric{min-height:62px}
+ .activityTimeline{margin:0;padding:9px 10px}
+ .timelineLegend{line-height:1.4}
+ @media(max-width:720px){
+  .telemetry{padding:8px;gap:8px}
+  .telemetry>.heading{top:-8px;padding:6px 0}
+  .modelSetup,.detailSection,.activityTimeline{padding:8px;gap:7px}
+  .telemetry .metrics{gap:6px}
+  .telemetry .metric,.telemetry .mini .metric{padding:7px;min-height:62px}
+  .metric label{min-height:2.8em}
+  .metric.total label,#aiPowerCard label,#devicePowerCard label{min-height:1.4em}
+  #aiPowerCard,#devicePowerCard{grid-column:1/-1}
+  .telemetry .metric.total{padding:9px;min-height:80px}
+  .detailSection .sectionTitle{font-size:11px}
+ }
+ /* Historical instrument hierarchy, with current clean layout intact. */
+ .brand h1{font-size:21px;letter-spacing:.08em;color:#e3f5ff;text-transform:none}
+ .heading .eyebrow,.sectionLabel,.detailSection .sectionTitle{font:600 10px/1.4 var(--ui-font);letter-spacing:.10em;text-transform:uppercase;color:var(--accent)}
+ .telemetry .metric:not(.total),.telemetry .mini .metric{background:#07121d;border-color:#1e3b4d;box-shadow:inset 2px 0 0 #355b711f}
+ .metric label,.telemetry .metric label{color:#81a9bf;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+ .modelSetup label{color:#81a9bf;font-size:10px;letter-spacing:.06em}
+ .telemetry .metric strong,.telemetry .mini .metric strong{color:#d9f5ff}
+ .telemetry .primary strong,.telemetry .metric.total strong{color:var(--accent)}
+ .modebar button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 18px rgba(var(--accentRGB),.09)}
+ @media(max-width:970px){.brand h1{font-size:17px;letter-spacing:.055em}}
+ @media(max-width:720px){.brand h1{font-size:15px;letter-spacing:.025em}.metric label,.telemetry .metric label{font-size:9px;letter-spacing:.04em}}
+ /* Keep device resource values fully readable at every sidebar width. */
+ #deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:17px;line-height:1.25;white-space:normal;overflow:visible;overflow-wrap:anywhere;word-break:normal}
+ @media(max-width:720px){#deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:16px}}
+</style></head><body><main class="wrap">
+<header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
+<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
+<div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick for free 360-degree rotation, scroll to orbit, or click a schematic node to stop and inspect."></canvas>
+<div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
+<div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div><div class="disclaimer">Illustrative, not actual neurons · idle glows decorative</div></div></section>
+<aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
+<div class="modelSetup">
+ <label for="modelSelect">Ollama model</label>
+ <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
+ <p id="modelSetupNote" class="smallNote" role="status">Looking for a local Ollama server; no inference is sent.</p>
+ <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
+ <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
+ <p id="routeCoverage" class="smallNote">Connect a client for token counts.</p>
+</div>
+
+<div class="metrics"><div class="metric total"><label id="scopeTotalLabel">Reported tokens — session</label><strong id="total">—</strong><small><span id="liveSession">No live events</span></small></div>
+
+<div class="metric primary"><label>Input tokens</label><strong id="totalIn">—</strong></div><div class="metric primary"><label>Output tokens</label><strong id="totalOut">—</strong></div><div class="metric"><label id="rateLabel">Output tokens / s</label><strong id="rate">—</strong><small id="rateNote">Native eval rate if reported</small></div><div class="metric"><label>Cached input</label><strong id="totalCached">—</strong><small>Included in input count</small></div><div class="metric primary" id="aiPowerCard"><label>Est. AI power</label><strong id="aiPowerWatts">—</strong><small id="aiPowerNote">Waiting for an idle baseline.</small></div>
+<div class="metric" id="devicePowerCard"><label id="powerLabel">Mac power</label><strong id="powerWatts">—</strong><small id="powerNote">Waiting for a supported sensor · not model-only</small></div>
+
+</div>
+<div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream progress</span><span><i></i>Runner only</span><span>Not token counts</span></div></div>
+
+<section class="detailSection" id="resourceDetails" aria-labelledby="resourceDetailsTitle"><h3 id="resourceDetailsTitle" class="sectionTitle">Mac resources</h3><div class="metrics mini">
+<div class="metric"><label>Mac CPU</label><strong id="deviceCPU">—</strong><small>All cores</small></div>
+<div class="metric"><label>Mac RAM est.</label><strong id="deviceRAM">—</strong><small>Active + wired + compressor</small></div>
+<div class="metric"><label>Network ↓</label><strong id="deviceRX">—</strong><small>Device receive</small></div>
+<div class="metric"><label>Network ↑</label><strong id="deviceTX">—</strong><small>Device send</small></div>
+</div><p class="smallNote">Network: en interfaces only. Device totals, not model usage.</p></section>
+<section class="detailSection" id="usageDetails" aria-labelledby="usageDetailsTitle"><h3 id="usageDetailsTitle" class="sectionTitle">Usage details</h3><p id="aiPowerMethod" class="smallNote"></p><p id="allModelUsage" class="smallNote">All local sessions: no reported usage yet</p><div id="responsesSummary" class="responsesSummary">Codex / Responses API: awaiting usage</div><div id="responsesLive" class="small">No active Responses stream.</div><div class="sectionLabel">Latest observed request</div><div class="metrics mini">
+<div class="metric"><label id="inputLabel">Input tokens</label><strong id="inputTokens">—</strong><small id="inputNote"></small></div><div class="metric primary"><label id="outputLabel">Output tokens</label><strong id="outputTokens">—</strong><small id="outputNote"></small></div>
+<div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>Time to first output (s)</label><strong id="first">—</strong></div>
+<div class="metric"><label>Load time (s)</label><strong id="load">—</strong></div><div class="metric"><label>Stream events</label><strong id="fragments">0</strong></div>
+<div class="metric"><label>Active / completed</label><strong><span id="active">0</span> / <span id="finished">0</span></strong></div><div class="metric"><label>Requests without counts</label><strong id="missing">0</strong></div></div>
+<div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Selected model CPU activity</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Observed activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Matched runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">Final counts are reported by the API. Live events are not exact token counts; direct clients may show activity only.</div>
+<section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
+<section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
+<section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
+ <p class="smallNote">Read-only discovery. Usage tracking is Ollama-only.</p>
+ <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="openai-compatible">OpenAI-compatible API</option></select>
+ <label for="inventoryOrigin">Trusted loopback origin</label><input id="inventoryOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
+ <button id="inventoryQuery">Discover models</button>
+ <p class="smallNote" id="inventoryStatus" role="status">Enter a trusted local origin to discover models. No scan.</p>
+ <ul class="inventoryList" id="inventoryResults"></ul>
+</section></aside></div><footer class="footer">Prompt and response text is not stored.</footer></main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
+const palettes={jarvis:{main:[255,172,60],bright:[255,222,142],hot:[255,250,231],faint:[218,105,38],shell:[255,177,67],glow:[154,60,8],secondary:[110,196,245]},ultron:{main:[77,191,255],bright:[185,241,255],hot:[239,253,255],faint:[53,122,226],shell:[85,186,249],glow:[9,64,129],secondary:[151,216,255]}};
+let visualMode="jarvis",selected=-1,projection=[],drag=null,moved=false,geom,events=[],pulse=0,sequence=0,viewW=0,viewH=0,lastFrame=0,fitTop=58,fitBottom=46;
+let orientation=[1,0,0,0],angularVelocity=[0,0,0],lastOrbitInput=0,autoOrbit=false,shockwaves=[],pulseSerial=0,lightning=[],lastLightning=-1000,visualEnergy=0,targetEnergy=0,modeSince=0,motionClock=0,layerPoses=[],nodeFlares=new Map(),edgeAfterglow=new Map(),trackSignals=[],zoomLevel=1,zoomTarget=1,gestureStartZoom=1,gestureZoom=false;
+const firingDensity=2;
+// Decorative idle signals are independent of observed activity and never
+// increment counters, the activity strip, status, or the real pulse state.
+let ambientConfirmedAt=-Infinity,ambientNext=Infinity,ambientSignal=null;
+let ambientRandom=()=>Math.random();
+function clearAmbient(){ambientConfirmedAt=-Infinity;ambientNext=Infinity;ambientSignal=null;}
+function confirmAmbient(state,now){
+ const r=state.runner||{};
+ const idle=renderVisible&&!reduceMotion&&!(secondaryWindow&&windowFocus)&&
+  state.connected===true&&state.model_ready===true&&state.identity_verified===true&&
+  state.loaded_available===true&&state.active.length===0&&
+  r.available===true&&r.active===false&&
+  ((r.found===true&&Number.isFinite(r.cpu))||(r.found===false&&Array.isArray(state.loaded)&&state.loaded.length===0))&&
+  (!state.recent.length||state.recent[0].status==="complete");
+ if(!idle){clearAmbient();return;}
+ if(now-ambientConfirmedAt>1000)ambientNext=now+8000+ambientRandom()*12000;
+ ambientConfirmedAt=now;
+}
+function ambientFlash(now){
+ if(!renderVisible||reduceMotion||now-ambientConfirmedAt>1000||targetEnergy>0||visualEnergy>.015||pulse>.02){
+  ambientSignal=null;return null;
+ }
+ if(now>=ambientNext){
+  ambientNext=now+8000+ambientRandom()*12000;
+  const path=chooseRoute(geom,ambientRandom,false);
+  if(path.length>=3&&path.length<=20)ambientSignal={path,start:now,life:440+ambientRandom()*120,power:.15+ambientRandom()*.05};
+ }
+ if(!ambientSignal)return null;
+ const age=now-ambientSignal.start;
+ if(age>=ambientSignal.life){ambientSignal=null;return null;}
+ const power=ambientSignal.power*Math.min(1,age/48)*Math.exp(-age/115);
+ return {path:ambientSignal.path,power};
+}
+let renderVisible=true,frameHandle=null;
+function scheduleFrame(){
+ if(!renderVisible||frameHandle!==null)return;
+ frameHandle=requestAnimationFrame(now=>{frameHandle=null;frame(now);});
+}
+function setRenderVisibility(visible){
+ visible=!!visible;if(visible===renderVisible)return;
+ renderVisible=visible;lastFrame=0;
+ if(!visible){
+   clearAmbient();
+   if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
+   angularVelocity=[0,0,0];trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;
+ }else{lastOrbitInput=performance.now();scheduleFrame();}
+}
+
+const reduceMotion=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), rgba=(v,a)=>"rgba("+v.join(",")+","+clamp(a,0,1)+")";
+const random=(seed)=>()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+function qNorm(q){const n=Math.hypot(...q);return n>1e-10?q.map(v=>v/n):[1,0,0,0]}
+function qMul(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
+function qAxis(axis,angle){const n=Math.hypot(...axis);if(n<1e-10||Math.abs(angle)<1e-10)return [1,0,0,0];const k=Math.sin(angle/2)/n;return [Math.cos(angle/2),axis[0]*k,axis[1]*k,axis[2]*k]}
+function qRotate(q,p){
+ const u=[q[1],q[2],q[3]],v=[p.x,p.y,p.z],t=[2*(u[1]*v[2]-u[2]*v[1]),2*(u[2]*v[0]-u[0]*v[2]),2*(u[0]*v[1]-u[1]*v[0])];
+ return {x:v[0]+q[0]*t[0]+u[1]*t[2]-u[2]*t[1],y:v[1]+q[0]*t[1]+u[2]*t[0]-u[0]*t[2],z:v[2]+q[0]*t[2]+u[0]*t[1]-u[1]*t[0]}
+}
+function qBetween(a,b){
+ const dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1);
+ const cross=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ if(dot<-.999999){let axis=Math.abs(a[0])<.8?[0,a[2],-a[1]]:[-a[2],0,a[0]];return qAxis(axis,Math.PI)}
+ return qNorm([1+dot,...cross]);
+}
+function arcball(x,y){
+ const box=canvas.getBoundingClientRect(),fit=brainFit(box.width,box.height),r=Math.max(40,fit.scale*1.1);
+ let a=(x-box.left-fit.cx)/r,b=(y-box.top-fit.cy)/r;
+ const mag=Math.hypot(a,b);
+ return mag>1?[a/mag,b/mag,0]:[a,b,Math.sqrt(Math.max(0,1-mag*mag))];
+}
+function defaultCamera(){return qNorm(qMul(qAxis([0,1,0],.28),qAxis([1,0,0],-.20)))}
+function applyRotation(q){orientation=qNorm(qMul(q,orientation))}
+function applyPixelOrbit(dx,dy){applyRotation(qMul(qAxis([0,1,0],dx*.0075),qAxis([1,0,0],-dy*.0075)))}
+function velocityFrom(q,seconds){
+ const n=Math.hypot(q[1],q[2],q[3]);if(n<1e-8)return [0,0,0];
+ const a=2*Math.atan2(n,Math.abs(q[0]));const speed=Math.min(12,a/Math.max(.008,seconds));
+ return [q[1]/n*speed,q[2]/n*speed,q[3]/n*speed];
+}
+function setVelocity(v){const speed=Math.hypot(...v),scale=speed>12?12/speed:1;angularVelocity=v.map(x=>x*scale);}
+function rotate(p,ax,ay,az){let {x,y,z}=p;let a=y*Math.cos(ax)-z*Math.sin(ax),b=y*Math.sin(ax)+z*Math.cos(ax);y=a;z=b;a=x*Math.cos(ay)+z*Math.sin(ay);b=z*Math.cos(ay)-x*Math.sin(ay);x=a;z=b;a=x*Math.cos(az)-y*Math.sin(az);b=x*Math.sin(az)+y*Math.cos(az);return {x:a,y:b,z};}
+// Enumerate contiguous runs on a circular wire, including a run through index
+// zero. Start immediately after a missing edge so no track crosses a real gap.
+function ringRuns(ids,allowed,minEdges=4){
+ const n=ids.length;if(n<2)return [];
+ const gap=ids.findIndex((_,i)=>!allowed(i)),start=gap<0?0:(gap+1)%n;
+ const runs=[];let run=[ids[start]];
+ for(let step=0;step<n;step++){
+   const i=(start+step)%n,next=ids[(i+1)%n];
+   if(allowed(i))run.push(next);
+   else{if(run.length>minEdges)runs.push(run);run=[next];}
+ }
+ if(run.length>minEdges)runs.push(run);
+ return runs;
+}
+function buildJarvis(){
+ const points=[],edges=[],rnd=random(7318),rings=[],longPaths=[];
+ function point(x,y,z,layer=0){points.push({x,y,z,layer,jitter:rnd()});return points.length-1;}
+ function connect(i,j,width=1,opacity=1){if(i!==j)edges.push({i,j,width,opacity});}
+ // Layered, engineered spheres: latitude tracks and concentric platters.
+ const radii=[.28,.52,.76,.98];
+ for(let L=0;L<radii.length;L++){
+  const radius=radii[L],count=L===0?56:84,latitudes=L===0?[-.32,0,.32]:[-.70,-.42,-.14,.14,.42,.70];
+  for(let k=0;k<latitudes.length;k++){
+   const y=latitudes[k]*radius,r=Math.sqrt(radius*radius-y*y),ids=[];
+   for(let i=0;i<count;i++){
+    const a=i*2*Math.PI/count+(k%2)*.045;
+    const p=rotate({x:r*Math.cos(a),y,z:r*Math.sin(a)},.10*L,.13*k,.14);
+    ids.push(point(p.x,p.y,p.z,L));
+   }
+   for(let i=0;i<count;i++)if((i+L+k)%14>1||L===0)connect(ids[i],ids[(i+1)%count],L===3?1.25:1.0,L===3?.96:.77);
+   rings.push({L,k,ids});
+  }
+ }
+ // A family of intersecting gimbal/meridian rings, tilted in different planes.
+ for(let k=0;k<6;k++){
+  const radius=k<3?.95:.63,ids=[],n=72;
+  for(let i=0;i<n;i++){
+   const a=i*2*Math.PI/n,p=rotate({x:radius*Math.cos(a),y:radius*Math.sin(a),z:0},.42+k*.35,k*.62,k*.25);
+   ids.push(point(p.x,p.y,p.z,4));
+  }
+  for(let i=0;i<n;i++)if((i+4*k)%13!==0)connect(ids[i],ids[(i+1)%n],k<3?1.4:1,.7);
+  longPaths.push(...ringRuns(ids,i=>(i+4*k)%13!==0));
+ }
+ // Independent rotating shells must not be joined by straight spokes; their
+ // endpoints move in different coordinate frames. The curved surface rails
+ // below remain the actual links between neighboring outer ring bands.
+ const outer=rings.filter(r=>r.L===3);
+ // Long signals use the existing segmented ring arcs, never a chord across the sphere.
+ for(const ring of rings)longPaths.push(...ringRuns(ring.ids,i=>(i+ring.L+ring.k)%14>1||ring.L===0));
+ // Surface-routed curved transfer rails. They connect the large rings by following
+ // the sphere's outer surface instead of drawing straight chords through the core.
+ for(let k=0;k<outer.length-1;k++)for(let j=0;j<3;j++){
+  const n=outer[k].ids.length,i=(k*9+j*28+3)%n,offset=11+(j%2)*3;
+  const from=outer[k].ids[i],to=outer[k+1].ids[(i+offset)%n],a=points[from],b=points[to];
+  const ra=Math.hypot(a.x,a.y,a.z),rb=Math.hypot(b.x,b.y,b.z);
+  const ua=[a.x/ra,a.y/ra,a.z/ra],ub=[b.x/rb,b.y/rb,b.z/rb],theta=Math.acos(clamp(ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2],-1,1));
+  const count=Math.max(10,Math.ceil(theta*22)),ids=[from];
+  for(let h=1;h<count;h++){
+   const t=h/count,den=Math.sin(theta)||1,v=theta<.001?ua:ua.map((x,l)=>x*Math.sin((1-t)*theta)/den+ub[l]*Math.sin(t*theta)/den);
+   const r=.98+.012*Math.sin(t*Math.PI*2)*Math.sin(t*Math.PI);
+   ids.push(point(v[0]*r,v[1]*r,v[2]*r,3));
+  }
+  ids.push(to);for(let h=1;h<ids.length;h++)connect(ids[h-1],ids[h],.74,.56);
+  longPaths.push(ids);
+ }
+ // Fine spherical meridians define the outside of the reactor and its apertures.
+ for(let k=0;k<9;k++){
+   const ids=[],angle=k*Math.PI/9;
+   for(let j=0;j<52;j++){const a=j*2*Math.PI/52;
+     ids.push(point(.985*Math.sin(a)*Math.cos(angle),.985*Math.cos(a),.985*Math.sin(a)*Math.sin(angle),3));}
+   for(let j=0;j<52;j++)if((j+2*k)%17>2)connect(ids[j],ids[(j+1)%52],.70,.44);
+   longPaths.push(...ringRuns(ids,j=>(j+2*k)%17>2));
+ }
+ // Bright concentric nucleus with engineered radial spokes.
+ const nucleus=point(0,0,0,5);
+ for(let i=0;i<32;i++){const a=i*Math.PI/16,b=rotate({x:.17*Math.cos(a),y:.17*Math.sin(a),z:0},.45,.45,0);const n=point(b.x,b.y,b.z,5);if(i%4===0)connect(nucleus,n,1,.9);if(i>0)connect(n-1,n,1.7,1);if(i===31)connect(n-31,n,1.7,1);}
+ return {points,edges,longPaths};
+}
+function buildUltron(){
+ const points=[],edges=[],rnd=random(91801),hubs=[],longPaths=[],outerHubs=[];
+ function add(x,y,z,layer=0){points.push({x,y,z,layer,jitter:rnd(),seed:rnd()*6.283});return points.length-1;}
+ function link(i,j,width=1,opacity=.7){if(i===j)return null;const edge={i,j,width,opacity};edges.push(edge);return edge;}
+ const core=[[0,-.04,.0],[.14,.08,-.18],[-.18,.04,.15],[.06,-.19,.12]];
+ core.forEach(c=>hubs.push(add(...c,0)));
+ for(let i=1;i<hubs.length;i++)link(hubs[i-1],hubs[i],1.2,.62);
+ const lobes=[[-.72,-.38,-.10],[-.63,.33,.17],[-.25,.72,-.04],[.23,.75,.24],[.67,.45,-.25],[.80,-.12,.08],[.52,-.60,.14],[-.14,-.68,-.15],[-.45,.05,-.52],[.37,-.02,.54]];
+ function curve(from,to,steps,phase,amp,layer,width,opacity){
+  const a=points[from],b=points[to],ids=[from];
+  for(let i=1;i<steps;i++){const t=i/steps,en=Math.sin(Math.PI*t);
+   ids.push(add(a.x+(b.x-a.x)*t+amp*en*Math.sin(t*5.9+phase),a.y+(b.y-a.y)*t+amp*en*Math.cos(t*5.1+phase),a.z+(b.z-a.z)*t+amp*en*Math.sin(t*7.8-phase),layer));}
+  ids.push(to);for(let i=1;i<ids.length;i++){
+   const edge=link(ids[i-1],ids[i],width*(1-.26*i/ids.length),opacity);
+   if(edge){edge.curveBefore=ids[Math.max(0,i-2)];edge.curveAfter=ids[Math.min(ids.length-1,i+1)];}
+  }
+  return ids;
+ }
+ const strands=[],innerKnots=[],lobeTips=[];
+ lobes.forEach((c,k)=>{
+   const hub=add(c[0]*.43,c[1]*.43,c[2]*.55,k+1);innerKnots.push(hub);
+   curve(hubs[k%hubs.length],hub,11,rnd()*6.28,.075,11,1.3,.9);
+   for(let j=0;j<3;j++){
+    const angle=(j+k*.36)*2.09+rnd()*.32,rad=.12+rnd()*.12,q=points[hub];
+    const tip=add(q.x+Math.cos(angle)*rad,q.y+Math.sin(angle)*rad,q.z+(rnd()-.5)*rad,12);
+    curve(hub,tip,7,rnd()*6.28,.045,12,.70,.64);
+   }
+ });
+ for(let k=0;k<innerKnots.length;k++){
+   curve(innerKnots[k],innerKnots[(k+3)%innerKnots.length],17,rnd()*6.28,.095,11,.95,.65);
+ }
+ lobes.forEach((center,k)=>{
+  const hub=add(...center,k+1),origin=innerKnots[k],inner=curve(origin,hub,16,rnd()*6.28,.16+rnd()*.11,11,2.0,.95);strands.push(inner);outerHubs.push(hub);
+  // Each lobe sprouts filaments with thinner secondary branches, never a triangulated mesh.
+  const tips=[];
+  for(let j=0;j<7;j++){
+   const a=rnd()*Math.PI*2,z=rnd()-.5,len=.27+rnd()*.22;
+   const tip=add(center[0]+Math.cos(a)*len,center[1]+Math.sin(a)*len,center[2]+z*len*.95,k+1);
+   const strand=curve(hub,tip,8,rnd()*6.28,.06+rnd()*.09,k+1,1.15,.68+rnd()*.21);
+   tips.push(tip);strands.push(strand);
+   for(let b=0;b<2;b++){
+    const at=strand[2+Math.floor(rnd()*4)],q=points[at],ang=rnd()*Math.PI*2,r=.12+rnd()*.16;
+    const end=add(q.x+Math.cos(ang)*r,q.y+Math.sin(ang)*r,q.z+(rnd()-.5)*r,12);
+    curve(at,end,5,rnd()*6.28,.045,12,.58,.50+rnd()*.28);
+   }
+  }
+  lobeTips.push(tips);
+  // Thin filaments arc back toward adjacent lobes without triangular faces.
+  if(k>0){const other=strands[Math.floor(rnd()*strands.length)];curve(tips[k%tips.length],other[other.length-2],13,rnd()*6.28,.12,10,.65,.52);}
+ });
+ // Long axons run from one region to a distant region, with spacious curves and few joints.
+ for(let k=0;k<outerHubs.length;k++){
+   const j=(k+4)%outerHubs.length;
+   longPaths.push(curve(outerHubs[k],outerHubs[j],20+(k%4),rnd()*6.28,.24+rnd()*.15,11,1.25,.68));
+   if(k%2===0)longPaths.push(curve(outerHubs[k],innerKnots[(k+6)%innerKnots.length],16,rnd()*6.28,.17,10,1.0,.62));
+ }
+ // Interconnected multi-bend tracts: anchor branches to real points along older axons,
+ // creating actual junctions rather than unattached, decorative strands.
+ const backbone=longPaths.slice();
+ for(let k=0;k<outerHubs.length;k++){
+   const first=outerHubs[k],other=outerHubs[(k+3)%outerHubs.length],old=backbone[(k*3+2)%backbone.length];
+   const join=old[Math.floor(old.length*(.27+.46*rnd()))];
+   if(first===join||other===join)continue;
+   const inbound=curve(first,join,13+(k%3),rnd()*6.28,.15+rnd()*.12,11,.87,.65);
+   const outbound=curve(join,other,16+(k%4),rnd()*6.28,.13+rnd()*.15,11,.75,.60);
+   longPaths.push(inbound.concat(outbound.slice(1)));
+   // Smaller side branch terminates at a neighboring real neural knot.
+   const junction=inbound[Math.floor(inbound.length*.52)];
+   curve(junction,innerKnots[(k+7)%innerKnots.length],10,rnd()*6.28,.09,12,.50,.52);
+ }
+ // Peripheral axon collaterals: uneven, bent bridges between actual lobe tips.
+ // Their midpoint stays near the surrounding volume instead of cutting the core.
+ const peripheralPaths=[];
+ for(const [k,j] of [[0,1],[1,2],[2,4],[4,5],[5,6],[6,7],[7,0],[8,2],[9,5]]){
+   const first=lobeTips[k],second=lobeTips[j];let chosen=null,score=Infinity;
+   for(const i of first)for(const m of second){
+     const a=points[i],b=points[m],d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+     const radial=(Math.hypot(a.x,a.y,a.z)+Math.hypot(b.x,b.y,b.z))*.5;
+     const cost=Math.abs(d-.66)+Math.abs(radial-.89)*.6;
+     if(cost<score){score=cost;chosen=[i,m];}
+   }
+   const [from,to]=chosen,a=points[from],b=points[to];
+   const v=[(a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5+.10*(rnd()-.5)],len=Math.hypot(...v)||1;
+   const scale=clamp(len,.76,1.10)/len;
+   const bend=add(v[0]*scale,v[1]*scale,v[2]*scale,10);
+   const prefix=curve(from,bend,12+k%4,rnd()*6.28,.07+rnd()*.045,10,.64,.54);
+   const suffix=curve(bend,to,14+j%3,rnd()*6.28,.08+rnd()*.04,10,.58,.50);
+   const path=prefix.concat(suffix.slice(1));longPaths.push(path);peripheralPaths.push(path);
+   // A real side branch grows from the bend into a second terminal on this lobe.
+   const side=second.filter(i=>i!==to).sort((i,m)=>Math.hypot(points[i].x-b.x,points[i].y-b.y,points[i].z-b.z)-Math.hypot(points[m].x-b.x,points[m].y-b.y,points[m].z-b.z))[0];
+   if(side!=null)curve(suffix[4],side,8,rnd()*6.28,.055,12,.48,.44);
+ }
+ return {points,edges,longPaths,peripheralPaths};
+}
+// Static routing weights in model coordinates, not camera projection. Match
+// the renderer's clamped cubic handles and sample each actual curved edge.
+function edgeArcLength(e,points){
+ const a=points[e.i],b=points[e.j],delta=(p,q)=>[p.x-q.x,p.y-q.y,p.z-q.z];
+ const chord=Math.hypot(...delta(a,b)),limit=chord*.42;
+ if(e.curveBefore==null||e.curveAfter==null)return Math.max(1e-6,chord);
+ const tangent=(p,q)=>{const v=delta(p,q).map(x=>x/6),d=Math.hypot(...v);return v.map(x=>x*Math.min(1,limit/Math.max(1e-9,d)));};
+ const ta=tangent(b,points[e.curveBefore]),tb=tangent(points[e.curveAfter],a);
+ const aa=[a.x,a.y,a.z],bb=[b.x,b.y,b.z],c=aa.map((x,i)=>x+ta[i]),d=bb.map((x,i)=>x-tb[i]);
+ let previous=aa,total=0;
+ for(let k=1;k<=12;k++){const t=k/12,u=1-t,next=aa.map((x,i)=>u*u*u*x+3*u*u*t*c[i]+3*u*t*t*d[i]+t*t*t*bb[i]);total+=Math.hypot(...next.map((x,i)=>x-previous[i]));previous=next;}
+ return Math.max(1e-6,total);
+}
+function buildRouting(g){
+ const adj=g.links.map(list=>list.filter(h=>h.edge.visualAllowed!==false));
+ for(const e of g.edges)e.arcLength=edgeArcLength(e,g.points);
+ const component=new Int32Array(adj.length).fill(-1),groups=[];
+ for(let i=0;i<adj.length;i++){
+  if(component[i]>=0||!adj[i].length)continue;
+  const nodes=[i],id=groups.length;component[i]=id;
+  for(let j=0;j<nodes.length;j++)for(const h of adj[nodes[j]])if(component[h.to]<0){component[h.to]=id;nodes.push(h.to);}
+  const weights=nodes.map(n=>.05+Math.pow(Math.min(1,Math.hypot(g.points[n].x,g.points[n].y,g.points[n].z)),3)*3);
+  let total=0;const cdf=weights.map(w=>total+=w);groups.push({nodes,cdf,total});
+ }
+ let total=0;const cdf=groups.map(group=>total+=group.nodes.length>=4?group.total:0);
+ return {adj,component,groups,cdf,total};
+}
+function routeShortest(g,from,to){
+ const r=g.routing,n=r.adj.length;
+ if(from===to||from<0||to<0||from>=n||to>=n||r.component[from]<0||r.component[from]!==r.component[to])return [];
+ const dist=new Float64Array(n).fill(Infinity),prev=Array(n),heap=[];
+ const push=(v,d)=>{let i=heap.length;heap.push([v,d]);while(i){const p=(i-1)>>1;if(heap[p][1]<=d)break;heap[i]=heap[p];i=p;}heap[i]=[v,d];};
+ const pop=()=>{const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1][1]<heap[c][1])c++;if(heap[c][1]>=last[1])break;heap[i]=heap[c];i=c;}heap[i]=last;}return first;};
+ dist[from]=0;push(from,0);
+ while(heap.length){const [v,d]=pop();if(d!==dist[v])continue;if(v===to)break;
+  for(const h of r.adj[v]){const next=d+h.edge.arcLength;if(next<dist[h.to]){dist[h.to]=next;prev[h.to]=h;push(h.to,next);}}
+ }
+ if(!prev[to])return [];
+ const path=[];for(let at=to;at!==from;){const h=prev[at];if(!h)return [];path.push(h);at=h.from;}return path.reverse();
+}
+function sampleCDF(cdf,total,rnd){let x=rnd()*total,lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]>x)hi=mid;else lo=mid+1;}return lo;}
+function chooseRoute(g,rnd,long){
+ const r=g.routing;if(!r.total)return [];
+ for(let tries=0;tries<4;tries++){
+  const group=r.groups[sampleCDF(r.cdf,r.total,rnd)];
+  const from=group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=g.points[from];
+  // Choose a second real vertex in the same connected component; reject
+  // near-coincident pairs before doing a bounded shortest-path search.
+  const to=group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=g.points[to];
+  if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(long?.42:.20))continue;
+  const path=routeShortest(g,from,to);
+  if(path.length>=(long?5:3))return path;
+ }
+ return [];
+}
+const geometries={jarvis:buildJarvis(),ultron:buildUltron()};
+for(const g of Object.values(geometries)){
+ g.links=Array.from({length:g.points.length},()=>[]);
+ for(const e of g.edges){g.links[e.i].push({edge:e,from:e.i,to:e.j});g.links[e.j].push({edge:e,from:e.j,to:e.i});}
+ g.tracks=(g.longPaths||[]).map(ids=>{
+   const path=[];
+   for(let i=1;i<ids.length;i++){
+    const item=g.links[ids[i-1]].find(link=>link.to===ids[i]);
+    if(!item)return []; // never silently join across a gap in the geometry
+    path.push(item);
+   }
+   for(const item of path)item.edge.axon=true;
+   return path;
+ }).filter(path=>path.length>=3);
+ const radial=i=>Math.hypot(g.points[i].x,g.points[i].y,g.points[i].z);
+ for(const e of g.edges){
+   const a=g.points[e.i],b=g.points[e.j];e.visualAllowed=g!==geometries.jarvis||(a.layer===b.layer&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.24);
+ }
+ g.edgeWeights=g.edges.map(e=>e.visualAllowed?.055+8*Math.pow(Math.min(1,(radial(e.i)+radial(e.j))*.5),3.6):0);
+ g.trackWeights=g.tracks.map(t=>(.055+8*Math.pow(Math.min(1,t.reduce((a,h)=>a+radial(h.from),0)/t.length),3.6))/Math.sqrt(Math.max(1,t.length/12)));
+ const cumulative=weights=>{let total=0;return weights.map(w=>total+=w);};
+ g.edgeCdf=cumulative(g.edgeWeights);g.trackCdf=cumulative(g.trackWeights);
+ g.routing=buildRouting(g);
+ g.radialBins=Array.from({length:36},()=>[]);
+ for(const e of g.edges){e.radialMean=(radial(e.i)+radial(e.j))*.5;g.radialBins[Math.min(35,Math.floor(e.radialMean*24))].push(e);}
+}
+function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
+let saved="jarvis";try{if(localStorage.getItem("observatoryTheme")==="ultron")saved="ultron"}catch(e){}setMode(saved,false);
+el("jarvisMode").addEventListener("click",()=>setMode("jarvis"));el("ultronMode").addEventListener("click",()=>setMode("ultron"));
+// Fit the complete rotating volume (including worst-case perspective and
+// the organic matrix's breathing/wiggle), as well as the outer HUD arcs, to both axes.
+const fitExtents=Object.fromEntries(Object.entries(geometries).map(([mode,g])=>{
+ const radial=g.points.reduce((max,q)=>Math.max(max,Math.hypot(q.x,q.y,q.z)),0);
+ const r=mode==="ultron"?radial*1.048+.090:radial;
+ const projected=r/Math.sqrt(Math.max(.01,1-Math.pow(.72*r/3.45,2)));
+ return [mode,{x:Math.max(mode==="jarvis"?1.30:1.24,projected),y:Math.max(1.13,projected)}];
+}));
+function brainFit(w,h){
+ const top=Math.min(h*.30,fitTop),bottom=Math.min(h*.24,fitBottom);
+ const available=Math.max(1,h-top-bottom),margin=Math.min(10,w*.04,available*.04),extent=fitExtents[visualMode];
+ const scale=Math.max(.1,Math.min((w-2*margin)/(2*extent.x),(available-2*margin)/(2*extent.y)));
+ return {cx:w*.5,cy:top+available*.5,scale,extentX:extent.x,extentY:extent.y,top,bottom,margin};
+}
+function adjust(){
+ const bounds=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);
+ viewW=bounds.width;viewH=bounds.height;
+ fitTop=Math.max(50,(el("coreTop").offsetHeight||36)+20);
+ fitBottom=Math.max(38,(el("coreBottom").offsetHeight||30)+12);
+ const pw=Math.round(viewW*d),ph=Math.round(viewH*d);
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;ctx.setTransform(d,0,0,d,0,0);lastFrame=0;}
+ scheduleFrame();
+}
+const resizeObserver=new ResizeObserver(adjust);resizeObserver.observe(canvas);resizeObserver.observe(el("coreTop"));resizeObserver.observe(el("coreBottom"));
+// One immersive window mode. Keep the same visible button in the brain
+// controls so it is always reachable, including on a compact native window.
+let fullScreen=false,panelOpen=true,headerOpen=true;
+try{
+ const saved=localStorage.getItem("observatoryFullscreen");
+ fullScreen=saved==="on"||(saved===null&&localStorage.getItem("observatoryPanel")==="closed"&&localStorage.getItem("observatoryHeader")==="closed");
+}catch(e){}
+function setFullScreen(on,save=true){
+ fullScreen=!!on;panelOpen=headerOpen=!fullScreen;
+ document.documentElement.dataset.panel=panelOpen?"open":"closed";
+ document.documentElement.dataset.header=headerOpen?"open":"closed";
+ el("telemetryPanel").hidden=fullScreen;
+ el("appHeader").hidden=fullScreen;
+ const button=el("fullscreenToggle");
+ button.setAttribute("aria-pressed",String(fullScreen));
+ button.textContent=fullScreen?"Exit Full Screen":"Full Screen";
+ button.setAttribute("aria-label",fullScreen?"Exit Full Screen — restore controls and statistics (Escape)":"Full Screen — hide controls and statistics within this window");
+ if(save)try{localStorage.setItem("observatoryFullscreen",fullScreen?"on":"off")}catch(e){}
+ adjust();
+}
+function fullScreenEscape(event){
+ if(event.key==="Escape"&&fullScreen){event.preventDefault();setFullScreen(false);}
+}
+setFullScreen(fullScreen,false);
+el("fullscreenToggle").addEventListener("click",()=>setFullScreen(!fullScreen));
+if(window.addEventListener){window.addEventListener("keydown",fullScreenEscape);window.addEventListener("resize",adjust);}
+function resetView(){orientation=defaultCamera();angularVelocity=[0,0,0];selected=-1;lastOrbitInput=performance.now();el("nodeInfo").textContent=""}
+orientation=defaultCamera();
+el("resetView").addEventListener("click",resetView);
+function setZoom(v){zoomTarget=clamp(v,.55,2.5);el("zoomReset").textContent=Math.round(zoomTarget*100)+"%";}
+el("zoomIn").addEventListener("click",()=>setZoom(zoomTarget*1.18));
+el("zoomOut").addEventListener("click",()=>setZoom(zoomTarget/1.18));
+el("zoomReset").addEventListener("click",()=>setZoom(1));
+canvas.addEventListener("gesturestart",e=>{e.preventDefault();gestureZoom=true;gestureStartZoom=zoomTarget;},{passive:false});
+canvas.addEventListener("gesturechange",e=>{e.preventDefault();setZoom(gestureStartZoom*e.scale);},{passive:false});
+canvas.addEventListener("gestureend",e=>{e.preventDefault();gestureZoom=false;},{passive:false});
+function clickNode(x,y){let nearest=-1,d=18;for(const n of projection){const v=Math.hypot(n.x-x,n.y-y);if(v<d){d=v;nearest=n.index}}selected=nearest;const links=geom.edges.filter(e=>e.i===selected||e.j===selected).length;el("nodeInfo").textContent=selected<0?"":"SCHEMATIC NODE "+String(selected+1).padStart(3,"0")+" / "+links+" LINKS";}
+canvas.addEventListener("pointerdown",e=>{
+ if(e.button!==0&&e.pointerType==="mouse")return;
+ angularVelocity=[0,0,0];const time=performance.now();lastOrbitInput=time;autoOrbit=false;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,vec:arcball(e.clientX,e.clientY),time,lastMovement:time,v:[0,0,0]};
+ moved=false;canvas.classList.add("dragging");canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const now=performance.now(),dt=Math.max(.008,(now-drag.time)/1000),dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>3)moved=true;
+ const next=arcball(e.clientX,e.clientY);
+ if(moved){
+  let dq=qBetween(drag.vec,next);
+  // A swipe outside the projected sphere still moves it freely.
+  if(Math.hypot(dq[1],dq[2],dq[3])<.0002&&Math.hypot(dx,dy)>.2)dq=qMul(qAxis([0,1,0],dx*.0065),qAxis([1,0,0],-dy*.0065));
+  applyRotation(dq);
+  const v=velocityFrom(dq,dt);
+  drag.v=drag.v.map((old,i)=>old*.30+v[i]*.70);
+  if(Math.hypot(dx,dy)>.08)drag.lastMovement=now;
+ }
+ drag.x=e.clientX;drag.y=e.clientY;drag.vec=next;drag.time=now;
+});
+function endDrag(e,cancel){
+ if(!drag||e.pointerId!==drag.id)return;
+ const recent=performance.now()-drag.lastMovement;lastOrbitInput=performance.now();
+ if(!moved&&!cancel){angularVelocity=[0,0,0];const box=canvas.getBoundingClientRect();clickNode(e.clientX-box.left,e.clientY-box.top);}
+ else if(!cancel&&recent<160){setVelocity(drag.v.map(x=>x*Math.exp(-recent/180)));lastOrbitInput=performance.now();}
+ else angularVelocity=[0,0,0];
+ canvas.classList.remove("dragging");if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);drag=null;
+}
+canvas.addEventListener("pointerup",e=>endDrag(e,false));canvas.addEventListener("pointercancel",e=>endDrag(e,true));
+canvas.addEventListener("wheel",e=>{
+ if(e.ctrlKey||e.metaKey){e.preventDefault();if(!gestureZoom)setZoom(zoomTarget*Math.exp(-e.deltaY*.008));return;}
+ e.preventDefault();const mul=e.deltaMode===1?15:e.deltaMode===2?viewW:1;
+ const dx=clamp(e.deltaX*mul,-180,180),dy=clamp(e.deltaY*mul,-180,180);
+ const q=qMul(qAxis([0,1,0],dx*.006),qAxis([1,0,0],-dy*.006));
+ applyRotation(q);const v=velocityFrom(q,.065);
+ setVelocity(angularVelocity.map((old,i)=>old*.30+v[i]*.70));lastOrbitInput=performance.now();
+},{passive:false});
+canvas.addEventListener("keydown",e=>{
+ const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,18],ArrowDown:[0,-18]};
+ if(d[e.key]){e.preventDefault();angularVelocity=[0,0,0];lastOrbitInput=performance.now();applyPixelOrbit(...d[e.key]);}
+ if(e.key==="+"||e.key==="="){e.preventDefault();setZoom(zoomTarget*1.18);}
+ if(e.key==="-"){e.preventDefault();setZoom(zoomTarget/1.18);}
+ if(e.key==="0"){e.preventDefault();setZoom(1);}
+ if(e.key==="Escape"){angularVelocity=[0,0,0];lastOrbitInput=performance.now();selected=-1;el("nodeInfo").textContent="";}
+});
+function pickWeighted(items,weights,rnd){
+ if(!items.length)return null;
+ if(visualMode!=="jarvis"||!weights?.length)return items[Math.floor(rnd()*items.length)];
+ const cdf=weights===geom.edgeWeights?geom.edgeCdf:weights===geom.trackWeights?geom.trackCdf:null;
+ if(cdf&&cdf.length){
+  const total=cdf[cdf.length-1],x=rnd()*total;let lo=0,hi=cdf.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]>x)hi=mid;else lo=mid+1;}
+  return items[lo];
+ }
+ let x=rnd()*weights.reduce((a,b)=>a+b,0);
+ for(let i=0;i<items.length;i++){if(weights[i]<=0)continue;x-=weights[i];if(x<=0)return items[i];}
+ return items[items.length-1];
+}
+function makeDischarges(life,rnd,long=false){
+ const result=[{at:0,power:1,decay:long?100:62}];
+ if(!reduceMotion){
+  const second=75+rnd()*95;
+  if(second<life*.73)result.push({at:second,power:.54+rnd()*.24,decay:long?94:58});
+  if(long&&life>450){const third=second+105+rnd()*95;if(third<life*.80)result.push({at:third,power:.30+rnd()*.23,decay:105});}
+ }
+ return result;
+}
+function dischargeEnvelope(age,life,strikes){
+ if(age<0||age>=life)return 0;
+ let peak=0;
+ for(const stroke of strikes||[{at:0,power:1,decay:100}]){
+   const elapsed=age-stroke.at;if(elapsed<0)continue;
+   const rise=reduceMotion?Math.min(1,(elapsed+8)/60):Math.min(1,(elapsed+3)/17);
+   const decay=Math.exp(-elapsed/stroke.decay);
+   peak=Math.max(peak,stroke.power*rise*decay);
+ }
+ return peak*Math.pow(Math.max(0,1-age/life),.30);
+}
+function sparkLightning(now,strength,rnd){
+ if(now-lastLightning<(reduceMotion?1000:520)||!geom.edges.length)return;
+ lastLightning=now;
+ const path=chooseRoute(geom,rnd,true);if(!path.length)return;
+ const chain=path.map(h=>({from:h.from,to:h.to,branch:false}));
+ const life=360+rnd()*360;lightning.push({start:now,life,power:Math.min(1,strength*.8),seed:Math.floor(rnd()*1e8),chain,strikes:makeDischarges(life,rnd,true)});
+ if(lightning.length>5)lightning=lightning.slice(-5);
+}
+function jaggedPath(a,b,seed,amp){
+ const rnd=random(seed),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),n=Math.max(3,Math.min(11,Math.ceil(len/10)));
+ const px=-dy/(len||1),py=dx/(len||1),points=[[a.x,a.y]];
+ for(let i=1;i<n;i++){
+  const t=i/n,off=(rnd()-.5)*2*amp*Math.sin(Math.PI*t)*(len<12?.44:1);
+  points.push([a.x+dx*t+px*off,a.y+dy*t+py*off]);
+ }
+ points.push([b.x,b.y]);return points;
+}
+function traceBolt(points){
+ ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.stroke();
+}
+function makeTrack(path){
+ const lengths=[0];let total=0;
+ for(const hop of path){const a=geom.points[hop.from],b=geom.points[hop.to];total+=hop.edge.arcLength||Math.max(.001,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));lengths.push(total);}
+ return {path,lengths,total};
+}
+function pointOnTrack(track,distance,coords){
+ const d=clamp(distance,0,track.total),path=track.path;
+ let i=0;while(i<path.length-1&&d>track.lengths[i+1])i++;
+ const t=clamp((d-track.lengths[i])/(track.lengths[i+1]-track.lengths[i]),0,1);
+ const a=coords[path[i].from],b=coords[path[i].to];
+ return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,i,t};
+}
+function traceTrack(track,from,to,coords){
+ const a=pointOnTrack(track,from,coords),b=pointOnTrack(track,to,coords);
+ ctx.beginPath();ctx.moveTo(a.x,a.y);
+ for(let j=a.i;j<b.i;j++){const corner=coords[track.path[j].to];ctx.lineTo(corner.x,corner.y);}
+ ctx.lineTo(b.x,b.y);ctx.stroke();
+ return b;
+}
+// A fork may light only actual unused neighbors of internal main-path nodes.
+// It shares the entire main-path waveform; no projected bolt or moving overlay.
+function connectedForks(path,rnd){
+ const used=new Set(path.flatMap(h=>[h.from,h.to])),roots=[...new Set(path.slice(1).map(h=>h.from))],forks=[];
+ const choices=node=>geom.links[node].filter(h=>h.edge.visualAllowed!==false&&!used.has(h.to));
+ const limit=visualMode==="jarvis"?1:2;
+ for(let b=0;b<limit;b++){
+   const candidates=roots.filter(node=>choices(node).length>0);
+   if(!candidates.length)break;
+   const root=candidates[Math.floor(rnd()*candidates.length)];roots.splice(roots.indexOf(root),1);
+   const hops=[];let at=root;
+   const n=2+Math.floor(rnd()*3);
+   for(let i=0;i<n;i++){
+     const next=choices(at);if(!next.length)break;
+     const hop=next[Math.floor(rnd()*next.length)];hops.push(hop);used.add(hop.to);at=hop.to;
+   }
+   if(hops.length)forks.push({path:hops,power:.36+rnd()*.18});
+ }
+ return forks;
+}
+// Prefer a smooth continuation through a real junction in model space.
+function localContinuation(current,visited,rnd){
+ const options=geom.links[current.to].filter(h=>h.edge.visualAllowed!==false&&!visited.has(h.to));
+ if(!options.length)return null;
+ if(options.length===1)return options[0];
+ const a=geom.points[current.from],b=geom.points[current.to];
+ const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.max(.00001,Math.hypot(dx,dy,dz));
+ let total=0;const weights=options.map(h=>{
+  const c=geom.points[h.to],x=c.x-b.x,y=c.y-b.y,z=c.z-b.z;
+  const cosine=clamp((dx*x+dy*y+dz*z)/(length*Math.max(.00001,Math.hypot(x,y,z))),-1,1);
+  const weight=.10+(1+cosine)**2;total+=weight;return weight;
+ });
+ let pick=rnd()*total;
+ for(let i=0;i<options.length;i++){pick-=weights[i];if(pick<=0)return options[i];}
+ return options[options.length-1];
+}
+function scheduleTrack(path,start,rnd,long=false){
+ if(!path.length)return;
+ const track=makeTrack(path);
+ const life=(long?430:220)+rnd()*(long?410:210);
+ const forks=long&&!reduceMotion?connectedForks(path,random((sequence*941+path[0].from*137+path[path.length-1].to*29)|0)):[];
+ trackSignals.push({...track,start,life,power:long?.90:.60+rnd()*.33,secondary:rnd()<.06,long,strikes:makeDischarges(life,rnd,long),forks});
+}
+function addPulse(strength=1){
+ const now=performance.now();
+ if(!renderVisible)return;
+ clearAmbient();
+ pulse=Math.min(1.5,pulse+.55*strength);sequence++;
+ if(!geom.edges.length)return;
+ const territory=new Set();
+ const rnd=random(731+sequence*11939),count=reduceMotion?4:Math.round(8+strength*5);
+ // Each primary electrical discharge is one minimum-length route between
+ // randomly sampled real vertices, with staggered but synchronized flashes.
+ for(let n=0;n<count;n++){
+  const long=n%3===0,path=chooseRoute(geom,rnd,long);
+  if(!path.length)continue;
+  for(const h of path)territory.add(h.edge);
+  scheduleTrack(path,now+n*(18+rnd()*16),rnd,long);
+ }
+ if(sequence%3===1||strength>1.15)sparkLightning(now,strength,rnd);
+ if(sequence%3===1||strength>1.12)shockwaves.push({edges:[...territory],start:now,life:360+rnd()*180,power:Math.min(1,strength)});
+ const limit=reduceMotion?55:Math.round(65+35*firingDensity);
+ trackSignals=trackSignals.filter(e=>now-e.start<e.life);
+ if(trackSignals.length>limit)trackSignals=trackSignals.slice(-limit);
+ if(shockwaves.length>8)shockwaves=shockwaves.slice(-8);
+}
+function projectPoint(q,index,cx,cy,scale,now){
+ let local=q,pose=orientation;
+ if(visualMode==="jarvis"){
+   pose=layerPoses[q.layer]||orientation;
+ }else{
+   const t=motionClock*.001,phase=q.seed||q.jitter*6.28,layer=q.layer;
+   const energy=Math.min(1,visualEnergy);
+   const breathing=1+.026*Math.sin(t*.66+layer*.55)+energy*.022*Math.sin(t*2.4+phase);
+   const wiggle=(layer===12?.035:.018)*(1+energy*.6);
+   local={x:q.x*breathing+wiggle*Math.sin(t*1.05+phase+q.z*3),y:q.y*breathing+wiggle*Math.cos(t*.83+phase+q.x*4),z:q.z*breathing+wiggle*.65*Math.sin(t*.92+phase+q.y*4)};
+ }
+ const k=qRotate(pose,local),z=k.z,pers=3.45/(3.45-z*.72);
+ return {x:cx+k.x*scale*pers,y:cy+k.y*scale*pers,z,index,q};
+}
+// The iris is aligned with the instrument display. Its opening follows
+// smoothed load, so closely spaced stream packets never snap the blades.
+function drawIris(cx,cy,scale,p){
+ const t=motionClock*.001,load=reduceMotion?0:visualEnergy;
+ const aperture=.045+.046*load+.004*Math.sin(t*1.4);
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(-t*.19+load*.34);
+ const step=Math.PI/8;
+ for(let i=0;i<16;i++){
+  ctx.rotate(step);
+  const r=aperture*scale,R=.153*scale;
+  ctx.beginPath();
+  ctx.moveTo(r,0);
+  ctx.quadraticCurveTo(.105*scale,-R*.08,R*.86,-R*.51);
+  ctx.lineTo(R*.97,-R*.24);
+  ctx.quadraticCurveTo(.11*scale,r*.47,r*Math.cos(step),r*Math.sin(step));
+  ctx.closePath();
+  ctx.fillStyle=rgba(i%4===0?p.bright:p.main,.07+.08*load);
+  ctx.fill();
+  ctx.strokeStyle=rgba(p.main,.32+.2*load);
+  ctx.lineWidth=.7;ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,r,0,step*.85);
+  ctx.strokeStyle=rgba(p.hot,.84);ctx.lineWidth=1.6;ctx.stroke();
+ }
+ ctx.restore();
+}
+
+// Thin sections through a deforming membrane. Project the same 3-D surface
+// at adjacent latitudes so folds stay coherent during free rotation.
+function drawMembrane(cx,cy,scale,p){
+ const t=motionClock*.001,load=reduceMotion?0:visualEnergy;
+ const radius=.24+.036*load+.012*Math.sin(t*1.4);
+ const pose=qMul(orientation,qAxis([.3,1,.2],t*.32));
+ ctx.save();
+ ctx.globalCompositeOperation="lighter";
+ for(let band=-10;band<=10;band++){
+  const latitude=band*.135,c=Math.cos(latitude),s=Math.sin(latitude);
+  ctx.beginPath();
+  for(let i=0;i<=64;i++){
+   const a=i*Math.PI/32;
+   const fold=Math.sin(4*a+2*latitude+t*1.2)*c;
+   const r=radius*(1+(.15+.08*load)*fold+.08*Math.cos(3*latitude-t));
+   const v=qRotate(pose,{x:r*c*Math.cos(a),y:r*(s+.22*fold),z:r*c*Math.sin(a)});
+   const k=scale*3.45/(3.45-v.z*.72);
+   const x=cx+k*v.x,y=cy+k*v.y;
+   if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.lineWidth=band%5===0?1.05:.65;
+  ctx.strokeStyle=rgba(band%5===0?p.bright:p.main,.12+.13*c+.12*load);
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawReactorBands(cx,cy,scale,now,p){
+ const t=now*.001,energy=visualEnergy;
+ // Instrumented gimbal tracks remain inside the moving 3-D coordinate system.
+ const tracks=[{r:.19,a:.22,b:.35,v:.72,n:14},{r:.36,a:.65,b:.83,v:-.34,n:24},{r:.66,a:.90,b:.32,v:.17,n:34},{r:.88,a:.30,b:1.25,v:-.075,n:40}];
+ for(const [j,tr] of tracks.entries()){
+  for(let i=0;i<tr.n;i++){
+   const start=i*Math.PI*2/tr.n+t*tr.v,end=start+Math.PI*2/tr.n*(i%5===0?.51:.85);
+   const midpoint=rotate({x:Math.cos(start),y:Math.sin(start),z:0},tr.a,tr.b,0);
+   const front=qRotate(orientation,midpoint).z*.5+.5;
+   const alpha=(.17+front*.24+energy*.12)*(j===0?1:.76);
+   ctx.strokeStyle=rgba(i%7===0?p.bright:p.main,alpha);
+   ctx.lineWidth=(i%5===0?1.9:.85)*(j===0?1.3:1);
+   ctx.beginPath();
+   for(let k=0;k<=7;k++){
+    const a=start+(end-start)*k/7,q=rotate({x:tr.r*Math.cos(a),y:tr.r*Math.sin(a),z:0},tr.a,tr.b,0),v=qRotate(orientation,q),pers=3.45/(3.45-v.z*.72);
+    const x=cx+v.x*scale*pers,y=cy+v.y*scale*pers;
+    if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   }
+   ctx.stroke();
+  }
+ }
+ const r=scale*(.115+.013*Math.sin(t*2)+energy*.022),halo=ctx.createRadialGradient(cx,cy,0,cx,cy,r*2.2);
+ halo.addColorStop(0,rgba(p.bright,.45+energy*.25));halo.addColorStop(.28,rgba(p.main,.18+energy*.24));halo.addColorStop(1,"rgba(0,0,0,0)");
+ ctx.fillStyle=halo;ctx.fillRect(cx-r*2.2,cy-r*2.2,r*4.4,r*4.4);
+ // Fine decorative plasma grains: coherent orbit, no false token or firing markers.
+ const cloud=random(1884);
+ for(let i=0;i<54;i++){
+   const a=cloud()*Math.PI*2+t*(.36+cloud()*.60),u=cloud(),z=(cloud()-.5)*1.6,rad=r*(.18+Math.sqrt(u)*1.35);
+   const x=cx+Math.cos(a)*rad*(1+z*.16),y=cy+Math.sin(a)*rad*.83;
+   ctx.fillStyle=rgba(i%7===0?p.bright:p.main,.12+energy*.19+(.5+z*.5)*.12);
+   ctx.beginPath();ctx.arc(x,y,.45+cloud()*.75,0,Math.PI*2);ctx.fill();
+ }
+ ctx.strokeStyle=rgba(p.bright,.75+energy*.18);ctx.lineWidth=1.25;ctx.beginPath();ctx.arc(cx,cy,r,t*.42,t*.42+Math.PI*1.6);ctx.stroke();
+ ctx.strokeStyle=rgba(p.main,.66);ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();ctx.arc(cx,cy,r*1.24,-t*.38,-t*.38+Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+}
+function collectPathFlashes(now){
+ const edgePower=new Map(),nodePower=new Map();
+ function raise(edge,power){
+  if(!edge||power<=0||edge.visualAllowed===false)return;
+  const v=clamp(power,0,1);edgePower.set(edge,Math.max(v,edgePower.get(edge)||0));
+  nodePower.set(edge.i,Math.max(v,nodePower.get(edge.i)||0));
+  nodePower.set(edge.j,Math.max(v,nodePower.get(edge.j)||0));
+ }
+ const ambient=ambientFlash(now);
+ if(ambient)for(const hop of ambient.path)raise(hop.edge,ambient.power);
+ trackSignals=trackSignals.filter(e=>now-e.start<e.life);
+ for(const signal of trackSignals){
+  const age=now-signal.start;if(age<0||age>=signal.life)continue;
+  // A rapid first discharge and optional short, dimmer re-strikes occur across
+  // the whole connected path. Nothing travels or grows across empty space.
+  const power=signal.power*dischargeEnvelope(age,signal.life,signal.strikes);
+  for(const hop of signal.path)raise(hop.edge,power);
+  for(const fork of signal.forks||[])for(const hop of fork.path)raise(hop.edge,power*fork.power);
+ }
+ lightning=lightning.filter(b=>now-b.start<b.life);
+ for(const bolt of lightning){
+  const age=now-bolt.start,t=age/bolt.life;
+  const power=bolt.power*dischargeEnvelope(age,bolt.life,bolt.strikes);
+  for(const hop of bolt.chain){
+   const edge=geom.links[hop.from].find(x=>x.to===hop.to)?.edge;
+   raise(edge,power*(hop.branch?.42:1));
+  }
+ }
+ // A dim residual charge belongs only to this event's recruited tissue. No
+ // expanding radial wash can illuminate unrelated conductors across a gap.
+ shockwaves=shockwaves.filter(w=>now-w.start<w.life);
+ for(const wave of shockwaves){
+  const t=clamp((now-wave.start)/wave.life,0,1);
+  const field=wave.power*.08*(1-Math.exp(-t*10))*Math.exp(-t*3.5)*(1-t);
+  if(field>.006)for(const edge of wave.edges)raise(edge,field);
+ }
+ // Material persistence: a previously energized wire retains only a tiny fraction
+ // of its intensity with a short exponential decay. Width and geometry never change.
+ for(const [edge,residual] of edgeAfterglow){
+   const v=residual.value*Math.exp(-Math.max(0,now-residual.time)/170);
+   if(v<.009){edgeAfterglow.delete(edge);continue;}
+   residual.value=v;residual.time=now;
+   raise(edge,v);
+ }
+ for(const [edge,energy] of edgePower){
+   if(energy<.24)continue;
+   const old=edgeAfterglow.get(edge),value=Math.min(.14,energy*.16);
+   edgeAfterglow.set(edge,{value:Math.max(value,old?.value||0),time:now});
+ }
+ if(edgeAfterglow.size>900){const old=[...edgeAfterglow.entries()].sort((a,b)=>a[1].value-b[1].value);for(let i=0;i<old.length-900;i++)edgeAfterglow.delete(old[i][0]);}
+ return {edgePower,nodePower};
+}
+function curveControls(edge,coords){
+ const a=coords[edge.i],b=coords[edge.j];
+ if(edge.curveBefore==null||edge.curveAfter==null)return null;
+ const previous=coords[edge.curveBefore],next=coords[edge.curveAfter];
+ if(!previous||!next)return null;
+ const max=Math.hypot(b.x-a.x,b.y-a.y)*.42;
+ function tangent(dx,dy){const d=Math.hypot(dx,dy),factor=d>max?max/d:1;return [dx*factor,dy*factor];}
+ const ta=tangent((b.x-previous.x)/6,(b.y-previous.y)/6),tb=tangent((next.x-a.x)/6,(next.y-a.y)/6);
+ return [a.x+ta[0],a.y+ta[1],b.x-tb[0],b.y-tb[1]];
+}
+function traceGeometryEdge(edge,coords){
+ const a=coords[edge.i],b=coords[edge.j],c=curveControls(edge,coords);
+ ctx.beginPath();ctx.moveTo(a.x,a.y);
+ if(c)ctx.bezierCurveTo(c[0],c[1],c[2],c[3],b.x,b.y);else ctx.lineTo(b.x,b.y);
+ ctx.stroke();
+}
+// Optical falloff for a volumetric wire: far-side discharges remain present,
+// but near-side wires carry more light into the viewer's line of sight.
+function opticalTransmission(front,energy){
+ if(!energy)return 0;
+ const f=clamp(front,0,1),e=clamp(energy,0,1);
+ return e*(.48+.52*Math.pow(f,.82));
+}
+// The self-emissive wire changes color with its own discharge intensity.
+// Near-white is reserved for a brief peak, while the residual glow stays in
+// the theme hue. No extra geometry, thickness, or traveling highlight.
+function flashColor(base,p,energy){
+ if(!energy)return base;
+ const value=clamp(energy,0,1),excite=Math.pow(value,.76);
+ const t=clamp((value-.46)/.34,0,1),hot=t*t*(3-2*t)*.82;
+ return base.map((c,i)=>{const color=c+(p.bright[i]-c)*excite;return Math.round(color+(p.hot[i]-color)*hot);});
+}
+let nextFrame=0,previousInterval=0;
+function frameDue(now,interval){
+ const continuous=lastFrame&&now>lastFrame&&previousInterval===interval;
+ if(continuous&&now+1.5<nextFrame)return false;
+ nextFrame=(continuous&&now-nextFrame<interval*.5?nextFrame:now)+interval;
+ previousInterval=interval;
+ return true;
+}
+function frame(now){
+ if(!renderVisible)return;
+ const w=viewW,h=viewH;if(!w||!h){scheduleFrame();return;}
+ // Use a rolling deadline so small display-link jitter cannot halve the frame rate.
+ const idle=visualEnergy<.015&&targetEnergy===0&&pulse<.02&&Math.abs(zoomTarget-zoomLevel)<.002;
+ const interval=drag||Math.hypot(...angularVelocity)>=.08?0:1000/(reduceMotion?(idle?4:20):idle?30:60);
+ if(!frameDue(now,interval)){scheduleFrame();return;}
+ const dt=Math.min(45,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
+ zoomLevel+=(zoomTarget-zoomLevel)*(1-Math.exp(-dt/110));if(Math.abs(zoomTarget-zoomLevel)<.001)zoomLevel=zoomTarget;
+ const fit=brainFit(w,h),cx=fit.cx,cy=fit.cy,scale=fit.scale*zoomLevel,p=palettes[visualMode];
+ autoOrbit=false;
+ if(!drag){
+  const speed=Math.hypot(...angularVelocity);
+  if(speed>.025){const seconds=dt/1000;applyRotation(qAxis(angularVelocity,speed*seconds));const damping=Math.exp(-(visualMode==="jarvis"?1.08:.72)*seconds);angularVelocity=angularVelocity.map(v=>v*damping);}
+  else{
+   angularVelocity=[0,0,0];
+   if(!reduceMotion&&selected<0&&now-lastOrbitInput>2200){
+    autoOrbit=true;applyRotation(qAxis([.085,1,.045],dt/1000*(visualMode==="jarvis"?.105:.085)));
+   }
+  }
+ }
+ ctx.clearRect(0,0,w,h);
+ ctx.save();const fade=reduceMotion?1:clamp((now-modeSince+80)/380,.18,1);ctx.globalAlpha=fade;
+ const halo=ctx.createRadialGradient(cx,cy,scale*.03,cx,cy,scale*1.35);halo.addColorStop(0,rgba(p.glow,.16+.09*pulse));halo.addColorStop(.34,rgba(p.glow,.055+.04*pulse));halo.addColorStop(.68,rgba(p.glow,.018+.012*pulse));halo.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+ // HUD grid, azimuth ring and sparse indexing marks, not fake telemetry.
+ ctx.lineWidth=.55;ctx.strokeStyle=rgba(p.secondary,visualMode==="jarvis"?.055:.025);
+ for(let i=1;i<8;i++){const x=w*i/8,y=h*i/8;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+ for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
+ ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
+ if(!drag&&selected<0&&!reduceMotion)motionClock+=dt;
+ if(visualMode==="jarvis"){
+   const t=motionClock*.001;layerPoses=[.27,-.085,.048,-.022,.11,.18].map((v,layer)=>{
+    const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
+    const local=qMul(qAxis([0,0,1],roll),qMul(qAxis([0,1,0],t*v),qAxis([1,0,0],pitch)));
+    return qNorm(qMul(orientation,local));
+   });
+ }
+ const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
+ projection=coords;const illumination=collectPathFlashes(now);
+ const related=new Set(selected<0?[]:[selected]);
+ if(selected>=0)for(const e of geom.edges){if(e.i===selected)related.add(e.j);else if(e.j===selected)related.add(e.i);}
+ // Far-to-near wire order and intensity create volumetric depth.
+ const depthBuckets=Array.from({length:9},()=>[]);
+ for(const e of geom.edges){if(e.visualAllowed===false)continue;const band=clamp(Math.floor((coords[e.i].z+coords[e.j].z+2.5)*1.65),0,8);depthBuckets[band].push(e);}
+ ctx.shadowColor=rgba(p.main,.30);
+ const faintStyle=rgba(p.faint,1),shellStyle=rgba(p.shell,1),mainStyle=rgba(p.main,1),brightStyle=rgba(p.bright,1);
+ for(const bucket of depthBuckets)for(const e of bucket){const a=coords[e.i],b=coords[e.j],front=clamp((a.z+b.z+2.1)/4.2,0,1),highlight=e.i===selected||e.j===selected;
+  const depth=.075+Math.pow(front,1.6)*.48;
+  const baseWidth=e.width*(.47+front*.66),energy=opticalTransmission(front,illumination.edgePower.get(e)||0);
+  ctx.lineWidth=highlight?Math.max(1.3,baseWidth):Math.max(.42,baseWidth);
+  const edgeEnergy=visualMode==="jarvis"?.035:.065;
+  const baseAlpha=depth*e.opacity+(visualMode==="ultron"&&e.width>1.4?.07:0)+edgeEnergy*visualEnergy+.025*pulse;
+  const base=front>.74?p.shell:p.faint;
+  ctx.globalAlpha=fade*(highlight?.92:clamp(baseAlpha+(1-baseAlpha)*energy*.89,0,1));
+  ctx.strokeStyle=highlight?brightStyle:energy?rgba(flashColor(base,p,energy),1):front>.74?shellStyle:faintStyle;
+  ctx.shadowBlur=energy>.68?1.2:0;
+  traceGeometryEdge(e,coords);
+ }
+ ctx.shadowBlur=0;
+ for(const a of coords.slice().sort((x,y)=>x.z-y.z)){const front=clamp((a.z+1.12)/2.24,0,1),highlight=related.has(a.index),r=(a.q.layer===5&&visualMode==="jarvis"?1.9:.65)+a.q.jitter*.85+front*.5+(highlight?1.8:0);
+  const pointAlpha=visualMode==="jarvis"?.20+front*.48:.10+front*.50,energy=opticalTransmission(front,illumination.nodePower.get(a.index)||0);
+  // Light spills only from near, strongly energized junctions.
+  if(front>.58&&energy>.62&&!reduceMotion){
+   ctx.globalAlpha=fade;
+   const radius=3+7*front*energy;
+   const bloom=ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,radius);
+   bloom.addColorStop(0,rgba(p.bright,.38*energy));
+   bloom.addColorStop(.36,rgba(p.main,.15*energy));
+   bloom.addColorStop(1,rgba(p.main,0));
+   ctx.fillStyle=bloom;ctx.fillRect(a.x-radius,a.y-radius,radius*2,radius*2);
+  }
+  ctx.globalAlpha=fade*(highlight?1:Math.min(1,pointAlpha+.09*visualEnergy+.06*pulse+.55*energy));
+  ctx.fillStyle=highlight?brightStyle:energy?rgba(flashColor(front>.77?p.bright:p.main,p,energy),1):front>.77?brightStyle:mainStyle;
+  ctx.beginPath();ctx.arc(a.x,a.y,(visualMode==="ultron"?r*.63:r*.75)+.16*energy,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=fade;
+ if(visualMode==="jarvis"){
+  drawReactorBands(cx,cy,scale,motionClock,p);
+  drawIris(cx,cy,scale,p);
+ }else{
+  drawMembrane(cx,cy,scale,p);
+  const r=scale*(.16+.012*Math.sin(motionClock*.002)+visualEnergy*.045);
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r*2.4);
+  g.addColorStop(0,rgba(p.bright,.14+visualEnergy*.16));g.addColorStop(.35,rgba(p.main,.08));g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;ctx.fillRect(cx-r*2.4,cy-r*2.4,r*4.8,r*4.8);
+ }
+ if(selected>=0 && coords[selected]){const a=coords[selected];ctx.lineWidth=1.6;ctx.strokeStyle=rgba(p.bright,1);ctx.beginPath();ctx.arc(a.x,a.y,9,0,Math.PI*2);ctx.stroke();ctx.setLineDash([3,3]);ctx.strokeStyle=rgba(p.secondary,.85);ctx.beginPath();ctx.arc(a.x,a.y,15,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
+ // Flashes are now part of the wire and node rendering above; no overlay trails.
+ ctx.shadowBlur=0;
+ ctx.restore();
+ const speed=Math.hypot(...angularVelocity)*180/Math.PI;set("camera",drag?"FREE 360° / DRAG":speed>2?"FREE 360° / "+Math.round(speed)+"°/s":autoOrbit?"AUTO ORBIT / 360°":"FREE 360° / IDLE");
+ scheduleFrame();
+}
+scheduleFrame();
+let knownFragments=null,knownRequests=null,knownRunnerSamples=null,liveTokenSnapshots=new Map();
+// A provenance timeline, not a count: 0=no observed event, 1=runner-only,
+// 2=token/stream progress. Each cell covers one 250 ms observation bucket.
+const activityHistory=new Map();let lastTimeline="";
+function recordActivity(now,kind){
+ if(kind!==1&&kind!==2)return;
+ const bucket=Math.floor(now/250);activityHistory.set(bucket,Math.max(kind,activityHistory.get(bucket)||0));
+}
+function activityBuckets(now){
+ const latest=Math.floor(now/250),first=latest-31;
+ for(const i of activityHistory.keys())if(i<first||i>latest)activityHistory.delete(i);
+ return Array.from({length:32},(_,i)=>activityHistory.get(first+i)||0);
+}
+function showActivity(now){
+ const bins=activityBuckets(now),key=bins.join("");if(key===lastTimeline)return;lastTimeline=key;
+ const strip=el("activityStrip");strip.replaceChildren();
+ for(const bin of bins){const cell=document.createElement("span");cell.className=bin===2?"stream":bin===1?"runner":"";cell.setAttribute("aria-hidden","true");strip.append(cell);}
+ strip.setAttribute("aria-label",bins.filter(x=>x===2).length+" recent observation windows with stream progress; "+bins.filter(x=>x===1).length+" runner-only windows; not token counts");
+}
+showActivity(performance.now());
+
+function updateText(node,value){
+ const text=String(value);
+ if(node.textContent!==text)node.textContent=text;
+}
+const set=(id,x)=>updateText(el(id),x);
+const fmt=(x,d=2)=>typeof x==="number"&&Number.isFinite(x)?x.toFixed(d):"—";
+const count=x=>typeof x==="number"?x.toLocaleString():"—";
+function status(text,kind=""){set("statusText",text);el("status").className="status "+kind;}
+function liveCount(row){
+ if(!row)return null;
+ if(typeof row.output==="number")return row.output;
+ if(row.live_packets>0)return row.live_tokens||0;
+ return null;
+}
+// A completed compatible API request may expose exact usage but no model
+// evaluation duration. Wall-clock throughput is useful, but it includes queue,
+// prompt processing, generation and transport; never label it generation speed.
+function completedRate(row){
+ const valid=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
+ if(!row||row.status!=="complete")return {value:null,label:"Output tokens / s",note:"No completed usage"};
+ if(valid(row.rate))return {value:row.rate,label:"Output tokens / s",note:"Native eval rate"};
+ if(valid(row.output)&&valid(row.elapsed)&&row.elapsed>0)return {value:row.output/row.elapsed,label:"Wall avg tokens / s",note:"Includes queue, prompt and generation"};
+ return {value:null,label:"Output tokens / s",note:"API did not report usage"};
+}
+function liveUsageLabel(active){
+ const measured=active.map(liveCount).filter(n=>n!==null),unknown=active.filter(r=>liveCount(r)===null);
+ const parts=[];
+ if(measured.length)parts.push("+"+count(measured.reduce((a,b)=>a+b,0))+" reported live token events");
+ if(unknown.length)parts.push(count(unknown.reduce((a,r)=>a+(r.fragments||0),0))+" stream events · final counts pending");
+ return parts.join(" · ")||"no live events";
+}
+function resetActivity(){clearAmbient();activityHistory.clear();trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;targetEnergy=visualEnergy=0;}
+function renderAIPower(power){
+ const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
+ set("aiPowerWatts",valid?"≈ "+fmt(power.watts,1)+" W":"—");
+ set("aiPowerNote",valid?"Device draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
+ set("aiPowerMethod",valid?"Power estimate: "+power.baseline_samples+" idle / "+power.active_samples+" active samples.":"");
+}
+function resourceNumber(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;}
+function networkRate(value){
+ const n=resourceNumber(value);if(n===null||n>1e11)return "—";
+ return n>=1e6?fmt(n/1e6,1)+" MB/s":fmt(n/1e3,1)+" KB/s";
+}
+function resourceGiB(value){const n=resourceNumber(value);return n===null?"—":fmt(n/1073741824,1);}
+function renderResources(resources,runner){
+ const age=resourceNumber(resources?.age),fresh=age!==null&&age<=9;
+ const cpu=fresh?resourceNumber(resources.cpu_percent):null;
+ const total=fresh?resourceNumber(resources.memory_total_bytes):null;
+ const used=fresh?resourceNumber(resources.memory_used_bytes):null;
+ set("deviceCPU",cpu!==null&&cpu<=100?fmt(cpu,1)+"%":"—");
+ set("deviceRAM",total!==null&&total>0&&used!==null&&used<=total?resourceGiB(used)+" / "+resourceGiB(total)+" GiB":"—");
+ set("deviceRX",fresh?networkRate(resources.network_rx_bytes_s):"—");
+ set("deviceTX",fresh?networkRate(resources.network_tx_bytes_s):"—");
+ const rss=runner?.available&&runner?.found?resourceNumber(runner.rss_bytes):null;
+ set("runnerRSS",rss!==null?resourceGiB(rss)+" GiB":"—");
+}
+function renderPower(power){
+ const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>=0&&typeof power.age==="number"&&power.age>=0&&power.age<=9;
+ const source=valid?power.source:"unavailable";
+ if(source==="adapter_input"){
+  set("powerLabel","Mac adapter input");set("powerWatts",fmt(power.watts,1)+" W");
+  set("powerNote",power.charging?"Whole-device input + charging · estimated, not model-only":"Whole-device DC input · estimated, not model-only");
+ }else if(source==="battery_draw"){
+  set("powerLabel","Mac battery draw");set("powerWatts",fmt(power.watts,1)+" W");
+  set("powerNote","Whole-device battery discharge · estimated, not model-only");
+ }else{
+  set("powerLabel","Mac power");set("powerWatts","—");
+  set("powerNote","Unavailable · no supported fresh power sensor");
+ }
+}
+const secondaryWindow=/(?:^|[?&])view=secondary(?:&|$)/.test(String(location.search||""));
+let windowFocus="",focusRevision=0,focusOptionsSignature="";
+if(secondaryWindow){el("windowFocusSection").hidden=false;el("connectDetails").hidden=true;el("otherDiscovery").hidden=true;}
+el("requestFocus").addEventListener("change",event=>{
+ if(!secondaryWindow)return;
+ windowFocus=event.target.value;focusRevision++;resetActivity();
+});
+function focusedRequestKey(state,row){
+ if(typeof state.instance_id!=="string"||!state.instance_id||!Number.isSafeInteger(state.selection_epoch)||!Number.isSafeInteger(row?.id)||row.id<1||row.model_match!==true)return null;
+ return JSON.stringify([state.instance_id,state.selection_epoch,row.id]);
+}
+function requestCount(value){return Number.isSafeInteger(value)&&value>=0?value:null;}
+function projectWindowFocus(s){
+ if(!secondaryWindow)return s;
+ const activeRows=s.active.filter(r=>focusedRequestKey(s,r)!==null);
+ const recentRows=s.recent.filter(r=>focusedRequestKey(s,r)!==null);
+ const options=[...activeRows,...recentRows];
+ const selection=el("requestFocus");
+ selection.disabled=false;
+ const signature=JSON.stringify(options.map(r=>[focusedRequestKey(s,r),r.status||"active"]));
+ if(signature!==focusOptionsSignature){
+  focusOptionsSignature=signature;selection.replaceChildren();
+  const all=document.createElement("option");all.value="";all.textContent="All observed requests";selection.append(all);
+  for(const r of options){
+   const option=document.createElement("option");option.value=focusedRequestKey(s,r);option.textContent="Request "+r.id+" · "+(r.status||"active");selection.append(option);
+  }
+  if(windowFocus&&!options.some(r=>focusedRequestKey(s,r)===windowFocus)){
+   const gone=document.createElement("option");gone.value=windowFocus;gone.textContent="Selected request no longer available";selection.append(gone);
+  }
+ }
+ selection.value=windowFocus;
+ if(!windowFocus){
+  set("requestFocusNote","Shared model · view only");
+  set("scopeTotalLabel","Reported tokens — session");set("scopeHistoryLabel","Session history");
+  return {...s,selection_epoch:String(s.selection_epoch)+"|"+focusRevision};
+ }
+ const row=options.find(r=>focusedRequestKey(s,r)===windowFocus);
+ const active=row?activeRows.includes(row):false;
+ const completed=!!row&&!active&&row.status==="complete";
+ const input=completed?requestCount(row.input):null,output=completed?requestCount(row.output):null,cached=completed?requestCount(row.cached):null;
+ const isResponses=row?.endpoint==="/v1/responses";
+ set("requestFocusNote",row?"Request "+row.id+" · "+(active?"active":row.status||"finished"):"Request unavailable · select another");
+ set("scopeTotalLabel","Reported tokens — request");set("scopeHistoryLabel","Selected request");
+ // A focus has only the request's own metadata. No device/runner or model
+ // aggregate is attributed to that request. Missing, canceled and old-epoch
+ // data never become zeros or fall back to another request's activity.
+ return {...s,
+  selection_epoch:String(s.selection_epoch)+"|"+focusRevision,
+  active:active?[row]:[],recent:row&&!active?[row]:[],
+  requests:row?1:0,finished:completed?1:0,failed:row&&!active&&!completed?1:0,
+  counts_missing:completed&&(input===null||output===null)?1:0,
+  fragments:requestCount(row?.fragments)||0,
+  total_input:input||0,total_output:output||0,total_cached:cached||0,
+  input_reports:input===null?0:1,output_reports:output===null?0:1,cached_reports:cached===null?0:1,
+  runner:{available:false,active:false,samples:0},ai_power:null,
+  response_usage:{input:isResponses?(input||0):0,output:isResponses?(output||0):0,input_reports:isResponses&&input!==null?1:0,output_reports:isResponses&&output!==null?1:0,partial:false}
+ };
+}
+let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSelectionEpoch=null;
+let savedLocalModel=null;try{savedLocalModel=localStorage.getItem("observatoryLocalModel")}catch(e){}
+async function requestModelSelection(model,save=true){
+ if(secondaryWindow||!model||selectionChanging)return;
+ selectionChanging=true;el("modelSelect").disabled=true;
+ try{
+  const response=await fetch("/monitor/select",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model})});
+  const result=await response.json();
+  set("modelSetupNote",result.message||"Model selection updated");
+  if(response.ok&&save){savedLocalModel=model;try{localStorage.setItem("observatoryLocalModel",model)}catch(e){}}
+ }catch(e){set("modelSetupNote","Local selection unavailable; try again.");}
+ finally{selectionChanging=false;}
+}
+el("modelSelect").addEventListener("change",event=>requestModelSelection(event.target.value));
+let ownInstance="",otherDiscoveryBusy=false,otherDiscoveryEpoch=0;
+function clearOtherDiscovery(message){
+ otherDiscoveryEpoch++;
+ el("inventoryResults").replaceChildren();
+ set("inventoryStatus",message);
+}
+async function discoverOtherModels(){
+ if(secondaryWindow||otherDiscoveryBusy||!ownInstance)return;
+ const origin=el("inventoryOrigin").value.trim(),kind=el("inventoryKind").value;
+ if(!origin){clearOtherDiscovery("Enter an HTTP loopback origin and port.");return;}
+ otherDiscoveryBusy=true;const epoch=++otherDiscoveryEpoch;
+ el("inventoryResults").replaceChildren();set("inventoryStatus","Discovering models (read-only)…");el("inventoryQuery").disabled=true;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),3500);
+ try{
+  const response=await fetch("/monitor/experimental-inventory",{method:"POST",headers:{"Content-Type":"application/json","X-Observatory-Instance":ownInstance},body:JSON.stringify({kind,origin}),signal:controller.signal});
+  const state=await response.json();if(epoch!==otherDiscoveryEpoch)return;
+  if(!response.ok||!state.discovery_available||!Array.isArray(state.models)){
+   set("inventoryStatus",response.ok?"Discovery unavailable. Check the trusted local runtime.":(state.error||"Local discovery unavailable."));return;
+  }
+  set("inventoryStatus","Checked "+new Date().toLocaleTimeString()+" · "+state.models.length+" advertised · "+(state.excluded_models||0)+" excluded · local execution and activity unverified");
+  for(const row of state.models){
+   const item=document.createElement("li");
+   item.textContent=row.name+" · "+(row.loaded===true?"loaded (reported)":row.loaded===false?"not loaded (reported)":"load unknown")+" · activity unknown";
+   el("inventoryResults").append(item);
+  }
+ }catch(e){if(epoch===otherDiscoveryEpoch)set("inventoryStatus","Discovery unavailable; no model usage was inferred.");}
+ finally{clearTimeout(timeout);otherDiscoveryBusy=false;el("inventoryQuery").disabled=false;}
+}
+el("inventoryQuery").addEventListener("click",discoverOtherModels);
+el("inventoryKind").addEventListener("change",()=>clearOtherDiscovery("Select Discover models to query this runtime."));
+el("inventoryOrigin").addEventListener("input",()=>clearOtherDiscovery("Select Discover models to query this origin."));
+function renderInventory(s){
+ if(typeof s.instance_id==="string"){if(ownInstance&&ownInstance!==s.instance_id)clearOtherDiscovery("Monitor restarted. Select Discover models to refresh.");ownInstance=s.instance_id;}
+ if(typeof s.product_name==="string"){set("productName",s.product_name);document.title=s.product_name;}
+ // Leave older development fixtures compatible; production always sends inventory.
+ if(!Array.isArray(s.installed_models))return;
+ const inventory=s.installed_models,ready=!!s.model_ready,select=el("modelSelect");
+ document.documentElement.dataset.modelReady=ready&&s.identity_verified!==false&&!s.excluded_models?"yes":"no";
+ const sig=JSON.stringify([s.model,inventory.map(row=>[row.name,row.loaded])]);
+ if(sig!==inventorySignature){
+  inventorySignature=sig;select.replaceChildren();
+  if(!inventory.length||!ready){
+   const option=document.createElement("option");option.value="";
+   option.textContent=!s.connected?"Ollama unavailable":!s.discovery_available?"Model inventory unavailable":"Select an installed local model";
+   select.append(option);
+  }
+  for(const row of inventory){
+   const option=document.createElement("option");option.value=row.name;option.textContent=row.name+(row.loaded?" · loaded":" · installed");select.append(option);
+  }
+ }
+ if(ready)select.value=s.model;else select.value="";
+ select.disabled=secondaryWindow||selectionChanging||!inventory.length||!!s.active.length;
+ el("setupActions").hidden=secondaryWindow||!!s.connected;
+ const excluded=s.excluded_models?" · "+s.excluded_models+" cloud/unknown item(s) excluded":"";
+ if(!selectionChanging){
+  if(!s.connected)set("modelSetupNote","Ollama is unavailable on localhost:11434. Open or install Ollama; then this list refreshes automatically.");
+  else if(!s.discovery_available)set("modelSetupNote","Ollama responded, but its local model inventory is unavailable. No model will be routed.");
+  else if(!inventory.length)set("modelSetupNote","No confirmed local models installed. Download a local model in Ollama, then return here."+excluded);
+  else if(s.loaded_available===false)set("modelSetupNote","Loaded-model inventory unavailable. Exact routing is disabled."+excluded);
+  else if(!ready)set("modelSetupNote","Previous model is unavailable. Select a confirmed installed local model."+excluded);
+  else {
+   const progress=s.active.some(row=>typeof row.progress_age==="number"&&row.progress_age>=0&&row.progress_age<3&&((row.fragments||0)>0||(row.live_packets||0)>0));
+   const phase=progress?"Streaming":s.active.length?"Waiting for output":s.runner?.active?"Activity only":s.loaded?.length?"Loaded · idle":s.loaded_available===false?"Load state unknown":"Installed";
+   set("modelSetupNote",phase+" · "+inventory.length+" local model(s)"+excluded+(s.identity_verified===false?" · weight identity unverified (digest unavailable)":""));
+  }
+ }
+ set("routeCoverage",!ready?"Token counts unavailable":s.active.length?"Counts reported on completion":s.finished?"Routed counts only":"Connect a client for token counts");
+ const rollups=Array.isArray(s.session_rollups)?s.session_rollups:[];
+ const inputs=rollups.filter(row=>typeof row.input==="number"),outputs=rollups.filter(row=>typeof row.output==="number");
+ set("allModelUsage","All local sessions · "+(inputs.length?count(inputs.reduce((a,r)=>a+r.input,0)):"—")+" input / "+(outputs.length?count(outputs.reduce((a,r)=>a+r.output,0)):"—")+" output · reported only");
+ if(!secondaryWindow&&!preferredApplied&&s.discovery_available&&inventory.length){
+  preferredApplied=true;
+  if(savedLocalModel&&savedLocalModel!==s.model&&inventory.some(row=>row.name===savedLocalModel)&&!s.active.length)requestModelSelection(savedLocalModel,false);
+ }
+}
+function render(s){
+ if(!s||!Array.isArray(s.active)||!Array.isArray(s.recent))throw Error("Unexpected monitor response");
+ renderInventory(s);
+ s=projectWindowFocus(s);
+ const runner=s.runner||{},autoActive=!!runner.active,matchingActive=s.active.filter(r=>r.model_match!==false);
+ renderPower(s.power);renderAIPower(s.ai_power);renderResources(s.resources,runner);
+ // A fresh window or restart establishes a baseline; old accumulated usage
+ // is not newly generated activity. Only very recent actual progress may
+ // light the initial observation bucket, regardless of the historic total.
+ const newEpoch=knownFragments===null||s.fragments<knownFragments||(knownRequests!==null&&s.requests<knownRequests)||(knownSelectionEpoch!==null&&s.selection_epoch!==knownSelectionEpoch);
+ if(newEpoch&&knownFragments!==null)resetActivity();
+ const currentLive=new Map(),liveDelta=matchingActive.reduce((sum,r)=>{
+  const v=Number.isFinite(r.live_tokens)&&r.live_tokens>=0?r.live_tokens:0;
+  currentLive.set(r.id,v);return sum+(newEpoch?0:Math.max(0,v-(liveTokenSnapshots.get(r.id)||0)));
+ },0);
+ const fragmentDelta=newEpoch?0:Math.max(0,s.fragments-knownFragments),realDelta=Math.max(liveDelta,fragmentDelta);
+ const observedNow=performance.now();
+ confirmAmbient(s,observedNow);
+ const freshInitialProgress=newEpoch&&matchingActive.some(r=>typeof r.progress_age==="number"&&r.progress_age>=0&&r.progress_age<.35&&((r.fragments||0)>0||(r.live_packets||0)>0));
+ if(realDelta>0||freshInitialProgress){recordActivity(observedNow,2);addPulse(Math.min(1.5,.45+realDelta*.11));}
+ else if(autoActive&&(newEpoch||knownRunnerSamples===null||runner.samples>knownRunnerSamples)){recordActivity(observedNow,1);addPulse(Math.min(1.3,.45+(runner.cpu||0)/95));}
+ showActivity(observedNow);
+ targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
+ knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;liveTokenSnapshots=currentLive;
+ set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
+ set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");
+ set("runnerNote",!runner.available?"Automatic detection unavailable":!runner.found?"Runner attribution unavailable · exact model tag not visible":autoActive?"Selected model runner working · activity-only":"Selected model runner detected · idle");
+ const runningRows=matchingActive;
+ const streamingRows=runningRows.filter(r=>(r.fragments||r.live_packets)>0).sort((a,b)=>(a.progress_age??999999)-(b.progress_age??999999));
+ const row=streamingRows[0]||runningRows[0]||s.recent[0];
+ const responses=runningRows.filter(r=>r.endpoint==="/v1/responses"),recentResponses=s.recent.filter(r=>r.endpoint==="/v1/responses"&&r.status==="complete");
+ const responseUsage=s.response_usage||{input:recentResponses.reduce((a,r)=>a+(r.input||0),0),output:recentResponses.reduce((a,r)=>a+(r.output||0),0),completed:recentResponses.length,partial:true};
+ const reported=(name)=>typeof responseUsage[name+"_reports"]==="number"?responseUsage[name+"_reports"]>0:typeof responseUsage[name]==="number"&&responseUsage[name]>0;
+ set("responsesSummary","Codex / Responses API: "+(reported("input")?count(responseUsage.input):"—")+" in · "+(reported("output")?count(responseUsage.output):"—")+" out"+(responseUsage.partial?" · known history":""));
+ const responseFragments=responses.reduce((a,r)=>a+(r.fragments||0),0);
+ const waiting=responses.filter(r=>!r.fragments&&!r.live_packets).length;
+ set("responsesLive",responses.length?(count(responseFragments)+" live stream events"+(waiting?" · "+waiting+" awaiting output":"")+" · final tokens on completion"):"No active Responses stream.");
+ function clientName(r){return r?.endpoint==="/v1/responses"?"Codex / Responses API":r?.client||"—";}
+ const freshStreaming=streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5);
+ status(freshStreaming?"Streaming":s.active.length?"Waiting for output":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",s.active.length||autoActive?"active":s.connected?"done":"error");
+ set("origin",(s.model||"No model selected")+" · "+(s.connected?"Ollama connected":"waiting for Ollama"));
+ set("bridgeNote",s.bridge?"An existing opt-in local bridge was detected. Only explicitly monitored requests provide exact counts.":"Choose a confirmed installed local model and use the optional endpoint below. Direct clients may bypass exact token reporting.");
+ set("mode",streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5)?"Streaming":s.active.length?"Waiting for output":autoActive?"Activity only":"No observed activity");
+ set("active",count(s.active.length));set("fragments",count(s.fragments));set("elapsed",fmt(row?.elapsed,1));set("first",fmt(row?.first));
+ const running=runningRows.length>0, live=running?liveCount(row):null;
+ set("inputTokens",count(row?.input));set("inputNote",row?.input==null?(running?"Awaiting final API count":"Not reported"):"API reported");
+ set("outputLabel",running?(live!==null?"Live token events":"Live stream events"):"Final output tokens");
+ set("outputTokens",running?count(live!==null?live:row?.fragments):count(row?.output));
+ set("outputNote",running?(live!==null?"Generated token events":(row?.fragments?"Not token counts · final usage pending":"Awaiting output · final usage pending")):row?.output==null?"Not reported":"API reported");
+ set("liveSession",liveUsageLabel(runningRows));
+ const liveRate=running&&row?.live_packets>1&&row.first!=null&&row.elapsed-row.first>.25?row.live_tokens/(row.elapsed-row.first):null;
+ const fragmentRate=running&&live===null&&row?.fragments>1&&row.first!=null&&row.elapsed-row.first>.25?row.fragments/(row.elapsed-row.first):null;
+ const finalRate=completedRate(row);
+ set("rate",fmt(running?(row?.progress_age==null||row.progress_age>5?null:live===null?fragmentRate:liveRate):finalRate.value,1));
+ set("rateLabel",running?(live===null?"Stream events/s":"Token events/s"):finalRate.label);
+ set("rateNote",running?(live===null?"Not a token rate":"Observed token-event rate"):finalRate.note);
+ set("load",fmt(row?.load));set("finished",count(s.finished));
+ set("totalIn",s.input_reports?count(s.total_input):"—");set("totalOut",s.output_reports?count(s.total_output):"—");set("total",s.input_reports||s.output_reports?count(s.total_input+s.total_output):"—");set("totalCached",s.cached_reports?count(s.total_cached):"—");set("missing",count(s.counts_missing));
+ set("statsNote",row?clientName(row)+" · "+row.endpoint+" · "+(row.status||(row.fragments||row.live_packets?"streaming":"awaiting first output")):"No token-reporting local calls yet. Automatic selected-runner activity is monitored separately.");
+ set("models",s.loaded_available===false?"Loaded model state unavailable.":s.loaded.length?"Loaded: "+s.loaded.map(m=>m.name+(m.vram!==null?" · "+(m.vram/1e9).toFixed(1)+" GB VRAM":"")).join(" | "):"Selected model not loaded.");
+ set("summary",s.requests+" token-routed · "+s.failed+" incomplete/error · "+s.counts_missing+" with missing usage. Totals include reported counts only.");
+ // Reuse the visible rows. Most polls change only elapsed time and live counts.
+ const body=el("history"),rows=[...s.active,...s.recent].slice(0,30);
+ if(!rows.length){
+  if(body.children[0]?.children[0]?.colSpan!==7){
+   const tr=document.createElement("tr"),td=document.createElement("td");
+   td.colSpan=7;td.textContent="No routed requests yet.";
+   tr.append(td);body.replaceChildren();body.append(tr);
+  }
+ }else{
+  if(body.children[0]?.children[0]?.colSpan===7)body.replaceChildren();
+  while(body.children.length>rows.length)body.lastElementChild.remove();
+  rows.forEach((r,i)=>{
+   let tr=body.children[i];
+   if(!tr){
+    tr=document.createElement("tr");
+    for(let j=0;j<7;j++)tr.append(document.createElement("td"));
+    body.append(tr);
+   }
+   const output=r.status?count(r.output):liveCount(r)==null?count(r.fragments)+" events":count(liveCount(r))+" live";
+   const values=[r.id,clientName(r),r.endpoint,r.status||(r.fragments||r.live_packets?"streaming":"awaiting output"),count(r.input),output,fmt(r.elapsed,1)];
+   values.forEach((value,j)=>updateText(tr.children[j],value));
+  });
+ }
+ const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
+ set("ollamaCmd",canRoute?"OLLAMA_HOST="+origin+" ollama run "+s.model:"Select a confirmed installed local model first.");
+ set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
+}
+function monitorDisconnected(){
+ if(secondaryWindow){set("requestFocusNote","Monitor unavailable");el("requestFocus").disabled=true;}
+ document.documentElement.dataset.modelReady="no";
+ ownInstance="";clearOtherDiscovery("Local monitor disconnected. Discover again when it reconnects.");
+ resetActivity();
+ knownFragments=knownRequests=knownRunnerSamples=knownSelectionEpoch=null;
+ liveTokenSnapshots.clear();
+ showActivity(performance.now());
+ status("Monitor disconnected","error");
+ set("origin","Reconnecting to local monitor.");
+ set("mode","LAST KNOWN VALUES");
+ for(const id of ["active","runnerCPU","rate","liveSession","responsesLive","runnerNote","bridgeNote"])set(id,"—");
+ renderPower(null);renderAIPower(null);renderResources(null,null);
+ set("statsNote","Showing the last received snapshot.");
+ el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");
+}
+async function tick(){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),3000);
+ try{
+  const r=await fetch("/monitor/state",{cache:"no-store",signal:controller.signal});
+  if(!r.ok)throw Error("Monitor unavailable");
+  render(await r.json());
+ }catch(e){monitorDisconnected();}
+ finally{clearTimeout(timeout);setTimeout(tick,250);}
+}
+tick();
+</script></body></html>

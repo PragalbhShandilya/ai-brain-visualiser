@@ -1,0 +1,26 @@
+# Generated packages and developer output
+.DS_Store
+__pycache__/
+*.py[cod]
+*.app/
+*.app.backup/
+.observatory-build.*
+.Observatory-previous-*
+.release-cache/
+dist/
+AppIcon.iconset/
+*.zip
+*.dmg
+*.sha256
+*.log
+# Local configuration, credentials and history
+.env
+.env.*
+*.env
+*.pem
+*.key
+*session*.json
+*token*.json
+# Synthetic renderer screenshots (tests should run outside the source tree)
+jarvis-*.png
+ultron-*.png

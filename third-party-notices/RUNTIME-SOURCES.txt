@@ -1,0 +1,5 @@
+Redistributable CPython via Astral Python Build Standalone, release 20261215
+https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
+SHA-256: d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8
+https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-apple-darwin-pgo%2Blto-full.tar.zst
+SHA-256: 6ad47cac88184b0b23167ac7554c3a11f73f455c0df8420f4c32ec18a992759a

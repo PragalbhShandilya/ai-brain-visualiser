@@ -1,0 +1,25 @@
+name: Source checks (Apple Silicon)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: source-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Confirm runner
+        run: |
+          test "${RUNNER_ARCH}" = ARM64
+          test "$(uname -m)" = arm64
+          python3 --version
+          swift --version
+      - name: Verify source
+        run: bash ci/check-source.sh
+# Source-only manual check; no artifact upload, release job or signing secrets.

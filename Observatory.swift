@@ -1,0 +1,422 @@
+import AppKit
+import WebKit
+import Foundation
+
+final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate {
+    private struct MonitorWindow {
+        let window:NSWindow
+        let view:WKWebView
+        let primary:Bool
+    }
+    private var windows:[ObjectIdentifier:MonitorWindow] = [:]
+    private var lastActiveWindow:ObjectIdentifier?
+    private var windowSerial = 0
+    private var monitorReady = false
+    private var newWindowItem:NSMenuItem?
+    private var smokeStarted = false
+    private var multiWindowSmokeCompleted = false
+    private let multiWindowSmoke:Bool
+    private var primaryView:WKWebView? { windows.values.first(where:{$0.primary})?.view }
+    private var server: Process?
+    private var diagnostics: Pipe?
+    private var stopping = false
+    private var menuBarMonitor: MenuBarMonitor?
+    private var menuBarToggle: NSMenuItem?
+    private let port:Int
+    private let upstreamPort:Int
+    private let smokeMode:Bool
+    private let instanceID=UUID().uuidString
+    private var origin:URL { URL(string:"http://127.0.0.1:\(port)")! }
+    private let displayName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "AI Brain Visualiser"
+    private var releaseRuntime:Bool { Bundle.main.object(forInfoDictionaryKey:"ObservatoryBundledRuntime") as? Bool ?? false }
+
+    init(port:Int=11435, upstream:Int=11434, smoke:Bool=false, multiWindowSmoke:Bool=false) {
+        self.port=port;self.upstreamPort=upstream;self.smokeMode=smoke;self.multiWindowSmoke=multiWindowSmoke;super.init()
+    }
+
+    func installApplicationMenu() {
+        let menu = NSMenu()
+        let root = NSMenuItem()
+        menu.addItem(root)
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        let newWindow = NSMenuItem(title:"New Window",action:#selector(createAdditionalWindow),keyEquivalent:"n")
+        newWindow.target=self;newWindow.isEnabled=false
+        sub.addItem(newWindow);newWindowItem=newWindow
+        let toggle = NSMenuItem(title:"Show Menu Bar Monitor", action:#selector(toggleMenuBarMonitor), keyEquivalent:"")
+        toggle.target = self
+        toggle.isEnabled = false
+        sub.addItem(toggle)
+        menuBarToggle = toggle
+        sub.addItem(.separator())
+        let quit = NSMenuItem(title:"Quit \(displayName)", action:#selector(NSApplication.terminate(_:)), keyEquivalent:"q")
+        quit.target = NSApp
+        quit.isEnabled = true
+        sub.addItem(quit)
+        root.submenu = sub
+        NSApp.mainMenu = menu
+    }
+
+    private func prepareMenuBarMonitor() {
+        guard !smokeMode, menuBarMonitor == nil else { return }
+        menuBarMonitor = MenuBarMonitor(origin:origin, instanceID:instanceID, openApp:{ [weak self] in
+            guard let self, !self.stopping else { return }
+            self.focusExistingWindow()
+        }, onDisable:{ [weak self] in
+            UserDefaults.standard.set(false, forKey:MenuBarMonitor.preferenceKey)
+            self?.syncMenuBarToggle()
+        })
+        menuBarToggle?.isEnabled = menuBarMonitor != nil
+        if UserDefaults.standard.bool(forKey:MenuBarMonitor.preferenceKey) { menuBarMonitor?.enable() }
+        syncMenuBarToggle()
+    }
+
+    private func syncMenuBarToggle() {
+        let enabled = menuBarMonitor?.isEnabled == true
+        menuBarToggle?.state = enabled ? .on : .off
+        menuBarToggle?.title = enabled ? "Hide Menu Bar Monitor" : "Show Menu Bar Monitor"
+    }
+
+    @objc private func toggleMenuBarMonitor() {
+        guard !stopping, !smokeMode, let monitor = menuBarMonitor else { return }
+        if monitor.isEnabled { monitor.disable() } else { monitor.enable() }
+        UserDefaults.standard.set(monitor.isEnabled, forKey:MenuBarMonitor.preferenceKey)
+        syncMenuBarToggle()
+    }
+
+    private func stopMenuBarMonitor() {
+        menuBarMonitor?.shutdown()
+        menuBarMonitor = nil
+        menuBarToggle?.isEnabled = false
+        syncMenuBarToggle()
+    }
+
+    private func isolatedEnvironment() -> [String:String] {
+        var env=ProcessInfo.processInfo.environment
+        for key in Array(env.keys) where key.hasPrefix("PYTHON") || key.hasPrefix("DYLD_") || ["VIRTUAL_ENV","CONDA_PREFIX","__PYVENV_LAUNCHER__"].contains(key) { env.removeValue(forKey:key) }
+        if releaseRuntime {env["PATH"]="/usr/bin:/bin:/usr/sbin:/sbin";env.removeValue(forKey:"OBSERVATORY_RESTORE_STATE")}
+        return env
+    }
+
+    // Finder does not reliably inherit a shell PATH. Resolve the installed
+    // interpreter at runtime, without shipping a build machine's absolute path.
+    private func resolvePython() -> URL? {
+        let fm = FileManager.default
+        if let bundled=Bundle.main.resourceURL?.appendingPathComponent("runtime/python/bin/python3"),
+           fm.isExecutableFile(atPath:bundled.path) {
+            return bundled
+        }
+        // A recipient build must never fall back to a host toolchain.
+        if releaseRuntime {return nil}
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
+        var candidates = path.split(separator: ":").filter { $0.hasPrefix("/") }.map { String($0) + "/python3" }
+        candidates += ["/opt/homebrew/bin/python3", "/usr/local/bin/python3",
+                       "/Library/Frameworks/Python.framework/Versions/Current/bin/python3", "/usr/bin/python3"]
+        var tried = Set<String>()
+        for candidate in candidates where tried.insert(candidate).inserted && fm.isExecutableFile(atPath: candidate) {
+            // The macOS system stub may queue a developer-tools installation.
+            // Do not invoke that stub when Command Line Tools are absent.
+            if candidate == "/usr/bin/python3" {
+                let check = Process()
+                check.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
+                check.arguments = ["-p"]
+                check.standardOutput = FileHandle.nullDevice; check.standardError = FileHandle.nullDevice
+                do { try check.run(); check.waitUntilExit(); if check.terminationStatus != 0 { continue } }
+                catch { continue }
+            }
+            let probe = Process()
+            probe.executableURL = URL(fileURLWithPath: candidate)
+            probe.arguments = ["-c", "import sys; raise SystemExit(0 if sys.version_info >= (3,9) else 1)"]
+            probe.standardOutput = FileHandle.nullDevice; probe.standardError = FileHandle.nullDevice
+            do { try probe.run(); probe.waitUntilExit(); if probe.terminationStatus == 0 { return probe.executableURL } }
+            catch { continue }
+        }
+        return nil
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(smokeMode ? .prohibited : .regular)
+        let file = Bundle.main.resourceURL!
+        if let icon = NSImage(contentsOf: file.appendingPathComponent("AppIcon.png")) { NSApp.applicationIconImage = icon }
+        _ = makeMonitorWindow(primary:true,show:!smokeMode)
+        do {
+            guard let python = resolvePython() else {
+                fail(releaseRuntime ? "The bundled runtime is missing. Re-download a complete AI Brain Visualiser app." : "Python 3.9 or later is required for development builds.")
+                return
+            }
+            let process = Process()
+            process.executableURL = python
+            process.arguments = ["-I","-B",file.appendingPathComponent("gemma-monitor.py").path,
+                                 "--port",String(port),"--upstream-port",String(upstreamPort),
+                                 "--instance-id",instanceID,"--display-name",displayName]
+            process.environment=isolatedEnvironment()
+            process.currentDirectoryURL = file
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = output
+            diagnostics = output
+            process.terminationHandler = { [weak self] proc in
+                DispatchQueue.main.async {
+                    guard let self = self, !self.stopping else {return}
+                    self.fail("Local monitor stopped (exit code \(proc.terminationStatus)). If the local monitor port is in use, close the earlier monitor and reopen this app.")
+                }
+            }
+            try process.run()
+            server = process
+            probe(attempts:35)
+        } catch {
+            fail("Could not start Python: \(error.localizedDescription)")
+        }
+    }
+
+    @discardableResult private func makeMonitorWindow(primary:Bool,show:Bool) -> MonitorWindow {
+        windowSerial += 1
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:1200,height:850),
+                              styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.title = primary ? displayName : "\(displayName) — View \(windowSerial)"
+        window.delegate=self
+        window.isReleasedWhenClosed=false
+        window.minSize=NSSize(width:480,height:560)
+        window.center()
+        if !primary,let previous=windows.values.first?.window {
+            let offset:CGFloat=24*CGFloat((windowSerial-1)%5)
+            window.setFrameTopLeftPoint(NSPoint(x:previous.frame.minX+offset,y:previous.frame.maxY-offset))
+        }
+        let config=WKWebViewConfiguration()
+        // Only the primary view persists user preferences. Additional views
+        // have independent camera/theme/fullscreen state and no saved model selection.
+        if smokeMode || !primary {config.websiteDataStore = .nonPersistent()}
+        let view=WKWebView(frame:window.contentView!.bounds,configuration:config)
+        view.navigationDelegate=self;view.autoresizingMask=[.width,.height];window.contentView=view
+        let record=MonitorWindow(window:window,view:view,primary:primary)
+        let key=ObjectIdentifier(window)
+        windows[key]=record
+        lastActiveWindow=key
+        if monitorReady {loadMonitor(record)}
+        else {view.loadHTMLString("<html><body style='background:#06101c;color:#aeefff;font:18px system-ui;padding:30px'>Starting local AI monitor…</body></html>",baseURL:nil)}
+        if show {window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
+        return record
+    }
+
+    private func loadMonitor(_ record:MonitorWindow) {
+        var parts=URLComponents(url:origin.appendingPathComponent("observatory"),resolvingAgainstBaseURL:false)!
+        if !record.primary {parts.queryItems=[URLQueryItem(name:"view",value:"secondary")]}
+        record.view.load(URLRequest(url:parts.url!))
+    }
+
+    @objc private func createAdditionalWindow() {
+        guard monitorReady,!stopping,!smokeMode else {return}
+        _ = makeMonitorWindow(primary:!windows.values.contains(where:{$0.primary}),show:true)
+    }
+
+    private func focusExistingWindow() {
+        NSApp.unhide(nil)
+        let key=NSApp.keyWindow.map(ObjectIdentifier.init)
+        let target=key.flatMap{windows[$0]} ?? lastActiveWindow.flatMap{windows[$0]} ?? windows.values.first
+        guard let target else {return}
+        if target.window.isMiniaturized {target.window.deminiaturize(nil)}
+        target.window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps:true)
+    }
+
+    func windowDidBecomeKey(_ notification:Notification) {
+        guard let window=notification.object as? NSWindow,windows[ObjectIdentifier(window)] != nil else{return}
+        lastActiveWindow=ObjectIdentifier(window)
+    }
+
+    func windowWillClose(_ notification:Notification) {
+        guard let window=notification.object as? NSWindow else{return}
+        let key=ObjectIdentifier(window)
+        if let record=windows.removeValue(forKey:key) {
+            record.view.evaluateJavaScript("if(typeof setRenderVisibility==='function')setRenderVisibility(false)",completionHandler:nil)
+            record.view.stopLoading()
+            record.view.navigationDelegate=nil
+        }
+        if lastActiveWindow==key {lastActiveWindow=windows.keys.first}
+        // Explicitly enforce the same last-window quit behavior, including
+        // windows that are not currently ordered on screen. A remaining view
+        // keeps the process alive; only the last close ends the monitor.
+        if windows.isEmpty && !stopping {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.windows.isEmpty, !self.stopping else{return}
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private func probe(attempts:Int) {
+        guard !stopping, let process = server, process.isRunning else { return }
+        var req = URLRequest(url:origin.appendingPathComponent("monitor/state"))
+        req.timeoutInterval=1
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with:req) { [weak self] data, _, _ in
+            DispatchQueue.main.async {
+                guard let self=self, !self.stopping, let proc=self.server, proc.isRunning else {return}
+                if let data=data,
+                   let obj=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],
+                   obj["version"] as? String == "gemma-native-1",
+                   obj["instance_id"] as? String == self.instanceID {
+                    if self.smokeMode, MenuBarSnapshot.decode(data, instanceID:self.instanceID) == nil { self.fail("Owned monitor menu-bar metadata schema mismatch"); return }
+                    self.monitorReady=true
+                    self.newWindowItem?.isEnabled = !self.smokeMode
+                    self.prepareMenuBarMonitor()
+                    for record in self.windows.values {self.loadMonitor(record)}
+                } else if attempts>0 {
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.2) {self.probe(attempts:attempts-1)}
+                } else {
+                    self.fail("This app’s own local monitor did not respond on port \(self.port). Close any previous monitor instance and try again.")
+                }
+            }
+        }.resume()
+    }
+
+    private func fail(_ message:String) {
+        guard !stopping else {return}
+        stopping=true
+        newWindowItem?.isEnabled=false
+        stopMenuBarMonitor()
+        if let child=server, child.isRunning {child.terminate();child.waitUntilExit()}
+        if smokeMode {fputs("SMOKE FAIL: \(message)\n",stderr);exit(1)}
+        let alert=NSAlert()
+        alert.messageText=displayName
+        alert.informativeText=message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle:"Quit")
+        alert.runModal()
+        NSApp.terminate(nil)
+    }
+
+    private func syncVisibility(_ notification:Notification?=nil) {
+        guard !stopping else {return}
+        let targets:[MonitorWindow]
+        if let window=notification?.object as? NSWindow {
+            targets=windows[ObjectIdentifier(window)].map{[$0]} ?? []
+        } else {targets=Array(windows.values)}
+        for record in targets {
+            let window=record.window
+            let visible=window.isVisible && !window.isMiniaturized && !NSApp.isHidden && window.occlusionState.contains(.visible)
+            record.view.evaluateJavaScript("if (typeof setRenderVisibility === 'function') setRenderVisibility(\(visible ? "true" : "false"));",completionHandler:nil)
+        }
+    }
+    func windowDidChangeOcclusionState(_ notification:Notification) {syncVisibility(notification)}
+    func windowDidMiniaturize(_ notification:Notification) {syncVisibility(notification)}
+    func windowDidDeminiaturize(_ notification:Notification) {syncVisibility(notification)}
+    func applicationDidHide(_ notification:Notification) {syncVisibility()}
+    func applicationDidUnhide(_ notification:Notification) {syncVisibility()}
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
+        syncVisibility()
+        if smokeMode,!smokeStarted,webView === primaryView,webView.url?.path=="/observatory" {
+            smokeStarted=true
+            DispatchQueue.main.asyncAfter(deadline:.now()+2.4){[weak self] in
+                guard let self else{return}
+                if self.multiWindowSmoke {self.finishMultiWindowSmoke()} else {self.finishSmoke()}
+            }
+        }
+    }
+
+    private func finishMultiWindowSmoke() {
+        guard let primary=windows.values.first(where:{$0.primary}),let child=server,child.isRunning,
+              windows.count==1 else {fail("Missing owned primary monitor");return}
+        let pid=child.processIdentifier
+        let secondary=makeMonitorWindow(primary:false,show:false)
+        DispatchQueue.main.asyncAfter(deadline:.now()+2.0){[weak self] in
+            guard let self else{return}
+            guard self.windows.count==2,self.server?.processIdentifier==pid,self.server?.isRunning==true else {self.fail("New window started a different monitor");return}
+            primary.view.evaluateJavaScript("setMode('ultron');setFullScreen(true);setZoom(1.5);JSON.stringify([visualMode,fullScreen,zoomTarget,secondaryWindow,el('windowFocusSection').hidden,el('modelSelect').disabled])"){result,error in
+                guard error==nil,result as? String=="[\"ultron\",true,1.5,false,true,false]" else {self.fail("Primary camera state not available");return}
+                secondary.view.evaluateJavaScript("JSON.stringify([visualMode,fullScreen,zoomTarget,location.search,secondaryWindow,el('windowFocusSection').hidden,el('modelSelect').disabled,el('connectDetails').hidden,el('otherDiscovery').hidden])"){result,error in
+                    guard error==nil,result as? String=="[\"jarvis\",false,1,\"?view=secondary\",true,false,true,true,true]" else {self.fail("Additional window state not independent: \(String(describing:result))");return}
+                    primary.window.close()
+                    guard self.windows.count==1,self.server?.processIdentifier==pid,self.server?.isRunning==true,
+                          self.applicationShouldTerminateAfterLastWindowClosed(NSApp) else {self.fail("Closing primary terminated shared monitor");return}
+                    secondary.view.evaluateJavaScript("typeof render==='function'"){result,error in
+                        guard error==nil,result as? Bool==true else {self.fail("Remaining window no longer functional");return}
+                        // Restore primary configuration access through a new
+                        // window after the original primary is closed.
+                        let replacement=self.makeMonitorWindow(primary:true,show:false)
+                        guard self.windows.count==2,self.server?.processIdentifier==pid else {self.fail("Replacement primary started another monitor");return}
+                        replacement.window.close()
+                        guard self.windows.count==1,child.isRunning else {self.fail("Closing replacement ended active monitor");return}
+                        self.multiWindowSmokeCompleted=true
+                        secondary.window.close()
+                    }
+                }
+            }
+        }
+    }
+
+    private func finishSmoke() {
+        // Real signed bundle starts its own monitor and WebKit page invisibly.
+        // The test never submits an inference or changes an Ollama setting.
+        let js="""
+        JSON.stringify({title:document.title, note:document.getElementById('modelSetupNote').textContent,
+        model:document.getElementById('modelSelect').value,
+        choices:Array.from(document.getElementById('modelSelect').options).map(x=>x.value).filter(Boolean),
+        route:document.getElementById('routeCoverage').textContent,deviceResources:['deviceCPU','deviceRAM','deviceRX','deviceTX'].map(id=>document.getElementById(id)?.textContent??null),visualisers:[document.getElementById('jarvisMode').textContent,document.getElementById('ultronMode').textContent]})
+        """
+        guard let view=primaryView else {fail("Primary window unavailable");return}
+        view.evaluateJavaScript(js){[weak self] data,error in
+            guard let self=self else{return}
+            if let error=error {self.fail(error.localizedDescription);return}
+            guard let value=data as? String,value.contains("title") else {self.fail("WebKit setup UI was not available");return}
+            guard self.menuBarMonitor == nil, self.menuBarToggle?.isEnabled == false else {self.fail("Smoke must not create a menu bar monitor");return}
+            print("SMOKE PASS "+value)
+            self.stopping=true
+            if let child=self.server,child.isRunning {child.terminate();child.waitUntilExit()}
+            exit(0)
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
+        guard let url=navigationAction.request.url else {decisionHandler(.cancel);return}
+        if url.scheme=="about" || (url.scheme=="http" && url.host=="127.0.0.1" && url.port==port) {
+            if url.path=="/observatory",let record=windows.values.first(where:{$0.view === webView}) {
+                let secondary=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.contains(where:{$0.name=="view"&&$0.value=="secondary"}) == true
+                guard secondary != record.primary else {decisionHandler(.cancel);return}
+            }
+            decisionHandler(.allow);return
+        }
+        // Only these fixed destinations are supported, and only on a user's
+        // deliberate link click. No website or local app is opened automatically.
+        if !smokeMode && navigationAction.navigationType == .linkActivated && windows.values.contains(where:{$0.view === webView && $0.primary}) {
+            if url.absoluteString=="https://ollama.com/download/mac" {
+                NSWorkspace.shared.open(url)
+            } else if url.absoluteString=="observatory-action://open-ollama" {
+                let candidates=[NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.electron.ollama"),
+                                NSWorkspace.shared.urlForApplication(withBundleIdentifier:"ai.ollama.ollama"),
+                                URL(fileURLWithPath:"/Applications/Ollama.app"),
+                                FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Ollama.app")]
+                if let target=candidates.compactMap({$0}).first(where:{FileManager.default.fileExists(atPath:$0.path)}) {
+                    NSWorkspace.shared.open(target)
+                } else {
+                    webView.evaluateJavaScript("document.getElementById('modelSetupNote').textContent='Ollama app not found. Use Get Ollama for Mac.'",completionHandler:nil)
+                }
+            }
+        }
+        decisionHandler(.cancel)
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool { true }
+    func applicationWillTerminate(_ notification:Notification) {
+        stopping=true
+        newWindowItem?.isEnabled=false
+        stopMenuBarMonitor()
+        if let child=server,child.isRunning {child.terminate();child.waitUntilExit()}
+        if multiWindowSmoke {
+            guard multiWindowSmokeCompleted,windows.isEmpty,server?.isRunning==false else {fputs("SMOKE FAIL: premature multi-window termination\n",stderr);exit(1)}
+            print("MULTI WINDOW PASS: one owned monitor, independent views, replacement primary, final closed window shut down child")
+        }
+    }
+}
+let app = NSApplication.shared
+let args=CommandLine.arguments
+let controller:Observatory
+if args.count>1,["--smoke-test","--multi-window-smoke-test"].contains(args[1]) {
+    guard args.count==4,let port=Int(args[2]),let upstream=Int(args[3]),(1024...65535).contains(port),(1024...65535).contains(upstream),port != upstream else {
+        fputs("Invalid smoke-test arguments.\n",stderr);exit(2)
+    }
+    controller=Observatory(port:port,upstream:upstream,smoke:true,multiWindowSmoke:args[1]=="--multi-window-smoke-test")
+} else {controller=Observatory()}
+app.delegate = controller
+controller.installApplicationMenu()
+app.run()

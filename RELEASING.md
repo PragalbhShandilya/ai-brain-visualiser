@@ -1,0 +1,12 @@
+# Release and verification checklist
+
+No public download exists yet. Keep the download CTA as pending until verified publication.
+
+- Confirm creator credit, project MIT license, third-party notices, redistribution rights and branding review.
+- Maintain a clean source-only public repository; no original private history, notes, credentials, local paths, model weights, usage logs or cached build artifacts.
+- Check runtime lock hashes and publisher assets. Include project MIT license, matching upstream license notices, pinned runtime provenance and manifest.
+- Run test_monitor.py, test_animation.swift, TestMenuBarMonitor.swift and native test_layout.swift against a test-only local monitor on an isolated port. Do not submit live inference automatically.
+- Build clean committed arm64 macOS 14+ source. Use test-release.py to verify ZIP SHA-256, signed bundle source hashes, relocatable runtime, absent/available/cloud/ambiguous models, occupied port and no inference. Optional --real-ollama is read-only.
+- Obtain approved Developer ID identity and hardened runtime configuration, sign nested code and notarize/staple the distribution. Test Gatekeeper/quarantine on a clean physical Mac with and without Ollama; do not bypass security controls.
+- Visibly test explicit menu-bar enable/hide/restore, app quit, responsive window and keyboard accessibility. Desktop WidgetKit is not shipped; any future extension requires provisioned shared group, signing and testing.
+- Only after approval and verified results publish a clean repository and stable release asset such as AI-Brain-Visualiser-macOS-arm64.zip, checksum, supported OS/architecture and release notes. Update README with a real verified latest-release URL.
