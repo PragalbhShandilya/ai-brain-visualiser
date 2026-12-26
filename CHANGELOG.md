@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.0 beta.15 — cross-level source update
+
+- Visualiser 1 has thin flexible connections from the central nucleus through its inner, middle and outer rotating rings and tilted gimbals.
+- Shortest paths are selected at the current pose using real connected geometry; selected paths stay attached as the shells rotate.
+- Added independent shortest-path, moving-contact and cross-level coverage tests.
+- Visualiser 2, usage tracking, telemetry and the local build workflow remain unchanged.
+
 ## 3.0.0 beta.14 — source update
 
 - Longer connected, woven and bent routes with exact shortest-path flashes in both visual styles.

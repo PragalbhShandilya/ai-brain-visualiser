@@ -16,6 +16,7 @@ swift test_idle.swift
 swift test_idle_reduced.swift
 swift test_drag_continuous.swift
 swift test_retina.swift
+swift test_cross_level.swift
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"

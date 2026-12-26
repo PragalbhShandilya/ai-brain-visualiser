@@ -21,7 +21,7 @@ To build and use the application locally:
 3. Clone or download this repository, open its folder in Terminal, then run:
 
    ```sh
-   ./Open\ Observatory.command
+   bash "./Open Observatory.command"
    ```
 
    The developer launcher compiles a native app in that folder and opens it. Future launches can use **AI Brain Visualiser Developer.app** in Finder. The locally compiled developer app uses your installed Python.
@@ -43,7 +43,7 @@ The app does not automatically restart Ollama, download models, change global co
 
 Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
-Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Both styles use curved, connected shortest-path flashes; decorative idle flashes are separate from monitored activity.
+Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Both styles use curved, connected shortest-path flashes; Visualiser 1 also has flexible paths between its concentric shells. Decorative idle flashes are separate from monitored activity.
 
 ## Supported models and limitations
 
@@ -82,12 +82,13 @@ swift test_idle.swift
 swift test_idle_reduced.swift
 swift test_drag_continuous.swift
 swift test_retina.swift
+swift test_cross_level.swift
 python3 -B test-native-ui.py
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o /tmp/ai-brain-menu-test
 /tmp/ai-brain-menu-test
 ```
 
-For advanced local packaging, a **clean Git checkout**, Apple Silicon macOS, Xcode CLI/SDK and Python 3.14+ are required. `python3 build-release.py` produces a private, ad-hoc-signed, non-notarized beta archive and checksum in `dist/` (not for public distribution). It downloads only the pinned runtime assets, verifies hashes, includes project and third-party notices, and embeds the source commit. To verify that locally built package, run `python3 test-release.py dist/ai-brain-visualiser-3.0.0-beta.14-macos-arm64.zip`. No automatic release publishing or signing enrollment is performed. See [release checklist](RELEASING.md), [privacy](PRIVACY.md) and [security](SECURITY.md).
+For advanced local packaging, a **clean Git checkout**, Apple Silicon macOS, Xcode CLI/SDK and Python 3.14+ are required. `python3 build-release.py` produces a private, ad-hoc-signed, non-notarized beta archive and checksum in `dist/` (not for public distribution). It downloads only the pinned runtime assets, verifies hashes, includes project and third-party notices, and embeds the source commit. To verify that locally built package, run `python3 test-release.py dist/ai-brain-visualiser-3.0.0-beta.15-macos-arm64.zip`. No automatic release publishing or signing enrollment is performed. See [release checklist](RELEASING.md), [privacy](PRIVACY.md) and [security](SECURITY.md).
 
 ## Project
 

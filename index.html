@@ -541,8 +541,24 @@ function ringRuns(ids,allowed,minEdges=4){
  if(run.length>minEdges)runs.push(run);
  return runs;
 }
+function jarvisLocalPose(layer,clock){
+ const t=clock*.001,v=[.27,-.085,.048,-.022,.11,.18][layer]||0;
+ const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
+ return qMul(qAxis([0,0,1],roll),qMul(qAxis([0,1,0],t*v),qAxis([1,0,0],pitch)));
+}
+// A flexible cross-shell wire is defined between actual moving contact nodes.
+// All its interior points share this continuous pose-dependent curve, ending
+// at the exact ring contacts, with no screen-space line or detached endpoints.
+function transferPosition(a,b,u,phase){
+ const r=Math.max(Math.hypot(a.x,a.y,a.z),Math.hypot(b.x,b.y,b.z));
+ const bow=Math.sin(Math.PI*u),bend=.16*bow*Math.sin(phase+u*Math.PI*3);
+ const lift=.10*bow*Math.sin(phase*.7-u*Math.PI*2);
+ const p={x:a.x+(b.x-a.x)*u+bend*Math.cos(phase),y:a.y+(b.y-a.y)*u+lift,z:a.z+(b.z-a.z)*u+bend*Math.sin(phase)};
+ const len=Math.hypot(p.x,p.y,p.z),max=r+.025;
+ if(len>max){p.x*=max/len;p.y*=max/len;p.z*=max/len;}return p;
+}
 function buildJarvis(){
- const points=[],edges=[],rnd=random(7318),rings=[],longPaths=[];
+ const points=[],edges=[],rnd=random(7318),rings=[],longPaths=[],gimbals=[],transfers=[];
  function point(x,y,z,layer=0){points.push({x,y,z,layer,jitter:rnd()});return points.length-1;}
  function connect(i,j,width=1,opacity=1){if(i!==j)edges.push({i,j,width,opacity});}
  // Layered, engineered spheres: latitude tracks and concentric platters.
@@ -568,11 +584,10 @@ function buildJarvis(){
    ids.push(point(p.x,p.y,p.z,4));
   }
   for(let i=0;i<n;i++)if((i+4*k)%13!==0)connect(ids[i],ids[(i+1)%n],k<3?1.4:1,.7);
-  longPaths.push(...ringRuns(ids,i=>(i+4*k)%13!==0));
+  longPaths.push(...ringRuns(ids,i=>(i+4*k)%13!==0));gimbals.push(ids);
  }
- // Independent rotating shells must not be joined by straight spokes; their
- // endpoints move in different coordinate frames. The curved surface rails
- // below remain the actual links between neighboring outer ring bands.
+ // Curved surface rails connect adjacent latitude bands; the flexible
+ // cross-level wires below follow the independently moving contact nodes.
  const outer=rings.filter(r=>r.L===3);
  // Long signals use the existing segmented ring arcs, never a chord across the sphere.
  for(const ring of rings)longPaths.push(...ringRuns(ring.ids,i=>(i+ring.L+ring.k)%14>1||ring.L===0));
@@ -615,7 +630,28 @@ function buildJarvis(){
  // Bright concentric nucleus with engineered radial spokes.
  const nucleus=point(0,0,0,5);
  for(let i=0;i<32;i++){const a=i*Math.PI/16,b=rotate({x:.17*Math.cos(a),y:.17*Math.sin(a),z:0},.45,.45,0);const n=point(b.x,b.y,b.z,5);if(i%4===0)connect(nucleus,n,1,.9);if(i>0)connect(n-1,n,1.7,1);if(i===31)connect(n-31,n,1.7,1);}
- return {points,edges,longPaths};
+ // Three staggered transfer wires between concentric shells, plus contacts
+ // from the nucleus and the tilted gimbals. Actual endpoints rotate with their
+ // own rings; dynamically posed intermediate vertices are part of the graph.
+ function connectLevels(from,to,phase){
+  const a=points[from],b=points[to],ids=[from],bridgeEdges=[],steps=24;
+  for(let i=1;i<steps;i++){const u=i/steps,p=transferPosition(a,b,u,phase),id=point(p.x,p.y,p.z,-1);points[id].transfer=true;ids.push(id);}
+  ids.push(to);
+  for(let i=1;i<ids.length;i++){const edge={i:ids[i-1],j:ids[i],width:.63,opacity:.48,crossLevel:true};edges.push(edge);bridgeEdges.push(edge);}
+  transfers.push({from,to,phase,ids,edges:bridgeEdges});longPaths.push(ids);
+ }
+ // Reuse actual contacts between adjacent transfers to create three
+ // continuous nucleus→inner→mid→outer→gimbal trunks, not isolated bridges.
+ for(let k=0;k<3;k++){
+  const contacts=[nucleus+1+k*10];
+  for(let layer=0;layer<4;layer++){
+   const bands=rings.filter(r=>r.L===layer),band=bands[(k*2+layer)%bands.length];
+   contacts.push(band.ids[(k*23+layer*11+7)%band.ids.length]);
+  }
+  contacts.push(gimbals[k*2][(k*19+5)%72]);
+  for(let i=1;i<contacts.length;i++)connectLevels(contacts[i-1],contacts[i],k*2.1+i*.7);
+ }
+ return {points,edges,longPaths,transfers,bridgeTime:NaN,localLayerPoses:[]};
 }
 function buildUltron(){
  const points=[],edges=[],rnd=random(91801),hubs=[],longPaths=[],outerHubs=[];
@@ -762,15 +798,52 @@ function routeShortest(g,from,to){
  const path=[];for(let at=to;at!==from;){const h=prev[at];if(!h)return [];path.push(h);at=h.from;}return path.reverse();
 }
 function sampleCDF(cdf,total,rnd){let x=rnd()*total,lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]>x)hi=mid;else lo=mid+1;}return lo;}
+function refreshJarvisBridges(g,clock){
+ if(!g.transfers||g.bridgeTime===clock)return;
+ g.bridgeTime=clock;
+ g.localLayerPoses=Array.from({length:6},(_,layer)=>jarvisLocalPose(layer,clock));
+ for(const wire of g.transfers){
+  const a=g.points[wire.from],b=g.points[wire.to],pa=qRotate(g.localLayerPoses[a.layer],a),pb=qRotate(g.localLayerPoses[b.layer],b);
+  let previous=pa;
+  for(let i=1;i<wire.ids.length;i++){
+   const point=g.points[wire.ids[i]],p=i===wire.ids.length-1?pb:transferPosition(pa,pb,i/(wire.ids.length-1),wire.phase);
+   if(point.transfer)point.transferPose=p;
+   wire.edges[i-1].arcLength=Math.max(1e-6,Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z));previous=p;
+  }
+ }
+}
+function routePosition(g,node){
+ const p=g.points[node];
+ return p.transferPose||(!g.transfers?p:qRotate(g.localLayerPoses[p.layer],p));
+}
+function prepareCrossGroups(g){
+ if(!g.transfers)return;
+ const groups=[];
+ for(const group of g.routing.groups){
+  const byLayer=new Map();
+  for(const id of group.nodes){const layer=g.points[id].layer;if(layer<0)continue;if(!byLayer.has(layer))byLayer.set(layer,[]);byLayer.get(layer).push(id);}
+  if(byLayer.size>=3)groups.push({byLayer,layers:[...byLayer.keys()],weight:group.total});
+ }
+ let total=0;g.crossGroups={groups,cdf:groups.map(group=>total+=group.weight),total};
+}
+function sampleCrossEndpoints(g,rnd){
+ const c=g.crossGroups;if(!c?.total)return null;
+ const group=c.groups[sampleCDF(c.cdf,c.total,rnd)],rank=l=>l===5?-1:l;
+ const fromLayer=group.layers[Math.floor(rnd()*group.layers.length)];
+ const choices=group.layers.filter(layer=>Math.abs(rank(layer)-rank(fromLayer))>=2);
+ if(!choices.length)return null;
+ const toLayer=choices[Math.floor(rnd()*choices.length)],a=group.byLayer.get(fromLayer),b=group.byLayer.get(toLayer);
+ return [a[Math.floor(rnd()*a.length)],b[Math.floor(rnd()*b.length)]];
+}
 function chooseRoute(g,rnd,long){
  const r=g.routing;if(!r.total)return [];
  const organic=g===geometries.ultron;
+ if(!organic)refreshJarvisBridges(g,motionClock);
  for(let tries=0;tries<8;tries++){
-  const group=r.groups[sampleCDF(r.cdf,r.total,rnd)];
-  const from=group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=g.points[from];
-  // Choose a second real vertex in the same connected component; reject
-  // near-coincident pairs before doing a bounded shortest-path search.
-  const to=group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=g.points[to];
+  const cross=!organic&&rnd()<.50?sampleCrossEndpoints(g,rnd):null;
+  const group=cross?null:r.groups[sampleCDF(r.cdf,r.total,rnd)];
+  const from=cross?cross[0]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=routePosition(g,from);
+  const to=cross?cross[1]:group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=routePosition(g,to);
   if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(organic?(long?1.05:.65):(long?.72:.38)))continue;
   const path=routeShortest(g,from,to);
   if(path.length>=(long?8:5)&&path.reduce((sum,h)=>sum+h.edge.arcLength,0)>=(organic?(long?3.5:2.25):(long?1.0:.52)))return path;
@@ -793,13 +866,13 @@ for(const g of Object.values(geometries)){
  }).filter(path=>path.length>=3);
  const radial=i=>Math.hypot(g.points[i].x,g.points[i].y,g.points[i].z);
  for(const e of g.edges){
-   const a=g.points[e.i],b=g.points[e.j];e.visualAllowed=g!==geometries.jarvis||(a.layer===b.layer&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.24);
+   const a=g.points[e.i],b=g.points[e.j];e.visualAllowed=g!==geometries.jarvis||e.crossLevel===true||(a.layer===b.layer&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.24);
  }
  g.edgeWeights=g.edges.map(e=>e.visualAllowed?.055+8*Math.pow(Math.min(1,(radial(e.i)+radial(e.j))*.5),3.6):0);
  g.trackWeights=g.tracks.map(t=>(.055+8*Math.pow(Math.min(1,t.reduce((a,h)=>a+radial(h.from),0)/t.length),3.6))/Math.sqrt(Math.max(1,t.length/12)));
  const cumulative=weights=>{let total=0;return weights.map(w=>total+=w);};
  g.edgeCdf=cumulative(g.edgeWeights);g.trackCdf=cumulative(g.trackWeights);
- g.routing=buildRouting(g);
+ g.routing=buildRouting(g);if(g.transfers){refreshJarvisBridges(g,0);prepareCrossGroups(g);}
  g.radialBins=Array.from({length:36},()=>[]);
  for(const e of g.edges){e.radialMean=(radial(e.i)+radial(e.j))*.5;g.radialBins[Math.min(35,Math.floor(e.radialMean*24))].push(e);}
 }
@@ -1072,7 +1145,7 @@ function addPulse(strength=1){
 function projectPoint(q,index,cx,cy,scale,now){
  let local=q,pose=orientation;
  if(visualMode==="jarvis"){
-   pose=layerPoses[q.layer]||orientation;
+   if(q.transfer){local=q.transferPose||q;pose=orientation;}else pose=layerPoses[q.layer]||orientation;
  }else{
    const t=motionClock*.001,phase=q.seed||q.jitter*6.28,layer=q.layer;
    const energy=Math.min(1,visualEnergy);
@@ -1301,11 +1374,8 @@ function frame(now){
  // existing timebase; a stationary inspection still holds the pose.
  if((drag||selected<0)&&!reduceMotion)motionClock+=dt;
  if(visualMode==="jarvis"){
-   const t=motionClock*.001;layerPoses=[.27,-.085,.048,-.022,.11,.18].map((v,layer)=>{
-    const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
-    const local=qMul(qAxis([0,0,1],roll),qMul(qAxis([0,1,0],t*v),qAxis([1,0,0],pitch)));
-    return qNorm(qMul(orientation,local));
-   });
+   refreshJarvisBridges(geom,motionClock);
+   layerPoses=geom.localLayerPoses.map(local=>qNorm(qMul(orientation,local)));
  }
  const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
  projection=coords;const illumination=collectPathFlashes(now);
