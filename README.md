@@ -4,9 +4,11 @@
 
 A local AI usage tracker and interactive brain visualizer for Apple Silicon Macs. Monitor Ollama model activity, reported token usage, inference speed, Mac resources and estimated AI-related power, all in one native desktop app.
 
-![AI Brain Visualiser on macOS showing the amber interactive visualiser and local AI usage statistics with simulated demonstration data](docs/images/visualiser-demo.png)
+![AI Brain Visualiser on macOS showing a six-second animation of the amber interactive visualiser and local AI usage statistics with simulated demonstration data](docs/images/visualiser-demo-animated.gif)
 
-*Demonstration using synthetic example metrics. The visualisation indicates observed activity; it does not show actual neural activations. Idle glows are decorative, not inference.* [See Visualiser 2.](docs/images/visualiser-2-demo.png)
+*Actual beta.20 app renderer with simulated sample telemetry. No model inference or user data; neural visuals are illustrative. Idle glows are decorative, not inference.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
+
+**[Get the v3.0.0-beta.20 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.20)** — download Source code (zip), then build using the steps below.
 
 ## Getting started — source release
 
