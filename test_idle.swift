@@ -30,15 +30,15 @@ for(const mode of ['jarvis','ultron']){
   if(now%250===0)confirmAmbient(good,now);
   const before=ambientNext,light=collectPathFlashes(now);
   if(ambientSignal&&ambientSignal.start===now){
-    check(now-start>=8000&&now-last>=8000,'ambient too frequent');
+    check(now-start>=2500&&now-last>=2500,'ambient too frequent');
     last=now;seen++;const path=ambientSignal.path;
-    check(path.length>=3&&path.length<=20&&path.every((h,i)=>geom.routing.adj[h.from].includes(h)&&(!i||path[i-1].to===h.from)),'detached ambient route');
+    check(path.length>=3&&path.length<=64&&path.every((h,i)=>geom.routing.adj[h.from].includes(h)&&(!i||path[i-1].to===h.from)),'detached ambient route');
     const best=routeShortest(geom,path[0].from,path[path.length-1].to);
     check(Math.abs(path.reduce((a,h)=>a+h.edge.arcLength,0)-best.reduce((a,h)=>a+h.edge.arcLength,0))<1e-8,'ambient route not shortest');
   }
-  check([...light.edgePower.values()].every(v=>v<=.20)&&edgeAfterglow.size===0,'ambient not subtle or polluted active afterglow');
+  check([...light.edgePower.values()].every(v=>v<=.58)&&edgeAfterglow.size===0,'ambient not subtle or polluted active afterglow');
  }
- check(seen>=1&&seen<=20,'idle flash rarity invalid');
+ check(seen>=1&&seen<=64,'idle flash rarity invalid');
  check(sequence===seq&&activityHistory.size===0&&pulse===0&&targetEnergy===0&&trackSignals.length===0,'invented usage or blended telemetry');
  clearAmbient();confirmAmbient(good,0);check(!ambientFlash(21000),'stale snapshot rendered ambient');
  confirmAmbient(good,21000);setRenderVisibility(false);check(ambientNext===Infinity&&!ambientSignal,'hidden state retained ambient');

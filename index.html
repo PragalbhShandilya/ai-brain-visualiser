@@ -355,7 +355,7 @@ header[hidden]{display:none!important}
  .modebar button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 18px rgba(var(--accentRGB),.09)}
  @media(max-width:970px){.brand h1{font-size:17px;letter-spacing:.055em}}
  @media(max-width:720px){.brand h1{font-size:15px;letter-spacing:.025em}.metric label,.telemetry .metric label{font-size:9px;letter-spacing:.04em}}
- /* Keep device resource values fully readable at every sidebar width. */
+ /* Prevent long resource numbers from being ellipsized. */
  #deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:17px;line-height:1.25;white-space:normal;overflow:visible;overflow-wrap:anywhere;word-break:normal}
  @media(max-width:720px){#deviceRAM,#deviceRX,#deviceTX,#runnerRSS{font-size:16px}}
 </style></head><body><main class="wrap">
@@ -363,7 +363,7 @@ header[hidden]{display:none!important}
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick for free 360-degree rotation, scroll to orbit, or click a schematic node to stop and inspect."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
-<div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div><div class="disclaimer">Illustrative, not actual neurons · idle glows decorative</div></div></section>
+<div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
 <div class="modelSetup">
  <label for="modelSelect">Ollama model</label>
@@ -393,7 +393,7 @@ header[hidden]{display:none!important}
 <div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>Time to first output (s)</label><strong id="first">—</strong></div>
 <div class="metric"><label>Load time (s)</label><strong id="load">—</strong></div><div class="metric"><label>Stream events</label><strong id="fragments">0</strong></div>
 <div class="metric"><label>Active / completed</label><strong><span id="active">0</span> / <span id="finished">0</span></strong></div><div class="metric"><label>Requests without counts</label><strong id="missing">0</strong></div></div>
-<div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Selected model CPU activity</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Observed activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Matched runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">Final counts are reported by the API. Live events are not exact token counts; direct clients may show activity only.</div>
+<div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Selected model CPU activity</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Observed activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Matched runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">Final counts are reported by the API. Live events are not exact token counts; direct clients may show activity only.</div><p class="smallNote" id="visualPrivacyNote">Illustrative, not actual neurons. Idle glows decorative. Prompt and response text is not stored.</p>
 <section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
 <section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
@@ -403,7 +403,7 @@ header[hidden]{display:none!important}
  <button id="inventoryQuery">Discover models</button>
  <p class="smallNote" id="inventoryStatus" role="status">Enter a trusted local origin to discover models. No scan.</p>
  <ul class="inventoryList" id="inventoryResults"></ul>
-</section></aside></div><footer class="footer">Prompt and response text is not stored.</footer></main>
+</section></aside></div></main>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
@@ -425,7 +425,7 @@ function confirmAmbient(state,now){
   ((r.found===true&&Number.isFinite(r.cpu))||(r.found===false&&Array.isArray(state.loaded)&&state.loaded.length===0))&&
   (!state.recent.length||state.recent[0].status==="complete");
  if(!idle){clearAmbient();return;}
- if(now-ambientConfirmedAt>1000)ambientNext=now+8000+ambientRandom()*12000;
+ if(now-ambientConfirmedAt>1000)ambientNext=now+2500+ambientRandom()*2500;
  ambientConfirmedAt=now;
 }
 function ambientFlash(now){
@@ -433,24 +433,61 @@ function ambientFlash(now){
   ambientSignal=null;return null;
  }
  if(now>=ambientNext){
-  ambientNext=now+8000+ambientRandom()*12000;
-  const path=chooseRoute(geom,ambientRandom,false);
-  if(path.length>=3&&path.length<=20)ambientSignal={path,start:now,life:440+ambientRandom()*120,power:.15+ambientRandom()*.05};
+  ambientNext=now+2500+ambientRandom()*2500;
+  // Some organic graph routes are naturally longer; try a few endpoint
+  // pairs before skipping this flash rather than inventing a short chord.
+  let path=[];
+  for(let attempt=0;attempt<4;attempt++){
+   const candidate=chooseRoute(geom,ambientRandom,false);
+   if(candidate.length<3||candidate.length>64)continue;
+   if(!path.length)path=candidate;
+   if(candidate.length>=10&&candidate.length<=54){path=candidate;break;}
+  }
+  if(path.length)ambientSignal={path,start:now,life:940+ambientRandom()*160,power:.48+ambientRandom()*.10};
  }
  if(!ambientSignal)return null;
  const age=now-ambientSignal.start;
  if(age>=ambientSignal.life){ambientSignal=null;return null;}
- const power=ambientSignal.power*Math.min(1,age/48)*Math.exp(-age/115);
+ const power=ambientSignal.power*Math.min(1,age/55)*Math.exp(-Math.max(0,age-110)/245)*Math.max(0,1-Math.pow(age/ambientSignal.life,3));
  return {path:ambientSignal.path,power};
 }
 let renderVisible=true,frameHandle=null;
+const renderCostClock=performance.now.bind(performance);
+let lastVSync=0,vsyncHistory=[],nativeRefresh=60,framesSinceRate=0,renderCost=0,heavyFrames=0,refreshBackoff=0;
+// Observe real WebKit display-link timestamps. Never advertise 120fps simply
+// because a setting says so; unsupported displays stay at their native rate.
+function observeVSync(now){
+ const gap=now-lastVSync;lastVSync=now;
+ if(gap<3||gap>40)return;
+ vsyncHistory.push(gap);if(vsyncHistory.length>24)vsyncHistory.shift();
+ if(++framesSinceRate<12||vsyncHistory.length<12)return;framesSinceRate=0;
+ const sorted=vsyncHistory.slice().sort((a,b)=>a-b),median=sorted[sorted.length>>1];
+ const measured=1000/median;
+ nativeRefresh=[30,48,50,60,72,75,80,90,100,120,144,165,180,240].reduce((a,b)=>Math.abs(b-measured)<Math.abs(a-measured)?b:a);
+}
+function paceInterval(idle,interacting){
+ if(reduceMotion)return interacting?0:1000/(idle?4:20);
+ if(idle&&!interacting)return 1000/30;
+ // At <=120Hz, prefer the native frame cadence. At higher rates use a
+ // whole-number divisor, avoiding an irregular pattern of dropped frames.
+ if(nativeRefresh<=60)return 0;
+ const divisor=Math.max(1,Math.ceil(nativeRefresh/(refreshBackoff>0?60:120)));
+ return divisor===1?0:1000*divisor/nativeRefresh;
+}
+function observeRenderCost(ms){
+ renderCost=renderCost*.85+Math.max(0,ms)*.15;
+ if(refreshBackoff>0){refreshBackoff--;return;}
+ if(nativeRefresh>60&&renderCost>1000/Math.min(nativeRefresh,120)*.78){
+   if(++heavyFrames>=8){refreshBackoff=Math.round(nativeRefresh*3);heavyFrames=0;}
+ }else heavyFrames=Math.max(0,heavyFrames-1);
+}
 function scheduleFrame(){
  if(!renderVisible||frameHandle!==null)return;
- frameHandle=requestAnimationFrame(now=>{frameHandle=null;frame(now);});
+ frameHandle=requestAnimationFrame(now=>{frameHandle=null;observeVSync(now);frame(now);});
 }
 function setRenderVisibility(visible){
  visible=!!visible;if(visible===renderVisible)return;
- renderVisible=visible;lastFrame=0;
+ renderVisible=visible;lastFrame=0;lastVSync=0;vsyncHistory=[];framesSinceRate=0;nativeRefresh=60;renderCost=0;heavyFrames=0;refreshBackoff=0;
  if(!visible){
    clearAmbient();
    if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
@@ -541,19 +578,31 @@ function buildJarvis(){
  for(const ring of rings)longPaths.push(...ringRuns(ring.ids,i=>(i+ring.L+ring.k)%14>1||ring.L===0));
  // Surface-routed curved transfer rails. They connect the large rings by following
  // the sphere's outer surface instead of drawing straight chords through the core.
- for(let k=0;k<outer.length-1;k++)for(let j=0;j<3;j++){
-  const n=outer[k].ids.length,i=(k*9+j*28+3)%n,offset=11+(j%2)*3;
-  const from=outer[k].ids[i],to=outer[k+1].ids[(i+offset)%n],a=points[from],b=points[to];
-  const ra=Math.hypot(a.x,a.y,a.z),rb=Math.hypot(b.x,b.y,b.z);
+ // Woven surface transfer rails bend repeatedly around the same shell.
+ // Their real graph vertices share endpoints with the latitude bands.
+ function wovenRail(from,to,phase,width=.74,opacity=.56){
+  const a=points[from],b=points[to],ra=Math.hypot(a.x,a.y,a.z),rb=Math.hypot(b.x,b.y,b.z);
   const ua=[a.x/ra,a.y/ra,a.z/ra],ub=[b.x/rb,b.y/rb,b.z/rb],theta=Math.acos(clamp(ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2],-1,1));
-  const count=Math.max(10,Math.ceil(theta*22)),ids=[from];
+  const cross=[ua[1]*ub[2]-ua[2]*ub[1],ua[2]*ub[0]-ua[0]*ub[2],ua[0]*ub[1]-ua[1]*ub[0]],norm=Math.hypot(...cross)||1;
+  const side=cross.map(x=>x/norm),count=Math.max(18,Math.ceil(theta*25)),ids=[from];
   for(let h=1;h<count;h++){
    const t=h/count,den=Math.sin(theta)||1,v=theta<.001?ua:ua.map((x,l)=>x*Math.sin((1-t)*theta)/den+ub[l]*Math.sin(t*theta)/den);
-   const r=.98+.012*Math.sin(t*Math.PI*2)*Math.sin(t*Math.PI);
-   ids.push(point(v[0]*r,v[1]*r,v[2]*r,3));
+   const wave=Math.sin(Math.PI*t)*(.09*Math.sin(t*Math.PI*7+phase)+.035*Math.sin(t*Math.PI*3-phase));
+   const w=v.map((x,i)=>x+side[i]*wave),r=.98+.012*Math.sin(t*Math.PI*2)*Math.sin(t*Math.PI),d=Math.hypot(...w)||1;
+   ids.push(point(w[0]*r/d,w[1]*r/d,w[2]*r/d,3));
   }
-  ids.push(to);for(let h=1;h<ids.length;h++)connect(ids[h-1],ids[h],.74,.56);
-  longPaths.push(ids);
+  ids.push(to);for(let h=1;h<ids.length;h++)connect(ids[h-1],ids[h],width,opacity);
+  longPaths.push(ids);return ids;
+ }
+ for(let k=0;k<outer.length-1;k++)for(let j=0;j<3;j++){
+  const n=outer[k].ids.length,i=(k*9+j*28+3)%n,offset=11+(j%2)*3;
+  wovenRail(outer[k].ids[i],outer[k+1].ids[(i+offset)%n],k*.7+j*1.1);
+ }
+ // A second sparse family runs across three bands rather than only the
+ // adjacent ring. Thin and bent, attached to actual surface nodes.
+ for(let k=0;k<4;k++){
+  const first=outer[k%3],last=outer[k%3+3],i=(k*19+12)%first.ids.length;
+  wovenRail(first.ids[i],last.ids[(i+24+k*5)%last.ids.length],k*1.3,.59,.45);
  }
  // Fine spherical meridians define the outside of the reactor and its apertures.
  for(let k=0;k<9;k++){
@@ -574,12 +623,19 @@ function buildUltron(){
  function link(i,j,width=1,opacity=.7){if(i===j)return null;const edge={i,j,width,opacity};edges.push(edge);return edge;}
  const core=[[0,-.04,.0],[.14,.08,-.18],[-.18,.04,.15],[.06,-.19,.12]];
  core.forEach(c=>hubs.push(add(...c,0)));
- for(let i=1;i<hubs.length;i++)link(hubs[i-1],hubs[i],1.2,.62);
+ // Core connections are added as real bent tracts after the rest of the network.
  const lobes=[[-.72,-.38,-.10],[-.63,.33,.17],[-.25,.72,-.04],[.23,.75,.24],[.67,.45,-.25],[.80,-.12,.08],[.52,-.60,.14],[-.14,-.68,-.15],[-.45,.05,-.52],[.37,-.02,.54]];
  function curve(from,to,steps,phase,amp,layer,width,opacity){
   const a=points[from],b=points[to],ids=[from];
+  const delta=[b.x-a.x,b.y-a.y,b.z-a.z],d=Math.hypot(...delta)||1;
+  const axis=Math.abs(delta[2]/d)<.8?[0,0,1]:[0,1,0];
+  const cross=[delta[1]*axis[2]-delta[2]*axis[1],delta[2]*axis[0]-delta[0]*axis[2],delta[0]*axis[1]-delta[1]*axis[0]],norm=Math.hypot(...cross)||1;
+  const lateral=cross.map(x=>x/norm);
   for(let i=1;i<steps;i++){const t=i/steps,en=Math.sin(Math.PI*t);
-   ids.push(add(a.x+(b.x-a.x)*t+amp*en*Math.sin(t*5.9+phase),a.y+(b.y-a.y)*t+amp*en*Math.cos(t*5.1+phase),a.z+(b.z-a.z)*t+amp*en*Math.sin(t*7.8-phase),layer));}
+   // Add organic alternating bends to long axons in model space, not
+   // screen-space bolts. The original smooth curve still carries the path.
+   const zig=steps>=13?Math.min(.085,amp*.45)*en*Math.sin(t*Math.PI*7+phase*.7):0;
+   ids.push(add(a.x+(b.x-a.x)*t+amp*en*Math.sin(t*5.9+phase)+lateral[0]*zig,a.y+(b.y-a.y)*t+amp*en*Math.cos(t*5.1+phase)+lateral[1]*zig,a.z+(b.z-a.z)*t+amp*en*Math.sin(t*7.8-phase)+lateral[2]*zig,layer));}
   ids.push(to);for(let i=1;i<ids.length;i++){
    const edge=link(ids[i-1],ids[i],width*(1-.26*i/ids.length),opacity);
    if(edge){edge.curveBefore=ids[Math.max(0,i-2)];edge.curveAfter=ids[Math.min(ids.length-1,i+1)];}
@@ -660,6 +716,9 @@ function buildUltron(){
    const side=second.filter(i=>i!==to).sort((i,m)=>Math.hypot(points[i].x-b.x,points[i].y-b.y,points[i].z-b.z)-Math.hypot(points[m].x-b.x,points[m].y-b.y,points[m].z-b.z))[0];
    if(side!=null)curve(suffix[4],side,8,rnd()*6.28,.055,12,.48,.44);
  }
+ // The old core chords were the only large uncurved organic edges. Replace
+ // them with actual connected multi-hop curved geometry.
+ for(let i=1;i<hubs.length;i++)curve(hubs[i-1],hubs[i],8,i*1.7,.055,0,.88,.60);
  return {points,edges,longPaths,peripheralPaths};
 }
 // Static routing weights in model coordinates, not camera projection. Match
@@ -705,15 +764,16 @@ function routeShortest(g,from,to){
 function sampleCDF(cdf,total,rnd){let x=rnd()*total,lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]>x)hi=mid;else lo=mid+1;}return lo;}
 function chooseRoute(g,rnd,long){
  const r=g.routing;if(!r.total)return [];
- for(let tries=0;tries<4;tries++){
+ const organic=g===geometries.ultron;
+ for(let tries=0;tries<8;tries++){
   const group=r.groups[sampleCDF(r.cdf,r.total,rnd)];
   const from=group.nodes[sampleCDF(group.cdf,group.total,rnd)],a=g.points[from];
   // Choose a second real vertex in the same connected component; reject
   // near-coincident pairs before doing a bounded shortest-path search.
   const to=group.nodes[sampleCDF(group.cdf,group.total,rnd)],b=g.points[to];
-  if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(long?.42:.20))continue;
+  if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<(organic?(long?1.05:.65):(long?.72:.38)))continue;
   const path=routeShortest(g,from,to);
-  if(path.length>=(long?5:3))return path;
+  if(path.length>=(long?8:5)&&path.reduce((sum,h)=>sum+h.edge.arcLength,0)>=(organic?(long?3.5:2.25):(long?1.0:.52)))return path;
  }
  return [];
 }
@@ -747,7 +807,7 @@ function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];sel
 let saved="jarvis";try{if(localStorage.getItem("observatoryTheme")==="ultron")saved="ultron"}catch(e){}setMode(saved,false);
 el("jarvisMode").addEventListener("click",()=>setMode("jarvis"));el("ultronMode").addEventListener("click",()=>setMode("ultron"));
 // Fit the complete rotating volume (including worst-case perspective and
-// the organic matrix's breathing/wiggle), as well as the outer HUD arcs, to both axes.
+// ULTRON's breathing/wiggle), as well as the outer HUD arcs, to both axes.
 const fitExtents=Object.fromEntries(Object.entries(geometries).map(([mode,g])=>{
  const radial=g.points.reduce((max,q)=>Math.max(max,Math.hypot(q.x,q.y,q.z)),0);
  const r=mode==="ultron"?radial*1.048+.090:radial;
@@ -760,15 +820,32 @@ function brainFit(w,h){
  const scale=Math.max(.1,Math.min((w-2*margin)/(2*extent.x),(available-2*margin)/(2*extent.y)));
  return {cx:w*.5,cy:top+available*.5,scale,extentX:extent.x,extentY:extent.y,top,bottom,margin};
 }
+// Preserve physical Retina pixels, even at fractional scale factors, while
+// bounding very large external displays. No artificial upsampling on 1x.
+function backingScale(w,h,dpr){
+ return Math.min(Math.max(1,Math.min(3,dpr||1)),Math.sqrt(8000000/Math.max(1,w*h)));
+}
+let canvasScale=1;
 function adjust(){
- const bounds=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);
+ const bounds=canvas.getBoundingClientRect(),d=backingScale(bounds.width,bounds.height,window.devicePixelRatio);
  viewW=bounds.width;viewH=bounds.height;
  fitTop=Math.max(50,(el("coreTop").offsetHeight||36)+20);
  fitBottom=Math.max(38,(el("coreBottom").offsetHeight||30)+12);
- const pw=Math.round(viewW*d),ph=Math.round(viewH*d);
- if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;ctx.setTransform(d,0,0,d,0,0);lastFrame=0;}
+ const pw=Math.max(1,Math.round(viewW*d)),ph=Math.max(1,Math.round(viewH*d));
+ canvasScale=d;
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;lastFrame=0;}
+ if(viewW>0&&viewH>0){ctx.setTransform(pw/viewW,0,0,ph/viewH,0,0);ctx.lineCap="butt";ctx.lineJoin="round";}
  scheduleFrame();
 }
+let scaleQuery=null;
+function watchRetinaScale(){
+ if(typeof window.matchMedia!=="function")return;
+ if(scaleQuery?.removeEventListener)scaleQuery.removeEventListener("change",watchRetinaScale);
+ scaleQuery=window.matchMedia("(resolution: "+(window.devicePixelRatio||1)+"dppx)");
+ if(scaleQuery?.addEventListener)scaleQuery.addEventListener("change",watchRetinaScale);
+ adjust();
+}
+if(typeof window.matchMedia==="function")watchRetinaScale();
 const resizeObserver=new ResizeObserver(adjust);resizeObserver.observe(canvas);resizeObserver.observe(el("coreTop"));resizeObserver.observe(el("coreBottom"));
 // One immersive window mode. Keep the same visible button in the brain
 // controls so it is always reachable, including on a compact native window.
@@ -980,7 +1057,7 @@ function addPulse(strength=1){
  // Each primary electrical discharge is one minimum-length route between
  // randomly sampled real vertices, with staggered but synchronized flashes.
  for(let n=0;n<count;n++){
-  const long=n%3===0,path=chooseRoute(geom,rnd,long);
+  const long=n%2===0,path=chooseRoute(geom,rnd,long);
   if(!path.length)continue;
   for(const h of path)territory.add(h.edge);
   scheduleTrack(path,now+n*(18+rnd()*16),rnd,long);
@@ -1104,8 +1181,6 @@ function collectPathFlashes(now){
   nodePower.set(edge.i,Math.max(v,nodePower.get(edge.i)||0));
   nodePower.set(edge.j,Math.max(v,nodePower.get(edge.j)||0));
  }
- const ambient=ambientFlash(now);
- if(ambient)for(const hop of ambient.path)raise(hop.edge,ambient.power);
  trackSignals=trackSignals.filter(e=>now-e.start<e.life);
  for(const signal of trackSignals){
   const age=now-signal.start;if(age<0||age>=signal.life)continue;
@@ -1146,6 +1221,10 @@ function collectPathFlashes(now){
    edgeAfterglow.set(edge,{value:Math.max(value,old?.value||0),time:now});
  }
  if(edgeAfterglow.size>900){const old=[...edgeAfterglow.entries()].sort((a,b)=>a[1].value-b[1].value);for(let i=0;i<old.length-900;i++)edgeAfterglow.delete(old[i][0]);}
+ // Decorative light uses its own decay and never enters the observed
+ // activity afterglow map, even at the higher visible peak intensity.
+ const ambient=ambientFlash(now);
+ if(ambient)for(const hop of ambient.path)raise(hop.edge,ambient.power);
  return {edgePower,nodePower};
 }
 function curveControls(edge,coords){
@@ -1193,8 +1272,9 @@ function frame(now){
  const w=viewW,h=viewH;if(!w||!h){scheduleFrame();return;}
  // Use a rolling deadline so small display-link jitter cannot halve the frame rate.
  const idle=visualEnergy<.015&&targetEnergy===0&&pulse<.02&&Math.abs(zoomTarget-zoomLevel)<.002;
- const interval=drag||Math.hypot(...angularVelocity)>=.08?0:1000/(reduceMotion?(idle?4:20):idle?30:60);
+ const interval=paceInterval(idle,!!drag||Math.hypot(...angularVelocity)>=.08);
  if(!frameDue(now,interval)){scheduleFrame();return;}
+ const renderStart=renderCostClock();
  const dt=Math.min(45,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
  zoomLevel+=(zoomTarget-zoomLevel)*(1-Math.exp(-dt/110));if(Math.abs(zoomTarget-zoomLevel)<.001)zoomLevel=zoomTarget;
  const fit=brainFit(w,h),cx=fit.cx,cy=fit.cy,scale=fit.scale*zoomLevel,p=palettes[visualMode];
@@ -1217,7 +1297,9 @@ function frame(now){
  for(let i=1;i<8;i++){const x=w*i/8,y=h*i/8;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
  for(let k=0;k<(visualMode==="jarvis"?3:1);k++){ctx.lineWidth=k===1?1:.65;ctx.setLineDash(k%2?[1,7]:[]);ctx.strokeStyle=rgba(p.shell,(visualMode==="jarvis"?.20:.075)-k*.025);ctx.beginPath();ctx.ellipse(cx,cy,scale*(1.17+k*.065),scale*(1.02+k*.055),0,0,Math.PI*2);ctx.stroke();}
  ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
- if(!drag&&selected<0&&!reduceMotion)motionClock+=dt;
+ // Pointer drag owns only the camera. Material/neuronal motions keep their
+ // existing timebase; a stationary inspection still holds the pose.
+ if((drag||selected<0)&&!reduceMotion)motionClock+=dt;
  if(visualMode==="jarvis"){
    const t=motionClock*.001;layerPoses=[.27,-.085,.048,-.022,.11,.18].map((v,layer)=>{
     const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
@@ -1237,7 +1319,7 @@ function frame(now){
  for(const bucket of depthBuckets)for(const e of bucket){const a=coords[e.i],b=coords[e.j],front=clamp((a.z+b.z+2.1)/4.2,0,1),highlight=e.i===selected||e.j===selected;
   const depth=.075+Math.pow(front,1.6)*.48;
   const baseWidth=e.width*(.47+front*.66),energy=opticalTransmission(front,illumination.edgePower.get(e)||0);
-  ctx.lineWidth=highlight?Math.max(1.3,baseWidth):Math.max(.42,baseWidth);
+  ctx.lineWidth=highlight?Math.max(1.3,baseWidth):Math.max(Math.min(.65,Math.max(.42,1/canvasScale)),baseWidth);
   const edgeEnergy=visualMode==="jarvis"?.035:.065;
   const baseAlpha=depth*e.opacity+(visualMode==="ultron"&&e.width>1.4?.07:0)+edgeEnergy*visualEnergy+.025*pulse;
   const base=front>.74?p.shell:p.faint;
@@ -1279,6 +1361,7 @@ function frame(now){
  ctx.shadowBlur=0;
  ctx.restore();
  const speed=Math.hypot(...angularVelocity)*180/Math.PI;set("camera",drag?"FREE 360° / DRAG":speed>2?"FREE 360° / "+Math.round(speed)+"°/s":autoOrbit?"AUTO ORBIT / 360°":"FREE 360° / IDLE");
+ observeRenderCost(renderCostClock()-renderStart);
  scheduleFrame();
 }
 scheduleFrame();

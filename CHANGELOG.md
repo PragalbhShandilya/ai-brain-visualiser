@@ -1,5 +1,13 @@
 # Changes
 
+## 3.0.0 beta.14 — source update
+
+- Longer connected, woven and bent routes with exact shortest-path flashes in both visual styles.
+- More visible decorative idle flashes, with conservative idle confirmation and separate activity counters.
+- Intrinsic animation continues during drag; camera remains under your control. Native refresh-aware frame pacing and Retina canvas scaling.
+- Removed redundant canvas captions while keeping the illustrative-activity and privacy explanations in usage details.
+- Expanded regression coverage for drag, idle, route integrity and display pacing.
+
 ## 3.0.0 beta.11 — initial source release
 
 - Native Apple Silicon macOS visualiser with connected, weighted shortest-path glows and separate decorative idle glows.

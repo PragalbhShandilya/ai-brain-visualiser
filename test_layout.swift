@@ -83,7 +83,8 @@ final class LayoutTest: NSObject, WKNavigationDelegate {
              check(!fullScreen&&headerOpen&&panelOpen&&el('fullscreenToggle').textContent==='Full Screen','Escape restores both');
              check(r.width>window.initialCore&&r.height>700,'expanded normal viewport did not grow stage');
              check(document.querySelector('.history').closest('#telemetryPanel')&&document.querySelector('.info').closest('#telemetryPanel'),'history or routing not retained');
-             check(!document.querySelector('.coreBottom .hints')&&!el('nodeInfo').textContent,'bottom-left hint still visible');
+             check(!document.querySelector('.coreBottom .hints')&&!document.querySelector('.coreBottom .disclaimer')&&!document.querySelector('footer.footer')&&!el('nodeInfo').textContent,'redundant bottom labels still visible');
+             check(el('visualPrivacyNote').textContent.includes('Idle glows decorative')&&el('visualPrivacyNote').textContent.includes('not stored'),'important caveats lost');
              setMode('jarvis',false);el('fullscreenToggle').click();
              """),
             (NSSize(width:1600,height:900),"""
