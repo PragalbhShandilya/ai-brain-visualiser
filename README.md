@@ -69,7 +69,7 @@ The app does not automatically restart Ollama, download models, change global co
 
 Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
-Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
+Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
 
 ## Connect token tracking
 
@@ -129,7 +129,7 @@ For reproducible issues, include the source tag/commit, macOS version, Apple Sil
 
 ## Verification for contributors
 
-Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift` and `test_session_export_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
+Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift`, `test_session_export_webkit.swift` and `test_pause_webkit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
@@ -145,6 +145,9 @@ swift test_llama_multi_webkit.swift
 swift test_power_scope_webkit.swift
 python3 -B test_session_export_policy.py
 swift test_session_export_webkit.swift
+python3 -B test_long_session.py
+swift test_pause.swift
+swift test_pause_webkit.swift
 python3 -B test_power_accuracy.py
 python3 -B test_responses_coverage.py
 swift test_responses_ui.swift

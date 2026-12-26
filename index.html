@@ -429,10 +429,13 @@ const palettes={jarvis:{main:[255,172,60],bright:[255,222,142],hot:[255,250,231]
 let visualMode="jarvis",selected=-1,projection=[],drag=null,moved=false,geom,events=[],pulse=0,sequence=0,viewW=0,viewH=0,lastFrame=0,fitTop=58,fitBottom=46;
 let orientation=[1,0,0,0],angularVelocity=[0,0,0],lastOrbitInput=0,autoOrbit=false,shockwaves=[],pulseSerial=0,lightning=[],lastLightning=-1000,visualEnergy=0,targetEnergy=0,modeSince=0,motionClock=0,layerPoses=[],nodeFlares=new Map(),edgeAfterglow=new Map(),trackSignals=[],zoomLevel=1,zoomTarget=1,gestureStartZoom=1,gestureZoom=false;
 const firingDensity=2;
+let visualPaused=false;
+const originalBrainLabel=canvas.getAttribute?.("aria-label")||"Illustrative activity visualiser.";
 let visualSource="ollama",llamaVisualSnapshot=null,llamaVisualPhase="Unavailable";
 const llamaVisualFreshness=4500;
 function idleFreshness(){return visualSource==="llamacpp"?llamaVisualFreshness:1000;}
 function confirmAmbientObservation(now){
+ if(visualPaused){clearAmbient();return;}
  if(now-ambientConfirmedAt>idleFreshness())ambientNext=now+2500+ambientRandom()*2500;
  ambientConfirmedAt=now;
 }
@@ -454,7 +457,7 @@ function confirmAmbient(state,now){
  confirmAmbientObservation(now);
 }
 function ambientFlash(now){
- if(!renderVisible||reduceMotion||now-ambientConfirmedAt>idleFreshness()||targetEnergy>0||visualEnergy>.015||pulse>.02){
+ if(!renderVisible||visualPaused||reduceMotion||now-ambientConfirmedAt>idleFreshness()||targetEnergy>0||visualEnergy>.015||pulse>.02){
   ambientSignal=null;return null;
  }
  if(now>=ambientNext){
@@ -519,9 +522,28 @@ function updateRenderPressure(state){
  // Observe actual whole-device CPU only. Stale/missing data is not pressure.
  renderPressure=!!(busy&&known&&(renderPressure?cpu>=60:cpu>=75));
 }
-function scheduleFrame(){
- if(!renderVisible||frameHandle!==null)return;
- frameHandle=requestAnimationFrame(now=>{frameHandle=null;observeVSync(now);frame(now);});
+function scheduleFrame(staticRedraw=false){
+ if(!renderVisible||frameHandle!==null||(visualPaused&&!staticRedraw))return;
+ frameHandle=requestAnimationFrame(now=>{
+  frameHandle=null;
+  if(!visualPaused)observeVSync(now);
+  frame(now,visualPaused&&staticRedraw);
+ });
+}
+function requestStaticRedraw(){if(visualPaused)scheduleFrame(true);}
+function setRenderPaused(paused){
+ paused=!!paused;if(paused===visualPaused)return;
+ visualPaused=paused;
+ if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
+ lastFrame=0;lastVSync=0;vsyncHistory=[];framesSinceRate=0;nativeRefresh=60;
+ renderCost=0;heavyFrames=0;refreshBackoff=0;
+ angularVelocity=[0,0,0];autoOrbit=false;resetVisualSignals();
+ lastOrbitInput=performance.now();
+ canvas.setAttribute("aria-label",originalBrainLabel+(paused?" Visualisation paused; manual orbit and zoom remain available.":""));
+ if(paused){scheduleFrame(true);return;}
+ // Preserve telemetry/accounting baselines; resume only new observations.
+ if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),false);
+ requestTelemetryRefresh();scheduleFrame();
 }
 function setRenderVisibility(visible){
  visible=!!visible;if(visible===renderVisible)return;
@@ -530,7 +552,7 @@ function setRenderVisibility(visible){
    clearAmbient();
    if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
    angularVelocity=[0,0,0];trackSignals=[];lightning=[];shockwaves=[];edgeAfterglow.clear();pulse=0;
- }else{lastOrbitInput=performance.now();scheduleFrame();}
+ }else{lastOrbitInput=performance.now();scheduleFrame(visualPaused);}
  requestTelemetryRefresh();
  updateLlamaVisibility(visible);
 }
@@ -957,7 +979,7 @@ for(const g of Object.values(geometries)){
  g.radialBins=Array.from({length:36},()=>[]);
  for(const e of g.edges){e.radialMean=(radial(e.i)+radial(e.j))*.5;g.radialBins[Math.min(35,Math.floor(e.radialMean*24))].push(e);}
 }
-function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),true);if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
+function setMode(m,save=true){clearAmbient();visualMode=m;geom=geometries[m];selected=-1;events=[];shockwaves=[];lightning=[];nodeFlares.clear();edgeAfterglow.clear();trackSignals=[];modeSince=performance.now();document.documentElement.dataset.theme=m;el("jarvisMode").setAttribute("aria-pressed",String(m==="jarvis"));el("ultronMode").setAttribute("aria-pressed",String(m==="ultron"));el("brainStyle").textContent=m==="jarvis"?"Visualiser 1 / Concentric core":"Visualiser 2 / Organic matrix";el("nodeInfo").textContent="";if(visualSource==="llamacpp")refreshLlamaVisual(performance.now(),!visualPaused);requestStaticRedraw();if(save)try{localStorage.setItem("observatoryTheme",m)}catch(e){}}
 let saved="jarvis";try{if(localStorage.getItem("observatoryTheme")==="ultron")saved="ultron"}catch(e){}setMode(saved,false);
 el("jarvisMode").addEventListener("click",()=>setMode("jarvis"));el("ultronMode").addEventListener("click",()=>setMode("ultron"));
 // Fit the complete rotating volume (including worst-case perspective and
@@ -989,7 +1011,7 @@ function adjust(){
  canvasScale=d;
  if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;lastFrame=0;}
  if(viewW>0&&viewH>0){ctx.setTransform(pw/viewW,0,0,ph/viewH,0,0);ctx.lineCap="butt";ctx.lineJoin="round";}
- scheduleFrame();
+ scheduleFrame(visualPaused);
 }
 let scaleQuery=null;
 function watchRetinaScale(){
@@ -1027,10 +1049,10 @@ function fullScreenEscape(event){
 setFullScreen(fullScreen,false);
 el("fullscreenToggle").addEventListener("click",()=>setFullScreen(!fullScreen));
 if(window.addEventListener){window.addEventListener("keydown",fullScreenEscape);window.addEventListener("resize",adjust);}
-function resetView(){orientation=defaultCamera();angularVelocity=[0,0,0];selected=-1;lastOrbitInput=performance.now();el("nodeInfo").textContent=""}
+function resetView(){orientation=defaultCamera();angularVelocity=[0,0,0];selected=-1;lastOrbitInput=performance.now();el("nodeInfo").textContent="";requestStaticRedraw();}
 orientation=defaultCamera();
 el("resetView").addEventListener("click",resetView);
-function setZoom(v){zoomTarget=clamp(v,.55,2.5);el("zoomReset").textContent=Math.round(zoomTarget*100)+"%";}
+function setZoom(v){zoomTarget=clamp(v,.55,2.5);el("zoomReset").textContent=Math.round(zoomTarget*100)+"%";requestStaticRedraw();}
 el("zoomIn").addEventListener("click",()=>setZoom(zoomTarget*1.18));
 el("zoomOut").addEventListener("click",()=>setZoom(zoomTarget/1.18));
 el("zoomReset").addEventListener("click",()=>setZoom(1));
@@ -1058,15 +1080,15 @@ canvas.addEventListener("pointermove",e=>{
   drag.v=drag.v.map((old,i)=>old*.30+v[i]*.70);
   if(Math.hypot(dx,dy)>.08)drag.lastMovement=now;
  }
- drag.x=e.clientX;drag.y=e.clientY;drag.vec=next;drag.time=now;
+ drag.x=e.clientX;drag.y=e.clientY;drag.vec=next;drag.time=now;requestStaticRedraw();
 });
 function endDrag(e,cancel){
  if(!drag||e.pointerId!==drag.id)return;
  const recent=performance.now()-drag.lastMovement;lastOrbitInput=performance.now();
  if(!moved&&!cancel){angularVelocity=[0,0,0];const box=canvas.getBoundingClientRect();clickNode(e.clientX-box.left,e.clientY-box.top);}
- else if(!cancel&&recent<160){setVelocity(drag.v.map(x=>x*Math.exp(-recent/180)));lastOrbitInput=performance.now();}
+ else if(!visualPaused&&!cancel&&recent<160){setVelocity(drag.v.map(x=>x*Math.exp(-recent/180)));lastOrbitInput=performance.now();}
  else angularVelocity=[0,0,0];
- canvas.classList.remove("dragging");if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);drag=null;
+ canvas.classList.remove("dragging");if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);drag=null;requestStaticRedraw();
 }
 canvas.addEventListener("pointerup",e=>endDrag(e,false));canvas.addEventListener("pointercancel",e=>endDrag(e,true));
 canvas.addEventListener("wheel",e=>{
@@ -1075,15 +1097,15 @@ canvas.addEventListener("wheel",e=>{
  const dx=clamp(e.deltaX*mul,-180,180),dy=clamp(e.deltaY*mul,-180,180);
  const q=qMul(qAxis([0,1,0],dx*.006),qAxis([1,0,0],-dy*.006));
  applyRotation(q);const v=velocityFrom(q,.065);
- setVelocity(angularVelocity.map((old,i)=>old*.30+v[i]*.70));lastOrbitInput=performance.now();
+ if(!visualPaused)setVelocity(angularVelocity.map((old,i)=>old*.30+v[i]*.70));lastOrbitInput=performance.now();requestStaticRedraw();
 },{passive:false});
 canvas.addEventListener("keydown",e=>{
  const d={ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,18],ArrowDown:[0,-18]};
- if(d[e.key]){e.preventDefault();angularVelocity=[0,0,0];lastOrbitInput=performance.now();applyPixelOrbit(...d[e.key]);}
+ if(d[e.key]){e.preventDefault();angularVelocity=[0,0,0];lastOrbitInput=performance.now();applyPixelOrbit(...d[e.key]);requestStaticRedraw();}
  if(e.key==="+"||e.key==="="){e.preventDefault();setZoom(zoomTarget*1.18);}
  if(e.key==="-"){e.preventDefault();setZoom(zoomTarget/1.18);}
  if(e.key==="0"){e.preventDefault();setZoom(1);}
- if(e.key==="Escape"){angularVelocity=[0,0,0];lastOrbitInput=performance.now();selected=-1;el("nodeInfo").textContent="";}
+ if(e.key==="Escape"){angularVelocity=[0,0,0];lastOrbitInput=performance.now();selected=-1;el("nodeInfo").textContent="";requestStaticRedraw();}
 });
 function pickWeighted(items,weights,rnd){
  if(!items.length)return null;
@@ -1204,7 +1226,7 @@ function scheduleTrack(path,start,rnd,long=false){
 }
 function addPulse(strength=1){
  const now=performance.now();
- if(!renderVisible)return;
+ if(!renderVisible||visualPaused)return;
  clearAmbient();
  pulse=Math.min(1.5,pulse+.55*strength);sequence++;
  if(!geom.edges.length)return;
@@ -1426,22 +1448,22 @@ function frameDue(now,interval){
  previousInterval=interval;
  return true;
 }
-function frame(now){
- if(!renderVisible)return;
+function frame(now,staticRedraw=false){
+ if(!renderVisible||(visualPaused&&!staticRedraw))return;
  expireLlamaVisual(now);
  const w=viewW,h=viewH;if(!w||!h){scheduleFrame();return;}
  // Use a rolling deadline so small display-link jitter cannot halve the frame rate.
  const idle=visualEnergy<.015&&targetEnergy===0&&pulse<.02&&Math.abs(zoomTarget-zoomLevel)<.002;
  const interval=paceInterval(idle,!!drag||Math.hypot(...angularVelocity)>=.08);
- if(!frameDue(now,interval)){scheduleFrame();return;}
+ if(!visualPaused&&!frameDue(now,interval)){scheduleFrame();return;}
  const renderStart=renderCostClock();
  // Normal 20–120Hz frame intervals use true elapsed time; bound a
  // suspended or badly delayed frame so the camera never jumps.
- const dt=Math.min(100,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
- zoomLevel+=(zoomTarget-zoomLevel)*(1-Math.exp(-dt/110));if(Math.abs(zoomTarget-zoomLevel)<.001)zoomLevel=zoomTarget;
+ const dt=visualPaused?0:Math.min(100,Math.max(0,now-(lastFrame||now)));lastFrame=now;pulse=Math.max(0,pulse-dt*.00135);visualEnergy+=(targetEnergy-visualEnergy)*(1-Math.exp(-dt/(targetEnergy>visualEnergy?130:580)));
+ if(visualPaused)zoomLevel=zoomTarget;else zoomLevel+=(zoomTarget-zoomLevel)*(1-Math.exp(-dt/110));if(Math.abs(zoomTarget-zoomLevel)<.001)zoomLevel=zoomTarget;
  const fit=brainFit(w,h),cx=fit.cx,cy=fit.cy,scale=fit.scale*zoomLevel,p=palettes[visualMode];
  autoOrbit=false;
- if(!drag){
+ if(!drag&&!visualPaused){
   const speed=Math.hypot(...angularVelocity);
   if(speed>.025){
    const seconds=dt/1000,lambda=visualMode==="jarvis"?1.08:.72,damping=Math.exp(-lambda*seconds);
@@ -1458,7 +1480,7 @@ function frame(now){
   }
  }
  ctx.clearRect(0,0,w,h);
- ctx.save();const fade=reduceMotion?1:clamp((now-modeSince+80)/380,.18,1);ctx.globalAlpha=fade;
+ ctx.save();const fade=(reduceMotion||visualPaused)?1:clamp((now-modeSince+80)/380,.18,1);ctx.globalAlpha=fade;
  const halo=ctx.createRadialGradient(cx,cy,scale*.03,cx,cy,scale*1.35);halo.addColorStop(0,rgba(p.glow,.095+.035*pulse));halo.addColorStop(.34,rgba(p.glow,.038+.020*pulse));halo.addColorStop(.68,rgba(p.glow,.011+.006*pulse));halo.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
  // HUD grid, azimuth ring and sparse indexing marks, not fake telemetry.
  ctx.lineWidth=.55;ctx.strokeStyle=rgba(p.secondary,visualMode==="jarvis"?.032:.018);
@@ -1467,13 +1489,13 @@ function frame(now){
  ctx.setLineDash([]);for(let i=0;i<(visualMode==="jarvis"?60:12);i++){const a=i*Math.PI/(visualMode==="jarvis"?30:6),r=scale*1.24,inner=r-(i%5===0?9:3);ctx.strokeStyle=rgba(p.shell,i%5===0?.42:.16);ctx.lineWidth=i%5===0?1.25:.65;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner*.91);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.91);ctx.stroke();}
  // Pointer drag owns only the camera. Material/neuronal motions keep their
  // existing timebase; a stationary inspection still holds the pose.
- if((drag||selected<0)&&!reduceMotion)motionClock+=dt;
+ if((drag||selected<0)&&!reduceMotion&&!visualPaused)motionClock+=dt;
  if(visualMode==="jarvis"){
    refreshJarvisBridges(geom,motionClock);
    layerPoses=geom.localLayerPoses.map(local=>qNorm(qMul(orientation,local)));
  }
  const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
- projection=coords;const illumination=collectPathFlashes(now);
+ projection=coords;const illumination=visualPaused?{edgePower:new Map(),nodePower:new Map()}:collectPathFlashes(now);
  const related=new Set(selected<0?[]:[selected]);
  if(selected>=0)for(const e of geom.edges){if(e.i===selected)related.add(e.j);else if(e.j===selected)related.add(e.i);}
  // Far-to-near wire order and intensity create volumetric depth.
@@ -1526,7 +1548,7 @@ function frame(now){
  ctx.shadowBlur=0;
  ctx.restore();
  const speed=Math.hypot(...angularVelocity)*180/Math.PI;set("camera",drag?"FREE 360° / DRAG":speed>2?"FREE 360° / "+Math.round(speed)+"°/s":autoOrbit?"AUTO ORBIT / 360°":"FREE 360° / IDLE");
- observeRenderCost(renderCostClock()-renderStart);
+ if(!visualPaused)observeRenderCost(renderCostClock()-renderStart);
  scheduleFrame();
 }
 scheduleFrame();
@@ -1782,9 +1804,9 @@ function refreshLlamaVisual(now,pulseOnObservation=false){
  if(row.active>0){
   if(llamaVisualPhase!=="Processing")resetVisualSignals();
   setLlamaPhase("Processing");
-  if(pulseOnObservation)addPulse(Math.min(1.05,.52+.10*row.active));
+  if(pulseOnObservation&&!visualPaused)addPulse(Math.min(1.05,.52+.10*row.active));
   // This is a fresh reported server processing gauge, not a token rate.
-  targetEnergy=Math.min(.65,.32+.07*row.active);return;
+  targetEnergy=visualPaused?0:Math.min(.65,.32+.07*row.active);return;
  }
  const phase=row.queued>0?"Queued":"Idle";
  if(llamaVisualPhase!==phase)resetVisualSignals();
@@ -1961,12 +1983,13 @@ function render(s){
  },0);
  const fragmentDelta=newEpoch?0:Math.max(0,s.fragments-knownFragments),realDelta=Math.max(liveDelta,fragmentDelta);
  const observedNow=performance.now();
+ expireLlamaVisual(observedNow);
  if(visualSource==="ollama")confirmAmbient(s,observedNow);
  const freshInitialProgress=newEpoch&&matchingActive.some(r=>typeof r.progress_age==="number"&&r.progress_age>=0&&r.progress_age<.35&&((r.fragments||0)>0||(r.live_packets||0)>0));
  if(realDelta>0||freshInitialProgress){recordActivity(observedNow,2);if(visualSource==="ollama")addPulse(Math.min(1.5,.45+realDelta*.11));}
  else if(autoActive&&(newEpoch||knownRunnerSamples===null||runner.samples>knownRunnerSamples)){recordActivity(observedNow,1);if(visualSource==="ollama")addPulse(Math.min(1.3,.45+(runner.cpu||0)/95));}
  showActivity(observedNow);
- if(visualSource==="ollama")targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
+ if(visualSource==="ollama"&&!visualPaused)targetEnergy=matchingActive.length?Math.min(1,.28+realDelta*.085):autoActive?.32:0;
  knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;knownActivityRevision=activityRevision;liveTokenSnapshots=currentLive;
  set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
  set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");

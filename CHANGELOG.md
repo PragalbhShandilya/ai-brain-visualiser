@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.0 beta.25 — optional visual pause
+
+- Native View menu pauses or resumes continuous canvas animation per focused owned window, default active; telemetry and usage export remain current, manual orbit/zoom/mode/resize gives a static redraw, resume observes fresh progress without replay. No persistent setting or visible control added.
+- Reproducible 4,000-request mixed native/compatible synthetic stress fixture validates aggregate/final counts, scope and recent history for fixed model identities without storing any state. One bounded history per distinct observed identity is retained only in memory; not a universal memory bound.
+
 ## 3.0.0 beta.24 — optional session summary export
 
 - Native File menu export from a fresh, owned primary view, with explicit Save confirmation. Strict native validation writes only the selected file, with fixed aggregate usage/coverage fields and separate optional llama.cpp server scope. Unknown counts stay null; true reported zero is retained. No session export is created automatically, no model or request identifiers, prompt/response text, endpoint or history in the JSON.

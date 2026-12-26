@@ -116,6 +116,8 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var windowSerial = 0
     private var monitorReady = false
     private var newWindowItem:NSMenuItem?
+    private var pauseVisualItem:NSMenuItem?
+    private var pausedWindows=Set<ObjectIdentifier>()
     private var exportItem:NSMenuItem?
     private var exportBusy=false
     private var smokeStarted = false
@@ -188,6 +190,14 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         editRoot.submenu=edit
         menu.addItem(editRoot)
 
+        let viewRoot = NSMenuItem(title:"View",action:nil,keyEquivalent:"")
+        let viewMenu = NSMenu(title:"View")
+        viewMenu.autoenablesItems=false;viewMenu.delegate=self
+        let pause = NSMenuItem(title:"Pause Visualisation",action:#selector(toggleVisualPause),keyEquivalent:"")
+        pause.target=self;pause.isEnabled=false
+        viewMenu.addItem(pause);pauseVisualItem=pause
+        viewRoot.submenu=viewMenu;menu.addItem(viewRoot)
+
         let windowRoot = NSMenuItem(title:"Window",action:nil,keyEquivalent:"")
         let windowMenu = NSMenu(title:"Window")
         let close = NSMenuItem(title:"Close Window",action:#selector(closeActiveMonitorWindow),keyEquivalent:"w")
@@ -210,6 +220,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     func menuWillOpen(_ menu:NSMenu) {
         if menu.title=="File" {updateExportItem()}
+        if menu.title=="View" {updatePauseItem()}
     }
     private func updateExportItem() {
         if let record=exportRecord() {exportItem?.isEnabled = !exportBusy && record.window.attachedSheet==nil}
@@ -248,6 +259,29 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 } catch {self.exportNotice(record,"The chosen file could not be saved. Try a writable folder.")}
             }
         }
+    }
+
+    private func pauseRecord() -> MonitorWindow? {
+        guard monitorReady,!stopping,!smokeMode,let child=server,child.isRunning,let window=NSApp.keyWindow,
+              let record=windows[ObjectIdentifier(window)],window.isVisible,!window.isMiniaturized,window.attachedSheet==nil
+        else{return nil}
+        var expected=URLComponents(url:origin.appendingPathComponent("observatory"),resolvingAgainstBaseURL:false)!
+        if !record.primary {expected.queryItems=[URLQueryItem(name:"view",value:"secondary")]}
+        guard record.view.url==expected.url else{return nil}
+        return record
+    }
+    private func updatePauseItem(){
+        let record=pauseRecord()
+        let paused=record.map{pausedWindows.contains(ObjectIdentifier($0.window))} ?? false
+        pauseVisualItem?.title=paused ? "Resume Visualisation":"Pause Visualisation"
+        pauseVisualItem?.isEnabled=record != nil
+    }
+    @objc private func toggleVisualPause(){
+        guard let record=pauseRecord() else{return}
+        let key=ObjectIdentifier(record.window),paused = !pausedWindows.contains(key)
+        if paused {pausedWindows.insert(key)} else {pausedWindows.remove(key)}
+        record.view.evaluateJavaScript("if(typeof setRenderPaused==='function')setRenderPaused(\(paused ? "true" : "false"))",completionHandler:nil)
+        updatePauseItem()
     }
 
     // Never close an arbitrary key window, alert, hidden window, or another
@@ -435,13 +469,14 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func windowWillClose(_ notification:Notification) {
         guard let window=notification.object as? NSWindow else{return}
         let key=ObjectIdentifier(window)
+        pausedWindows.remove(key)
         if let record=windows.removeValue(forKey:key) {
             record.view.evaluateJavaScript("if(typeof setRenderVisibility==='function')setRenderVisibility(false)",completionHandler:nil)
             record.view.stopLoading()
             record.view.navigationDelegate=nil
         }
         if lastActiveWindow==key {lastActiveWindow=windows.keys.first}
-        updateExportItem()
+        updateExportItem();updatePauseItem()
         // Explicitly enforce the same last-window quit behavior, including
         // windows that are not currently ordered on screen. A remaining view
         // keeps the process alive; only the last close ends the monitor.
@@ -500,7 +535,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func syncVisibility(_ notification:Notification?=nil) {
         guard !stopping else {return}
-        updateExportItem()
+        updateExportItem();updatePauseItem()
         let targets:[MonitorWindow]
         if let window=notification?.object as? NSWindow {
             targets=windows[ObjectIdentifier(window)].map{[$0]} ?? []
@@ -509,7 +544,8 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let window=record.window
             let visible=window.isVisible && !window.isMiniaturized && !NSApp.isHidden && window.occlusionState.contains(.visible)
             let foreground=window.isKeyWindow && NSApp.isActive
-            record.view.evaluateJavaScript("if (typeof setRenderForeground === 'function') setRenderForeground(\(foreground ? "true" : "false")); if (typeof setRenderVisibility === 'function') setRenderVisibility(\(visible ? "true" : "false"));",completionHandler:nil)
+            let paused=pausedWindows.contains(ObjectIdentifier(window))
+            record.view.evaluateJavaScript("if(typeof setRenderPaused==='function')setRenderPaused(\(paused ? "true" : "false")); if (typeof setRenderForeground === 'function') setRenderForeground(\(foreground ? "true" : "false")); if (typeof setRenderVisibility === 'function') setRenderVisibility(\(visible ? "true" : "false"));",completionHandler:nil)
         }
     }
     func windowDidChangeOcclusionState(_ notification:Notification) {syncVisibility(notification)}
@@ -532,6 +568,9 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         guard let primary=windows.values.first(where:{$0.primary}),let child=server,child.isRunning,
               windows.count==1 else {fail("Missing owned primary monitor");return}
         // Verify real menu action wiring without touching the system clipboard.
+        guard let view=NSApp.mainMenu?.item(withTitle:"View")?.submenu,
+              let pauseItem=view.item(withTitle:"Pause Visualisation"),pauseItem.action==#selector(toggleVisualPause),
+              pauseItem.target===self,!pauseItem.isEnabled else {fail("Visual pause menu scope failed");return}
         guard let file=NSApp.mainMenu?.item(withTitle:"File")?.submenu,
               let export=file.item(withTitle:"Export Session Summary…"),export.action==#selector(exportSessionSummary),
               export.target===self,!export.isEnabled else {fail("Session export menu scope failed");return}
