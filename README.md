@@ -13,7 +13,7 @@ Choose **Source code (zip)**; there is no prebuilt installer, paid signing requi
 
 ![AI Brain Visualiser v3.0.1 showing animated amber and blue local LLM activity graphs and sample Ollama token usage metrics](docs/images/visualiser-demo-animated.gif)
 
-*Actual v3.0.1 Mac renderer, simulated sample telemetry only; activity paths are illustrative, not model internals. Idle flashes are decorative.* [Visualiser 1](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
+*Actual v3.0.1 Mac renderer, simulated sample telemetry only; activity paths are illustrative, not model internals. Idle flashes are decorative.* [60 FPS video](docs/images/visualiser-demo-60fps.mp4). [Visualiser 1](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
 ## Getting started — source release
 
