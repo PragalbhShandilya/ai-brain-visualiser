@@ -11,6 +11,7 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -B test_model_aliases.py
 "$PYTHON" -B test_power_accuracy.py
 "$PYTHON" -B test_discovery_endpoint.py
+"$PYTHON" -B test_external_route.py
 "$PYTHON" -B test_llama_metrics.py
 "$PYTHON" -B test_llama_endpoint.py
 swift test_llama_ui.swift

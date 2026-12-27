@@ -410,12 +410,29 @@ header[hidden]{display:none!important}
 <section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
 <section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
- <p class="smallNote">Read-only model discovery (LM Studio, MLX-LM, compatible APIs); optional llama.cpp server metrics.</p>
+ <p class="smallNote">Read-only discovery; optional llama.cpp server metrics and explicit LM Studio text-chat routing.</p>
  <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="mlx-lm">MLX-LM</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
  <label for="inventoryOrigin">Trusted loopback origin</label><input id="inventoryOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <button id="inventoryQuery">Discover models</button>
  <p class="smallNote" id="inventoryStatus" role="status">Enter a trusted local origin to discover models. No scan.</p>
  <ul class="inventoryList" id="inventoryResults"></ul>
+ <section id="externalRouting" aria-label="Optional LM Studio token routing">
+ <div class="sectionLabel">LM Studio · opt-in token counts</div>
+ <p class="smallNote">Configure a trusted local-only server yourself. Disable LM Link and JIT loading in LM Studio before enabling. We cannot verify external server settings or prevent remote execution if you misconfigure it.</p>
+ <label for="externalOrigin">Fixed trusted LM Studio origin</label><input id="externalOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
+ <label for="externalModel">Exact loaded instance identifier</label><input id="externalModel" type="text" autocomplete="off" spellcheck="false">
+ <label><input id="externalLocalOnly" type="checkbox"> I confirm this server is local-only, with LM Link and JIT loading disabled.</label>
+ <button id="externalStart" type="button">Enable text-chat route</button> <button id="externalStop" type="button" disabled>Disable route</button>
+ <p class="smallNote" id="externalStatus" role="status">Disabled · no forwarding.</p>
+ <code id="externalBase">Enable to get the separate compatible API base.</code>
+ <p class="smallNote">Use the exact model identifier in your compatible client, plain text chat only, no authentication or tools. For streaming, request include_usage explicitly. This is separate from Ollama, the brain, export and history.</p>
+ <div class="metrics mini">
+ <div class="metric"><label>Reported input</label><strong id="externalIn">—</strong></div>
+ <div class="metric"><label>Reported output</label><strong id="externalOut">—</strong></div>
+ <div class="metric"><label>Completed / failed</label><strong id="externalCompleted">0 / 0</strong></div>
+ <div class="metric"><label>Active / missing</label><strong id="externalActive">0 / 0</strong></div>
+ </div><p class="smallNote" id="externalCoverage">Only final valid reports are counted.</p>
+ </section>
  <section id="llamaMetrics" aria-label="llama.cpp server metrics" hidden>
  <div class="sectionLabel">Server processed since baseline</div><div class="metrics mini">
  <div class="metric"><label>Processed input (excl. cached)</label><strong id="llamaIn">—</strong></div>
@@ -1989,6 +2006,38 @@ async function discoverOtherModels(){
 el("inventoryQuery").addEventListener("click",()=>el("inventoryKind").value==="llamacpp"?toggleLlamaMetrics():discoverOtherModels());
 el("inventoryKind").addEventListener("change",()=>clearOtherDiscovery(el("inventoryKind").value==="llamacpp"?"Start metrics on an already enabled local llama.cpp server.":"Select Discover models to query this runtime."));
 el("inventoryOrigin").addEventListener("input",()=>clearOtherDiscovery("Select the action to query this origin."));
+let externalConfigBusy=false,externalConnected=false,externalWasEnabled=null;
+async function configureExternalRoute(enabled){
+ if(secondaryWindow||!ownInstance||externalConfigBusy)return;
+ if(enabled&&!el("externalLocalOnly").checked){set("externalStatus","Confirm local-only settings first.");return;}
+ externalConfigBusy=true;el("externalStart").disabled=true;el("externalStop").disabled=true;
+ try{
+  const payload=enabled?{enabled:true,origin:el("externalOrigin").value.trim(),model:el("externalModel").value.trim(),local_only:true}:{enabled:false};
+  const r=await fetch("/monitor/external-route",{method:"POST",headers:{"Content-Type":"application/json","X-Observatory-Instance":ownInstance},body:JSON.stringify(payload)});
+  const result=await r.json();
+  if(!r.ok){set("externalStatus",result.error||"Route unavailable.");return;}
+  set("externalStatus",enabled?"Enabled · fixed server and model until disabled.":"Disabled · no forwarding.");
+  el("externalLocalOnly").checked=false;
+ }catch(e){set("externalStatus","Could not change route. Check monitor status.");}
+ finally{externalConfigBusy=false;requestTelemetryRefresh();}
+}
+function renderExternalRoute(route){
+ if(secondaryWindow||!route||!route.usage)return;
+ const u=route.usage,enabled=route.enabled===true;
+ if(!externalConnected||externalWasEnabled!==enabled)set("externalStatus",enabled?"Enabled · fixed server/model until disabled.":"Disabled · no forwarding.");
+ externalConnected=true;externalWasEnabled=enabled;
+ if(enabled&&route.target){el("externalOrigin").value=route.target.origin;el("externalModel").value=route.target.model;}
+ for(const id of ["externalOrigin","externalModel","externalLocalOnly"])el(id).disabled=enabled||externalConfigBusy;
+ if(!externalConfigBusy){
+  el("externalStart").disabled=enabled;el("externalStop").disabled=!enabled||u.active>0;
+ }
+ set("externalBase",enabled?location.origin+"/lmstudio/v1":"Enable to get the separate compatible API base.");
+ set("externalIn",Number.isSafeInteger(u.input)?count(u.input):"—");set("externalOut",Number.isSafeInteger(u.output)?count(u.output):"—");
+ set("externalCompleted",count(u.completed)+" / "+count(u.failed));set("externalActive",count(u.active)+" / "+count(u.missing));
+ set("externalCoverage",(enabled?"Enabled · fixed target":"Disabled")+" · "+count(u.input_reports)+"/"+count(u.completed)+" input reports · "+count(u.output_reports)+"/"+count(u.completed)+" output reports");
+}
+el("externalStart").addEventListener("click",()=>configureExternalRoute(true));
+el("externalStop").addEventListener("click",()=>configureExternalRoute(false));
 function renderInventory(s){
  if(typeof s.instance_id==="string"){if(ownInstance&&ownInstance!==s.instance_id)clearOtherDiscovery("Monitor restarted. Select Discover models to refresh.");ownInstance=s.instance_id;}
  if(typeof s.product_name==="string"){set("productName",s.product_name);document.title=s.product_name;}
@@ -2037,7 +2086,7 @@ function renderInventory(s){
 function render(s){
  if(!s||!Array.isArray(s.active)||!Array.isArray(s.recent))throw Error("Unexpected monitor response");
  updateRenderPressure(s);
- renderInventory(s);
+ renderInventory(s);renderExternalRoute(s.external_route);
  const exportNow=performance.now();
  sessionExportOwnedAt=!secondaryWindow&&s.version==="gemma-native-1"&&s.provider==="ollama"&&typeof s.instance_id==="string"&&s.instance_id===ownInstance&&!!ownInstance?exportNow:-Infinity;
  sessionExportOllama=secondaryWindow||selectionChanging?null:projectSessionExportOllama(s,exportNow);
@@ -2131,6 +2180,13 @@ function render(s){
  set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
 }
 function monitorDisconnected(){
+ if(!secondaryWindow){externalConnected=false;
+ for(const id of ["externalStart","externalStop","externalOrigin","externalModel","externalLocalOnly"])el(id).disabled=true;
+ set("externalStatus","Monitor unavailable; route status unknown.");set("externalBase","Monitor unavailable · do not route.");
+ for(const id of ["externalIn","externalOut","externalCompleted","externalActive"])set(id,"—");
+ set("externalCoverage","No current report available.");
+ }
+
  renderPressure=false;
  if(secondaryWindow){set("requestFocusNote","Monitor unavailable");el("requestFocus").disabled=true;}
  document.documentElement.dataset.modelReady="no";

@@ -2,7 +2,7 @@
 
 **Know how your local AI is being used.**
 
-AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental read-only model discovery for LM Studio and MLX-LM, and optional llama.cpp server metrics, are available separately.
+AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental LM Studio discovery and explicit text-chat token routing, MLX-LM discovery and optional llama.cpp server metrics are available separately.
 
 Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
@@ -69,7 +69,7 @@ The app does not automatically restart Ollama, download models, change global co
 | CPU, RAM, network | Mac-wide CPU, estimated resident RAM and device receive/send rates |
 | Matched runner | CPU and resident memory when a local model's runner can be attributed |
 | Estimated Ollama power | Conditional device-draw uplift above a stable idle baseline for an isolated routed request; not directly measured model power |
-| LM Studio (experimental) | Read-only reported loaded-instance count, model format/size and configured/max context; generation and usage unknown |
+| LM Studio (experimental) | Read-only loaded-instance/configuration discovery; optional trusted local-only text-chat route with successful final API-reported counts |
 | MLX-LM (experimental) | Advertised model identifiers only; loading, execution and usage unverified |
 | llama.cpp (experimental) | Read-only server-level processed counters, active/queued requests and reported average throughput from an explicitly enabled metrics endpoint |
 
@@ -98,7 +98,7 @@ After a successful, compatible routed request finishes, the API-reported input/o
 ## Supported models and limitations
 
 - **Ollama:** tracks confirmed, installed local models supported by Ollama. Cloud or ambiguous models are not routed.
-- **Other runtimes:** experimental, read-only discovery from trusted loopback LM Studio, MLX-LM and OpenAI-compatible endpoints. LM Studio reports loaded instances and configured model context, not generation or actual context usage. MLX-LM and compatible inventories advertise IDs but do not establish loading or activity. Optional llama.cpp metrics are server-level only. Exact routed usage and request history remain Ollama-only. The primary brain view can explicitly switch to observed llama.cpp server activity.
+- **Other runtimes:** experimental, read-only discovery from trusted loopback LM Studio, MLX-LM and OpenAI-compatible endpoints. LM Studio reports loaded instances and configured model context, not generation or actual context usage. MLX-LM and compatible inventories advertise IDs but do not establish loading or activity. Optional llama.cpp metrics are server-level only. Ollama history and primary usage remain Ollama-only. Explicit LM Studio text-chat routing has a separate experimental aggregate. The primary brain view can explicitly switch to observed llama.cpp server activity.
 - **Token counts:** exact where the API reports final usage for a routed request. Other local clients may show activity without counts. Live stream events are not exact token counts. Responses API totals cover all compatible clients, with reported-field coverage shown when incomplete. Codex is identified only by the client’s self-reported product label, not authenticated identity.
 - **Resources:** CPU, RAM and network are device-wide. RAM is an estimate (active, wired and physical compressor pages). Network rates cover en interfaces, excluding loopback and tunnels. Attributed runner RSS may include shared pages; it is not the model weight or GPU allocation.
 - **Power:** estimated Ollama-related incremental device draw is available only for a fresh, isolated, verified routed request and reliable idle/active comparison. An ambiguous running inventory, competing request, changed model identity, sensor gap or charging suppresses the estimate. Direct and llama.cpp activity are not attributed as model watts. Other workloads may contribute. Device power is shown separately, not wall-socket power.
@@ -106,11 +106,22 @@ After a successful, compatible routed request finishes, the API-reported input/o
 
 Unavailable or stale measurements are displayed as unknown, not invented values.
 
+## Experimental LM Studio text-chat token tracking
+
+Opt in only with your own already-running, trusted exclusively local LM Studio server (native v1 inventory and modern compatible streaming usage support required). **Disable LM Link and JIT loading yourself before enabling.** The app does not change or independently verify these provider settings; a loopback URL alone is not proof that the server executes locally. Never enable this route for a remote/linked service.
+
+1. In **Other runtimes**, in the LM Studio token routing panel, enter the separate fixed server's HTTP loopback origin and exact already-loaded instance identifier (not a downloaded model listing). Confirm the local-only settings and select **Enable text-chat route**.
+2. A separate client that permits an unauthenticated custom OpenAI-compatible base URL can use the displayed `http://127.0.0.1:11435/lmstudio/v1` (or the app's actual port). Send the exact loaded identifier to `/chat/completions`; only single-choice plain-text messages are accepted. No tools, integrations, images, stateful Responses routes, extra provider settings, or credentials are forwarded. No existing client is changed.
+3. For streaming, explicitly request `stream_options: {"include_usage": true}` in your client if supported. The app forwards the request and response unchanged, and counts only final reported usage on a valid completed response matching the selected identifier. Missing counts stay unavailable; failed, truncated, canceled and mismatched responses do not contribute. Final counts may include provider-reported formatting/reasoning tokens; they are not independently tokenized.
+4. Disable the route after use. While enabled, the selected server/model is fixed; an active request must finish before changing/disabling. Restart or enabling a new route starts a fresh in-memory aggregate. These counts are separate from Ollama history, brain, power, export and llama.cpp server metrics.
+
+The app verifies the exact loaded instance and reported native model key/format against both [native model inventory](https://lmstudio.ai/docs/developer/rest/list) and compatible model listings before forwarding (not a cryptographic weights identity). It does not start the server, load a model, perform an automatic request or follow a redirect. The upstream provider controls its own runtime behavior, and the app cannot enforce your offline settings. See [LM Link](https://lmstudio.ai/docs/developer/core/lmlink), [loaded model identifiers](https://lmstudio.ai/docs/cli/local-models/load) and [server settings](https://lmstudio.ai/docs/developer/core/server/settings).
+
 ## Experimental LM Studio and MLX-LM inventory
 
 Choose **LM Studio** or **MLX-LM** under Other runtimes, enter an explicit HTTP loopback origin for your own already-running trusted local server, and select **Discover models**. This is a deliberate one-shot query, not a scan or automatic startup. LM Studio uses its documented [native models endpoint](https://lmstudio.ai/docs/developer/rest/list), showing reported model kind, format, size, maximum context and configured loaded-instance context with coverage when available. These are model/configuration facts, not RAM allocations, live token use, concurrency, or generation.
 
-MLX-LM uses the documented [OpenAI-compatible model list](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md). It shows only advertised safe model IDs: local execution, loading, activity and usage remain unverified. No external runtime logs, credentials, model paths or prompt text are retained. Exact routed counts and request history remain Ollama-only; optional llama.cpp aggregate metrics are separate.
+MLX-LM uses the documented [OpenAI-compatible model list](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md). It shows only advertised safe model IDs: local execution, loading, activity and usage remain unverified. No external runtime logs, credentials, model paths or prompt text are retained. MLX-LM routing is not enabled: advertised cached models do not establish loading or prevent model downloads. Optional llama.cpp aggregate metrics are separate.
 
 ## Experimental llama.cpp server metrics
 

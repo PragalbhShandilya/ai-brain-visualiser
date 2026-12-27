@@ -76,10 +76,11 @@ def main():
         expected={"gemma-monitor.py","index.html","AppIcon.icns","AppIcon.png","runtime","ThirdPartyNotices","ReleaseManifest.json","PrivateBetaReadme.txt","LICENSE"}
         if beta>=4:expected.add("local_inventory.py")
         if beta>=9:expected.add("device_resources.py")
+        if beta>=28:expected.add("routed_usage.py")
         assert {x.name for x in res.iterdir()}==expected
         manifest=json.loads((res/"ReleaseManifest.json").read_text());assert not manifest["working_tree_dirty"]
         if beta>=2: assert "MenuBarMonitor.swift" in manifest["source_files_sha256"]
-        for name in ("gemma-monitor.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")+(("local_inventory.py",) if beta>=4 else ())+(("device_resources.py",) if beta>=9 else ()):
+        for name in ("gemma-monitor.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")+(("local_inventory.py",) if beta>=4 else ())+(("device_resources.py",) if beta>=9 else ())+(("routed_usage.py",) if beta>=28 else ()):
             assert hashlib.sha256((res/name).read_bytes()).hexdigest()==manifest["source_files_sha256"][name],name
         assert b"Copyright (c) 2026 Pragalbh Shandilya" in (res/"LICENSE").read_bytes()
         print("PASS: exact bundled source hashes and clean source commit",manifest["source_commit"])

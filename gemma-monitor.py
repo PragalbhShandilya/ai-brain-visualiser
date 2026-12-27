@@ -25,6 +25,8 @@ PAGE=Path(__file__).with_name("index.html")
 _inventory_spec=importlib.util.spec_from_file_location("local_inventory",Path(__file__).with_name("local_inventory.py"))
 _inventory=importlib.util.module_from_spec(_inventory_spec)
 _inventory_spec.loader.exec_module(_inventory)
+_routed_spec=importlib.util.spec_from_file_location("routed_usage",Path(__file__).with_name("routed_usage.py"))
+_routed=importlib.util.module_from_spec(_routed_spec);_routed_spec.loader.exec_module(_routed)
 _resources_spec=importlib.util.spec_from_file_location("device_resources",Path(__file__).with_name("device_resources.py"))
 _resources=importlib.util.module_from_spec(_resources_spec);_resources_spec.loader.exec_module(_resources)
 
@@ -157,7 +159,7 @@ class Monitor:
         self.connected=False;self.health_sampled_at=None;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
         self.discovery_available=False;self.loaded_available=False;self.running_inventory_complete=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
         self.model_digest=None;self.model_identity=("ollama:"+model+"@unverified-0") if model else None
-        self.device_resources=None
+        self.device_resources=None;self.external_active=0
         self.power=dict(watts=None,source="unavailable",charging=False);self.power_sampled=None;self.ai_power=IncrementalPower()
         self.reset_model_telemetry()
     def reset_model_telemetry(self):
@@ -407,7 +409,7 @@ class Monitor:
     def isolated_active_model(self,now):
         # A request must actually be making recent observed token/stream progress,
         # not merely queued; no other loaded model or concurrent route is allowed.
-        if not self.model_ready() or not self.running_inventory_complete or not self.model_digest or len(self.all_loaded)!=1 or self.all_loaded[0]["name"]!=self.model or len(self.active)!=1:return None
+        if self.external_active or not self.model_ready() or not self.running_inventory_complete or not self.model_digest or len(self.all_loaded)!=1 or self.all_loaded[0]["name"]!=self.model or len(self.active)!=1:return None
         row=next(iter(self.active.values()));progress=row.get("last_progress")
         if not row.get("model_match") or progress is None or not 0<=now-progress<=5:return None
         # Internal sampling key binds active history to weights, selection and
@@ -417,7 +419,7 @@ class Monitor:
         with self.lock:
             self.power=dict(sample)
             now=time.monotonic();self.power_sampled=now
-            quiet=self.model_ready() and self.running_inventory_complete and not self.all_loaded and not self.active and not self.runner["active"]
+            quiet=not self.external_active and self.model_ready() and self.running_inventory_complete and not self.all_loaded and not self.active and not self.runner["active"]
             if not self.health_fresh() or not self.running_inventory_complete:
                 self.ai_power.invalidate_history("running model inventory incomplete or stale; isolation unavailable")
             self.ai_power.observe(sample,now,quiet,self.isolated_active_model(now),background)
@@ -728,7 +730,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address=True
     def __init__(self,port=11435,upstream=11434,model=None,health=True,instance_id="",display_name="AI Brain Visualiser",enrich_token_events=False):
         if port==upstream:raise ValueError("Proxy and Ollama must use different ports")
-        self.upstream=upstream;self.enrich_token_events=enrich_token_events;self.provider=OllamaProvider(upstream);self.monitor=Monitor(model,instance_id,display_name);self.stop_event=threading.Event();self.inventory_lock=threading.Lock()
+        self.upstream=upstream;self.enrich_token_events=enrich_token_events;self.provider=OllamaProvider(upstream);self.monitor=Monitor(model,instance_id,display_name);self.stop_event=threading.Event();self.inventory_lock=threading.Lock();self.external_lock=threading.RLock();self.external_probe_lock=threading.Lock();self.external_target=None;self.external_model=None;self.external_identity=None;self.external_usage=_routed.SessionUsage()
         super().__init__(("127.0.0.1",port),Handler)
         if health:
             self.monitor.device_resources=_resources.DeviceResources()
@@ -808,7 +810,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.command=="GET" and path=="/observatory":
             self.send_bytes(200,PAGE.read_bytes(),"text/html; charset=utf-8");return
         if self.command=="GET" and path=="/monitor/state":
-            self.send_bytes(200,json.dumps(self.server.monitor.state()).encode());return
+            state=self.server.monitor.state()
+            with self.server.external_lock:
+                target=self.server.external_target
+                state["external_route"]={"enabled":target is not None,"provider":"lmstudio","usage":self.server.external_usage.state(),
+                    "target":None if target is None else {"origin":"http://"+("[::1]" if target.host=="::1" else target.host)+":"+str(target.port),"model":self.server.external_model}}
+            self.send_bytes(200,json.dumps(state).encode());return
+        if self.command=="POST" and path=="/monitor/external-route":
+            self.configure_external_route(p);return
+        if path.startswith("/lmstudio/"):
+            if self.command!="POST" or path!="/lmstudio/v1/chat/completions" or p.query:
+                self.error(404,"Only the explicit local text-chat route is supported.");return
+            self.external_chat();return
         if self.command=="POST" and path=="/monitor/experimental-inventory":
             # A deliberate UI query, not a routable provider or an automatic scan.
             port=self.server.server_port
@@ -988,6 +1001,133 @@ class Handler(BaseHTTPRequestHandler):
             finished.set()
             if conn:conn.close()
             if rid:self.server.monitor.end(rid,ok)
+
+    def configure_external_route(self,p):
+        server=self.server
+        if not server.monitor.instance_id or self.headers.get("Origin")!=f"http://127.0.0.1:{server.server_port}" or self.headers.get("X-Observatory-Instance")!=server.monitor.instance_id:
+            self.error(403,"Use the app's explicit routing control.");return
+        try:
+            if p.query or len(self.headers.get_all("Content-Type",[]))!=1 or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
+            _,data=self.read_json_body(1024,timeout=2,deadline=2)
+            stop=data=={"enabled":False} and data["enabled"] is False
+            if not stop:
+                if set(data)!={"enabled","origin","model","local_only"} or data["enabled"] is not True or data["local_only"] is not True or not _inventory.safe_name(data["model"]):raise ValueError()
+                target=_inventory.Inventory("lmstudio",data["origin"])
+                if target.port in (server.server_port,server.upstream):raise ValueError()
+        except (ValueError,TypeError,OSError,RecursionError):
+            self.error(400,"Enter the trusted local LM Studio origin, exact loaded instance identifier and local-only confirmation.");return
+        # Network probes never hold the telemetry or session lock.
+        if not server.external_probe_lock.acquire(blocking=False):
+            self.error(409,"Another local verification is in progress.");return
+        try:
+            with server.external_lock:
+                if server.external_usage.active:
+                    self.error(409,"Wait for routed requests to finish.");return
+                if stop:
+                    server.external_target=None;server.external_model=None;server.external_identity=None
+                    self.send_bytes(200,b'{"enabled":false}');return
+            identity=_routed.confirm_loaded_instance(target,data["model"],_inventory)
+            if not identity:
+                self.error(400,"Exact loaded text model not confirmed in both local inventories.");return
+            with server.external_lock:
+                if server.external_usage.active:
+                    self.error(409,"Wait for routed requests to finish.");return
+                server.external_target=target;server.external_model=data["model"];server.external_identity=identity;server.external_usage.reset()
+                self.send_bytes(200,b'{"enabled":true}')
+        finally:server.external_probe_lock.release()
+    def external_chat(self):
+        server=self.server
+        try:
+            if len(self.headers.get_all("Content-Type",[]))!=1 or self.headers.get("Content-Type","").split(";")[0].strip()!="application/json":raise ValueError()
+            # Do not accept or forward credentials in this experimental route.
+            if self.headers.get_all("Authorization",[]) or self.headers.get_all("Proxy-Authorization",[]) or self.headers.get_all("Cookie",[]):raise ValueError()
+            body,data=self.read_json_body(MAX_REQUEST)
+        except (ValueError,TypeError,OSError,RecursionError):
+            self.error(400,"Expected unauthenticated local text-chat JSON.");return
+        if not server.external_probe_lock.acquire(blocking=False):
+            self.error(409,"Another local verification is in progress.");return
+        try:
+            with server.external_lock:
+                target,model,identity=server.external_target,server.external_model,server.external_identity
+                if not target or not _routed.valid_text_request(data,model):
+                    self.error(400,"Enable the explicit local route and use its exact loaded model and supported text-only chat fields.");return
+                if server.external_usage.active>=4:
+                    self.error(429,"Too many experimental routed requests.");return
+            if _routed.confirm_loaded_instance(target,model,_inventory)!=identity:
+                self.error(400,"Exact loaded model key or format changed or is unavailable; no request forwarded. Disable and re-enable to start a new session.");return
+            with server.external_lock:
+                server.external_usage.begin()
+                with server.monitor.lock:
+                    server.monitor.external_active+=1
+                    server.monitor.ai_power.invalidate_history("another routed runtime is active")
+        finally:server.external_probe_lock.release()
+        observer=_routed.CompatibleCompletion(model,data.get("stream") is True);del data
+        conn=None;sent=False;delivered=False;finished=threading.Event()
+        try:
+            conn=http.client.HTTPConnection(target.host,target.port,timeout=300);conn.connect()
+            threading.Thread(target=cancel_if_downstream_closes,args=(self.connection,conn.sock,finished),daemon=True).start()
+            conn.request("POST","/v1/chat/completions",body=body,headers={"Content-Type":"application/json","Accept-Encoding":"identity"})
+            del body
+            response=conn.getresponse()
+            ctype=response.getheader("Content-Type","application/octet-stream")
+            encoding=response.getheader("Content-Encoding","identity")
+            stream="event-stream" in ctype.lower()
+            if encoding.strip().lower()!="identity" or stream!=observer.stream:observer.invalid=True
+            self.send_response(response.status);self.send_header("Content-Type",ctype)
+            if encoding.strip().lower()!="identity":self.send_header("Content-Encoding",encoding)
+            self.send_header("Cache-Control","no-store");self.send_header("Connection","close");self.end_headers()
+            self.close_connection=True;sent=True
+            if stream:
+                events=[];size=0
+                while True:
+                    line=response.readline(STREAM_EVENT_LIMIT+1)
+                    if not line:break
+                    if len(line)>STREAM_EVENT_LIMIT:observer.invalid=True
+                    if not observer.invalid:
+                        raw=line.rstrip(b"\r\n")
+                        if not raw:
+                            if events:observer.packet(b"\n".join(events))
+                            events=[];size=0
+                        else:
+                            field,_,value=raw.partition(b":")
+                            value=value[1:] if value.startswith(b" ") else value
+                            if field==b"event" and value not in (b"",b"message"):
+                                # Compatible chat is a data-only protocol. An
+                                # error/failed or other named event is never
+                                # an exact successful completion.
+                                observer.invalid=True;events=[]
+                            elif field==b"data":
+                                size+=len(value)+1
+                                if size>STREAM_EVENT_LIMIT:observer.invalid=True;events=[]
+                                else:events.append(value)
+                    self.wfile.write(line);self.wfile.flush()
+                if events:observer.invalid=True
+            else:
+                # Relay buffered reply in bounded chunks; retain only enough
+                # transient bytes to validate an ordinary completion.
+                chunks=[];size=0
+                while True:
+                    block=response.read(65536)
+                    if not block:break
+                    self.wfile.write(block);self.wfile.flush();size+=len(block)
+                    if not observer.invalid and size<=MAX_REQUEST:chunks.append(block)
+                    else:observer.invalid=True;chunks=[]
+                if not observer.invalid:observer.packet(b"".join(chunks))
+            delivered=200<=response.status<300 and (response.length is None or response.length==0)
+        except (OSError,http.client.HTTPException):
+            if not sent:
+                try:self.error(502,"Trusted local runtime unavailable.")
+                except OSError:pass
+        finally:
+            finished.set()
+            if conn:conn.close()
+            valid,inp,out=observer.final(delivered)
+            with server.external_lock:
+                server.external_usage.end(valid,inp,out)
+                with server.monitor.lock:
+                    server.monitor.external_active-=1
+                    server.monitor.ai_power.invalidate_history("external route ended; fresh isolation required")
+
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

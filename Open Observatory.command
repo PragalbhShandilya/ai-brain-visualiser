@@ -22,7 +22,7 @@ PYTHON="$(command -v python3 || true)"
 if [[ -z "$PYTHON" ]] || ! "$PYTHON" -I -B -c 'import sys,platform; assert sys.version_info >= (3,9) and platform.machine()=="arm64"' >/dev/null 2>&1; then
     die "A native Python 3.9+ interpreter is required. Install a currently supported universal2 Python from https://www.python.org/downloads/macos/ and reopen Terminal."
 fi
-for f in Observatory.swift MenuBarMonitor.swift gemma-monitor.py local_inventory.py device_resources.py index.html AppIcon.icns AppIcon.png LICENSE; do
+for f in Observatory.swift MenuBarMonitor.swift gemma-monitor.py local_inventory.py routed_usage.py device_resources.py index.html AppIcon.icns AppIcon.png LICENSE; do
     [[ -f "$f" && -r "$f" ]] || die "Missing source file: $f. Extract the complete GitHub source archive or clone again."
 done
 APP="$PWD/AI Brain Visualiser Developer.app"
@@ -73,7 +73,7 @@ BUNDLE="$TMP/AI Brain Visualiser Developer.app"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
 cp Observatory.swift "$TMP/main.swift"
 /usr/bin/xcrun swiftc -target arm64-apple-macos14.0 -O "$TMP/main.swift" MenuBarMonitor.swift -framework AppKit -framework WebKit -o "$BUNDLE/Contents/MacOS/Observatory"
-cp gemma-monitor.py local_inventory.py device_resources.py index.html AppIcon.icns AppIcon.png LICENSE "$BUNDLE/Contents/Resources/"
+cp gemma-monitor.py local_inventory.py routed_usage.py device_resources.py index.html AppIcon.icns AppIcon.png LICENSE "$BUNDLE/Contents/Resources/"
 cat > "$BUNDLE/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
