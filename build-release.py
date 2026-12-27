@@ -22,8 +22,8 @@ import urllib.parse
 from compression import zstd
 
 ROOT=Path(__file__).resolve().parent
-VERSION="3.0.0"
-BUILD="30029"
+VERSION="3.0.1"
+BUILD="30030"
 RUNTIME_ASSETS=[
     ("cpython-3.13.18+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
      "d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8",22986874),
@@ -132,7 +132,7 @@ def main():
         print("Runtime",detected.stdout.strip())
         signed=audit_and_sign(app);print("Signed and audited Mach-O files:",signed)
         slug=re.sub(r"-+","-",args.name.lower().replace(" ","-")).strip("-")
-        archive=output/(slug+"-3.0.0-macos-arm64-private-qa.zip")
+        archive=output/(slug+"-"+VERSION+"-macos-arm64-private-qa.zip")
         candidate=output/(archive.name+".new")
         if candidate.exists():candidate.unlink()
         run("/usr/bin/ditto","-c","-k","--sequesterRsrc","--keepParent",str(app),str(candidate))

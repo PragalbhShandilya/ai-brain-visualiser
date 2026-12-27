@@ -7,7 +7,7 @@ c.evaluateScript("""
 var AbortController=class{abort(){}},clearTimeout=function(){};
 var elements={}, time=1000;
 function fakeNode(id){return {children:[],textContent:'',listeners:{},classList:{add(){},remove(){}},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.listeners[k]=f},getBoundingClientRect(){return {width:900,height:650,left:0,top:0}},getContext(){return context},setPointerCapture(){},hasPointerCapture(){return true},releasePointerCapture(){},focus(){},get lastElementChild(){return {remove:()=>this.children.pop()}},replaceChildren(){this.children=[]},append(x){this.children.push(x)}}}
-var context=new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
+var context=new Proxy({createRadialGradient(){return {addColorStop(){}}},createLinearGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
 var document={documentElement:{dataset:{}},getElementById(id){return elements[id]||(elements[id]=fakeNode(id))},createElement(tag){return fakeNode(tag)}}
 var window={devicePixelRatio:1,innerWidth:1200},localStorage={getItem(){return null},setItem(){}},location={origin:'http://127.0.0.1:11435'},performance={now(){return time}},ResizeObserver=class{observe(){}},rafSerial=0,rafPending=new Map(),requestAnimationFrame=function(f){rafPending.set(++rafSerial,f);return rafSerial},cancelAnimationFrame=function(id){rafPending.delete(id)},setTimeout=function(){},fetch=function(){return new Promise(()=>{})}
 function check(x,s){if(!x)throw Error(s)}
@@ -71,10 +71,8 @@ for(const p of Object.values(palettes)){
  check(peak.every((x,i)=>x>=p.bright[i]||p.hot[i]===p.bright[i])&&peak.every((x,i)=>x>=residual[i]),'peak not hotter than residual');
  check(residual.some((x,i)=>x<p.bright[i])&&peak.every(x=>x<=255&&x>=0),'afterglow too hot or illegal color');
 }
-const strikes=[{at:0,power:1,decay:70},{at:150,power:.7,decay:60}];
-check(dischargeEnvelope(18,550,strikes)>dischargeEnvelope(110,550,strikes),'electrical strike does not decay');
-check(dischargeEnvelope(166,550,strikes)>dischargeEnvelope(132,550,strikes),'restrike did not flash');
-check(dischargeEnvelope(550,550,strikes)===0,'discharge does not terminate');
+check(directionalEnvelope(35,0,70,190)>directionalEnvelope(150,0,70,190),'electrical conductor does not decay');
+check(directionalEnvelope(0,0,70,190)===0&&directionalEnvelope(260,0,70,190)===0,'directional onset/expiry wrong');
 
 frame(1000);
 let before=orientation.slice();
@@ -107,13 +105,12 @@ function verifyForks(signal){
 check(trackSignals.some(s=>s.forks?.length),'no organic lightning forks');trackSignals.forEach(verifyForks);
 let lit=collectPathFlashes(time+130);
 check(lit.edgePower.size>0&&Array.from(lit.edgePower.keys()).every(e=>geom.edges.includes(e)),'flash outside existing geometry');
-const residualEdge=[...edgeAfterglow.keys()][0];check(residualEdge!==undefined,'no material afterglow');
-const savedSignals=trackSignals,savedBolts=lightning,savedWave=shockwaves;
-trackSignals=[];lightning=[];shockwaves=[];
-const residual=collectPathFlashes(time+250).edgePower.get(residualEdge)||0;
-check(residual>0&&residual<.15,'afterglow is not subtle');
-check((collectPathFlashes(time+1500).edgePower.get(residualEdge)||0)===0,'afterglow did not decay');
-trackSignals=savedSignals;lightning=savedBolts;shockwaves=savedWave;
+const trailSignal=trackSignals.find(s=>s.path.length>3),trailEdge=trailSignal.path[0].edge;
+const trailExit=trailSignal.lengths[1]/trailSignal.total*trailSignal.travel;
+let residual=0;raiseDirectional(trailSignal,trailExit+trailSignal.tail*.54,trailSignal.power,(e,p)=>{if(e===trailEdge)residual=p;});
+check(residual>0&&residual<.2,'analytic afterglow is not subtle');
+let expired=0;raiseDirectional(trailSignal,trailSignal.travel+trailSignal.tail+1,trailSignal.power,()=>expired++);
+check(expired===0&&edgeAfterglow.size===0,'afterglow did not decay or sampled residual remained');
 
 const curved=geom.edges.find(e=>e.curveBefore!=null);
 check(curved&&curveControls(curved,projection).every(Number.isFinite),'smooth axon controls missing');
@@ -123,7 +120,7 @@ check(Math.hypot(controls[0]-ca.x,controls[1]-ca.y)<=maxBend&&Math.hypot(control
 const outer=geometries.jarvis.edges.filter((e,i)=>geometries.jarvis.edgeWeights[i]>2);
 const inner=geometries.jarvis.edges.filter((e,i)=>geometries.jarvis.edgeWeights[i]<.2);
 check(outer.length>0&&inner.length>0,'missing radius weighting');
-check(geometries.jarvis.tracks.some(p=>p.length>=16&&p.every(e=>e.edge.visualAllowed)),'missing long curved surface track');
+check(geometries.jarvis.tracks.some(p=>p.length>=16&&p.every(e=>e.edge.visualAllowed)),'missing long connected ring track');
 check(geometries.ultron.tracks.some(p=>p.length>=26),'missing connected multi-bend axons');
 for(const g of Object.values(geometries))for(const path of g.tracks)check(path.every((h,i)=>i===0||path[i-1].to===h.from),'discontinuous track');
 
@@ -133,17 +130,14 @@ trackSignals.forEach(verifyForks);
 setMode('ultron',false);check(projection.length===0,'stale geometry retained across mode change');frame(4660);check(projection.length===geom.points.length,'new mode geometry not redrawn');time+=600;addPulse(1.3);
 
 
-const path=trackSignals.find(x=>x.path.length>3),boundary=path.lengths[1];
-const corner=pointOnTrack(path,boundary,projection),expected=projection[path.path[0].to];
-check(Math.hypot(corner.x-expected.x,corner.y-expected.y)<1e-7,'head skips track corner');
-const nearBefore=pointOnTrack(path,boundary-.000001,projection),nearAfter=pointOnTrack(path,boundary+.000001,projection);
-check(Math.hypot(nearBefore.x-nearAfter.x,nearBefore.y-nearAfter.y)<.1,'head jumps across bend');
+const path=trackSignals.find(x=>x.path.length>3),boundary=path.lengths[1]/path.total*path.travel;
+let reached=[];raiseDirectional(path,Math.max(.01,boundary-.001),1,e=>reached.push(e));
+check(reached.includes(path.path[0].edge)&&!reached.includes(path.path[1].edge),'direction skipped an actual graph junction');
 el('zoomIn').listeners.click();check(zoomTarget>1,'zoom in failed');el('zoomOut').listeners.click();check(Math.abs(zoomTarget-1)<1e-6,'zoom out failed');setZoom(100);check(zoomTarget===2.5,'zoom max failed');el('zoomReset').listeners.click();check(zoomTarget===1,'zoom reset failed');
 check(lightning.length===1&&lightning[0].chain.every(e=>geom.links[e.from].some(x=>x.to===e.to)),'lightning not linked to nodes');
-const v0={x:0,y:0},v1={x:60,y:0},boltPath=jaggedPath(v0,v1,1234,8);
-check(boltPath[0][0]===0&&boltPath[boltPath.length-1][0]===60&&boltPath.some(v=>Math.abs(v[1])>.1),'jagged path not connected');
+check(lightning[0].path.every((h,i)=>geom.routing.adj[h.from].includes(h)&&(!i||h.from===lightning[0].path[i-1].to)),'burst path not actual connected route');
 sparkLightning(time+100,1.5,random(41));check(lightning.length===1,'lightning rate limit failed');
-frame(4700);check(shockwaves.length>0,'no activity shockwave');
+frame(4700);check(shockwaves.length===0,'territory pre-lit before directional arrival');
 frame(9000);check(trackSignals.length===0&&shockwaves.length===0&&lightning.length===0,'expired signals retained');
 const exampleResponses={id:2,client:"Ollama app route",endpoint:"/v1/responses",elapsed:4,first:1,fragments:12,live_tokens:0,live_packets:0,progress_age:.2,input:null,output:null};
 const queued={id:3,client:"Ollama app route",endpoint:"/v1/responses",elapsed:9,first:null,fragments:0,live_tokens:0,live_packets:0,progress_age:null,input:null,output:null};
@@ -172,9 +166,14 @@ setRenderVisibility(false);setRenderVisibility(true);
 check(rafPending.size===1,'rapid visibility change duplicated frame scheduling');
 setMode('ultron',false);time+=1000;addPulse(1.4);const forkSignal=trackSignals.find(s=>s.forks?.length);check(!!forkSignal,'missing branch fixture');
 trackSignals=[forkSignal];lightning=[];shockwaves=[];edgeAfterglow.clear();
-const peak=forkSignal.start+18,power=forkSignal.power*dischargeEnvelope(18,forkSignal.life,forkSignal.strikes),fired=collectPathFlashes(peak).edgePower;
-check(forkSignal.path.every(h=>Math.abs(fired.get(h.edge)-power)<1e-9),'main path no longer flashes together');
-check(forkSignal.forks.every(f=>f.path.every(h=>Math.abs(fired.get(h.edge)-power*f.power)<1e-9)),'fork not synchronized with main discharge');
+const fired=collectPathFlashes(forkSignal.start+18).edgePower;
+check(fired.has(forkSignal.path[0].edge)&&!fired.has(forkSignal.path.at(-1).edge),'main route pre-lit destination');
+for(const f of forkSignal.forks){
+ const root=forkSignal.path.findIndex(h=>h.from===f.path[0].from);
+ check(Math.abs(f.delay-forkSignal.lengths[root]/forkSignal.total*forkSignal.travel)<1e-9,'fork not timed from actual junction');
+ let branch=0;raiseDirectional(f,-1,1,()=>branch++);check(branch===0,'branch before junction');
+ raiseDirectional(f,35,1,()=>branch++);check(branch>0,'branch did not propagate after junction');
+}
 activityHistory.clear();addPulse(1.4);check(activityHistory.size===0,'illustrative pulse fabricated telemetry');
 const timelineFixture={model:"gemma4:12b",active:[exampleResponses],recent:[],runner:{available:true,found:true,active:true,cpu:5,samples:3,observed_seconds:3},fragments:17,total_input:12000,total_output:170,input_reports:2,output_reports:2,cached_reports:0,counts_missing:0,finished:2,failed:0,requests:3,connected:true,bridge:true,loaded:[],response_usage:{input:12000,output:170,completed:2,partial:false}};
 render(timelineFixture);check(activityBuckets(time)[31]===2,'stream progress did not take priority over runner');

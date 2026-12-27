@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.1 — intricate maps and directional graph firing
+
+- Visualiser 1 uses direct straight graph edges between concentric levels, with denser real branching junctions and cross-level routing. Visualiser 2 adds intricate organic connections without isolated decorative tracks.
+- Both maps now propagate an electrical front along the selected exact shortest path, with distance-based local illumination, branch timing and analytic afterglow. Reduced-motion, pause, hidden-view behavior and telemetry scope remain unchanged; the animation is illustrative, not actual neural activation.
+
 ## 3.0.0 — source release: guided local setup and telemetry reliability
 
 - Compact first-run setup guide distinguishes a registered/running GUI app, actual API inventory, model readiness and reported usage. Positive native hints for known Ollama and LM Studio bundle identities appear only at primary window load; no app/process launch, extra provider scans, automatic requests or downloads. Editable provider port suggestions never start a runtime.

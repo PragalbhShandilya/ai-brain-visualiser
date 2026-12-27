@@ -7,7 +7,7 @@ c.evaluateScript("""
 var AbortController=class{abort(){}},clearTimeout=function(){};
 var elements={}, time=1000;
 function fakeNode(id){return {children:[],textContent:'',listeners:{},classList:{add(){},remove(){}},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.listeners[k]=f},getBoundingClientRect(){return {width:900,height:650,left:0,top:0}},getContext(){return context},setPointerCapture(){},hasPointerCapture(){return true},releasePointerCapture(){},focus(){},get lastElementChild(){return {remove:()=>this.children.pop()}},replaceChildren(){this.children=[]},append(x){this.children.push(x)}}}
-var context=new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
+var context=new Proxy({createRadialGradient(){return {addColorStop(){}}},createLinearGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
 var document={documentElement:{dataset:{}},getElementById(id){return elements[id]||(elements[id]=fakeNode(id))},createElement(tag){return fakeNode(tag)}}
 var window={devicePixelRatio:1,innerWidth:1200},localStorage={getItem(){return null},setItem(){}},location={origin:'http://127.0.0.1:11435'},performance={now(){return time}},ResizeObserver=class{observe(){}},rafSerial=0,rafPending=new Map(),requestAnimationFrame=function(f){rafPending.set(++rafSerial,f);return rafSerial},cancelAnimationFrame=function(id){rafPending.delete(id)},setTimeout=function(){},fetch=function(){return new Promise(()=>{})}
 function check(x,s){if(!x)throw Error(s)}
@@ -34,15 +34,15 @@ for(const mode of ['jarvis','ultron']){
  for(const hz of [20,30,60,120]){
   let worst=1;
   for(let shift=0;shift<1000/hz;shift+=.5){let peak=0;
-   for(let ms=shift;ms<=150;ms+=1000/hz)peak=Math.max(peak,dischargeEnvelope(ms,600,[{at:0,power:1,decay:62}]));
+   for(let ms=shift;ms<=150;ms+=1000/hz)peak=Math.max(peak,directionalEnvelope(ms,0,70,190));
    worst=Math.min(worst,peak);
   }
   worstByHz.push([hz,worst.toFixed(3)]);if(strict)check(worst>.80,'missed flash peak '+hz);
  }
- check(dischargeEnvelope(600,600,[{at:0,power:1,decay:62}])===0,'flash persisted past lifetime');
+ check(directionalEnvelope(260,0,70,190)===0,'flash persisted past lifetime');
  metrics.push({mode,results,worstByHz});
 }
 """)
 if let f=failure {print("FAIL: "+f);exit(1)}
 print(c.evaluateScript("JSON.stringify(metrics)")!.toString()!)
-print("PASS: inertial angle, motion clock and flash peak across 20/30/60/120Hz; synthetic elapsed and phase robustness.")
+print("PASS: inertial angle, motion clock and directional flash peak across 20/30/60/120Hz; synthetic elapsed and phase robustness.")

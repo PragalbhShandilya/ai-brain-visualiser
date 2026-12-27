@@ -23,9 +23,9 @@ final class Benchmark: NSObject, WKNavigationDelegate {
             capture('burst',1);
             if(!trackSignals.length||trackSignals.some(s=>s.path.some((h,i)=>!geom.links[h.from].some(k=>k.to===h.to&&k.edge===h.edge)||i&&h.from!==s.path[i-1].to)))throw Error('Detached path');
             const territory=new Set(trackSignals.flatMap(s=>s.path.map(h=>h.edge)));
-            if(shockwaves.some(w=>!w.edges.every(e=>territory.has(e))))throw Error('Field escaped recruited wires');
+            if(shockwaves.length)throw Error('Territory pre-lit before arrival');
             render({...base,requests:1,fragments:req.fragments,recent:[{...req,status:'complete',output:14,input:32}],finished:1});
-            capture('completed',44);if(trackSignals.length||lightning.length||shockwaves.length)throw Error('Did not settle');
+            capture('completed',70);if(trackSignals.length||lightning.length||shockwaves.length)throw Error('Did not settle');
             monitorDisconnected();capture('degraded',5);if(targetEnergy||activityHistory.size)throw Error('Offline leaked activity');
           }
           return images;

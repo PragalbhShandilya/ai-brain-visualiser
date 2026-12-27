@@ -7,7 +7,7 @@ c.evaluateScript("""
 var AbortController=class{abort(){}},clearTimeout=function(){};
 var elements={}, time=1000;
 function fakeNode(id){return {children:[],textContent:'',listeners:{},classList:{add(){},remove(){}},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.listeners[k]=f},getBoundingClientRect(){return {width:900,height:650,left:0,top:0}},getContext(){return context},setPointerCapture(){},hasPointerCapture(){return true},releasePointerCapture(){},focus(){},get lastElementChild(){return {remove:()=>this.children.pop()}},replaceChildren(){this.children=[]},append(x){this.children.push(x)}}}
-var context=new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
+var context=new Proxy({createRadialGradient(){return {addColorStop(){}}},createLinearGradient(){return {addColorStop(){}}}},{get(o,k){return o[k]||function(){}},set(o,k,v){o[k]=v;return true}})
 var document={documentElement:{dataset:{}},getElementById(id){return elements[id]||(elements[id]=fakeNode(id))},createElement(tag){return fakeNode(tag)}}
 var window={devicePixelRatio:1,innerWidth:1200},localStorage={getItem(){return null},setItem(){}},location={origin:'http://127.0.0.1:11435'},performance={now(){return time}},ResizeObserver=class{observe(){}},rafSerial=0,rafPending=new Map(),requestAnimationFrame=function(f){rafPending.set(++rafSerial,f);return rafSerial},cancelAnimationFrame=function(id){rafPending.delete(id)},setTimeout=function(){},fetch=function(){return new Promise(()=>{})}
 function check(x,s){if(!x)throw Error(s)}
@@ -49,7 +49,7 @@ for(const mode of ['jarvis','ultron']){
  check(drawn>=29&&drawn<=32,'pressure pacing not stable 30Hz: '+drawn);
  check(maxPower>.80&&visibleFrames>=3,'pressure erased or dimmed the flash');
  check(motionClock-clockStart>=960&&motionClock-clockStart<=1000,'material clock slowed under pressure');
- check(trackSignals.length===0,'expired flash retained');
+ collectPathFlashes(time+2000);check(trackSignals.length===0,'expired directional flash retained');
  // Held drag must get native cadence while high pressure, without competing rotation.
  time+=17;canvas.listeners.pointerdown({button:0,pointerType:'mouse',pointerId:1,clientX:430,clientY:300});
  time+=17;canvas.listeners.pointermove({pointerId:1,clientX:520,clientY:370});
@@ -69,4 +69,4 @@ for(const mode of ['jarvis','ultron']){
 """)
 if let f=failure {print("FAIL: "+f);exit(1)}
 print(c.evaluateScript("JSON.stringify(results)")!.toString()!)
-print("PASS: selected fresh external processing pressure gate, Ollama pressure 30Hz, retained whole-route flash, native drag cadence, stale pressure and hidden resume.")
+print("PASS: selected fresh external processing pressure gate, Ollama pressure 30Hz, retained ordered directional flash, native drag cadence, stale pressure and hidden resume.")

@@ -541,13 +541,15 @@ function ambientFlash(now){
    if(!path.length)path=candidate;
    if(candidate.length>=(visualMode==="jarvis"?18:10)&&candidate.length<=54){path=candidate;break;}
   }
-  if(path.length)ambientSignal={path,start:now,life:940+ambientRandom()*160,power:.48+ambientRandom()*.10};
+  if(path.length){
+   const track=makeTrack(path),life=940+ambientRandom()*160,tail=220;
+   ambientSignal={...track,start:now,life,travel:life-tail,tail,power:.48+ambientRandom()*.10};
+  }
  }
  if(!ambientSignal)return null;
  const age=now-ambientSignal.start;
  if(age>=ambientSignal.life){ambientSignal=null;return null;}
- const power=ambientSignal.power*Math.min(1,age/55)*Math.exp(-Math.max(0,age-110)/245)*Math.max(0,1-Math.pow(age/ambientSignal.life,3));
- return {path:ambientSignal.path,power};
+ return {...ambientSignal,age};
 }
 let renderVisible=true,renderForeground=true,renderPressure=false,frameHandle=null;
 const renderCostClock=performance.now.bind(performance);
@@ -683,25 +685,19 @@ function jarvisLocalPose(layer,clock){
  const pitch=layer===4?Math.sin(t*.28)*.11:0,roll=layer===4?t*.027:0;
  return qMul(qAxis([0,0,1],roll),qMul(qAxis([0,1,0],t*v),qAxis([1,0,0],pitch)));
 }
-// Discrete zigzag offsets at actual polygon vertices; all wire segments
-// are straight edges between real nodes, without smoothed curves.
-function angularOffset(index,phase){
- const h=Math.sin((index+1)*12.9898+phase*78.233)*43758.5453;
- return h-Math.floor(h);
-}
-function transferPosition(a,b,u,phase){
- const r=Math.max(Math.hypot(a.x,a.y,a.z),Math.hypot(b.x,b.y,b.z));
- const index=Math.round(u*16),en=Math.min(u,1-u)*2,sign=index%2?1:-1;
- const side=sign*(.035+angularOffset(index,phase)*.042)*en;
- const lift=(angularOffset(index,phase+4)-.5)*.10*en;
- const p={x:a.x+(b.x-a.x)*u+side*Math.cos(phase),y:a.y+(b.y-a.y)*u+lift,z:a.z+(b.z-a.z)*u+side*Math.sin(phase)};
- const len=Math.hypot(p.x,p.y,p.z),max=r+.025;
- if(len>max){p.x*=max/len;p.y*=max/len;p.z*=max/len;}return p;
+// Cross-level contacts stay joined as their rings rotate independently.
+ // Every intermediate graph vertex is collinear with the two actual contacts;
+ // there are no arbitrary zigzag offsets or bowed connectors.
+function transferPosition(a,b,u){
+ return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u};
 }
 function buildJarvis(){
- const points=[],edges=[],rnd=random(7318),rings=[],longPaths=[],gimbals=[],transfers=[];
+ const points=[],edges=[],rnd=random(7318),rings=[],longPaths=[],gimbals=[],transfers=[],edgeKeys=new Set();
  function point(x,y,z,layer=0){points.push({x,y,z,layer,jitter:rnd()});return points.length-1;}
- function connect(i,j,width=1,opacity=1){if(i!==j)edges.push({i,j,width,opacity});}
+ function connect(i,j,width=1,opacity=1){
+  if(i===j)return false;const key=i<j?i+":"+j:j+":"+i;if(edgeKeys.has(key))return false;
+  edgeKeys.add(key);edges.push({i,j,width,opacity});return true;
+ }
  // Layered, engineered spheres: latitude tracks and concentric platters.
  const radii=[.28,.52,.76,.98];
  for(let L=0;L<radii.length;L++){
@@ -727,47 +723,28 @@ function buildJarvis(){
   for(let i=0;i<n;i++)if((i+4*k)%13!==0)connect(ids[i],ids[(i+1)%n],k<3?1.4:1,.7);
   longPaths.push(...ringRuns(ids,i=>(i+4*k)%13!==0));gimbals.push(ids);
  }
- // Curved surface rails connect adjacent latitude bands; the flexible
- // cross-level wires below follow the independently moving contact nodes.
+ // Connect the engineered concentric bands with short, true straight
+ // diagonal links. Long signals can traverse real junctions and ring edges.
  const outer=rings.filter(r=>r.L===3);
- // Long signals use the existing segmented ring arcs, never a chord across the sphere.
  for(const ring of rings)longPaths.push(...ringRuns(ring.ids,i=>(i+ring.L+ring.k)%14>1||ring.L===0));
- // Surface-routed curved transfer rails. They connect the large rings by following
- // the sphere's outer surface instead of drawing straight chords through the core.
- // Woven surface transfer rails bend repeatedly around the same shell.
- // Their real graph vertices share endpoints with the latitude bands.
- function wovenRail(from,to,phase,width=.74,opacity=.56){
-  const a=points[from],b=points[to],ra=Math.hypot(a.x,a.y,a.z),rb=Math.hypot(b.x,b.y,b.z);
-  const ua=[a.x/ra,a.y/ra,a.z/ra],ub=[b.x/rb,b.y/rb,b.z/rb],theta=Math.acos(clamp(ua[0]*ub[0]+ua[1]*ub[1]+ua[2]*ub[2],-1,1));
-  const cross=[ua[1]*ub[2]-ua[2]*ub[1],ua[2]*ub[0]-ua[0]*ub[2],ua[0]*ub[1]-ua[1]*ub[0]],norm=Math.hypot(...cross)||1;
-  const side=cross.map(x=>x/norm),count=Math.max(9,Math.ceil(theta*13)),ids=[from];
-  for(let h=1;h<count;h++){
-   const t=h/count,den=Math.sin(theta)||1,v=theta<.001?ua:ua.map((x,l)=>x*Math.sin((1-t)*theta)/den+ub[l]*Math.sin(t*theta)/den);
-   const wave=Math.min(t,1-t)*2*(h%2?1:-1)*(.040+angularOffset(h,phase)*.045);
-   const w=v.map((x,i)=>x+side[i]*wave),r=.98,d=Math.hypot(...w)||1;
-   ids.push(point(w[0]*r/d,w[1]*r/d,w[2]*r/d,3));
-  }
-  ids.push(to);for(let h=1;h<ids.length;h++)connect(ids[h-1],ids[h],width,opacity);
-  longPaths.push(ids);return ids;
+ function straightRail(from,to,width=.63,opacity=.56){
+  const a=points[from],b=points[to],length=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+  if(a.layer!==b.layer||length<.012)return;
+  const count=Math.max(1,Math.ceil(length/.18)),ids=[from];
+  for(let i=1;i<count;i++){const p=transferPosition(a,b,i/count);ids.push(point(p.x,p.y,p.z,a.layer));}
+  ids.push(to);for(let i=1;i<ids.length;i++)connect(ids[i-1],ids[i],width,opacity);
+  if(ids.length>2)longPaths.push(ids);
  }
- for(let k=0;k<outer.length-1;k++)for(let j=0;j<3;j++){
-  const n=outer[k].ids.length,i=(k*9+j*28+3)%n,offset=11+(j%2)*3;
-  wovenRail(outer[k].ids[i],outer[k+1].ids[(i+offset)%n],k*.7+j*1.1);
- }
- // A second sparse family runs across three bands rather than only the
- // adjacent ring. Thin and bent, attached to actual surface nodes.
- for(let k=0;k<4;k++){
-  const first=outer[k%3],last=outer[k%3+3],i=(k*19+12)%first.ids.length;
-  wovenRail(first.ids[i],last.ids[(i+24+k*5)%last.ids.length],k*1.3,.59,.45);
- }
- // Short straight diagonal edges connect adjacent rings on the same
- // shell into a faceted map, not isolated decorative rings.
+ // More contacts on larger shells, fewer in the nucleus. Nearest physical
+ // neighbors keep the lattice readable, rather than crossing the volume
+ // with arbitrary long same-shell chords.
  for(let layer=0;layer<4;layer++){
-  const bands=rings.filter(r=>r.L===layer);
-  for(let k=0;k<bands.length-1;k++)for(let j=0;j<5;j++){
-   const from=bands[k].ids[(j*11+k*7+layer*3)%bands[k].ids.length],a=points[from];
-   const choices=bands[k+1].ids.map(to=>({to,d:Math.hypot(points[to].x-a.x,points[to].y-a.y,points[to].z-a.z)})).filter(x=>x.d>.055&&x.d<.225).sort((a,b)=>a.d-b.d);
-   if(choices.length)connect(from,choices[Math.min(choices.length-1,j%3)].to,.60,.48);
+  const bands=rings.filter(r=>r.L===layer),contacts=layer===0?5:layer===1?7:layer===2?9:11;
+  for(let k=0;k<bands.length-1;k++)for(let j=0;j<contacts;j++){
+   const band=bands[k],next=bands[k+1],from=band.ids[(Math.floor(j*band.ids.length/contacts)+k*7+layer*3)%band.ids.length],a=points[from];
+   const choices=next.ids.map(to=>({to,d:Math.hypot(points[to].x-a.x,points[to].y-a.y,points[to].z-a.z)}))
+    .filter(x=>x.d>.035).sort((a,b)=>a.d-b.d);
+   if(choices.length)straightRail(from,choices[Math.min(choices.length-1,j%3)].to,layer===3?.67:.58,layer===3?.58:.48);
   }
  }
  // Fine spherical meridians define the outside of the reactor and its apertures.
@@ -777,29 +754,46 @@ function buildJarvis(){
      ids.push(point(.985*Math.sin(a)*Math.cos(angle),.985*Math.cos(a),.985*Math.sin(a)*Math.sin(angle),3));}
    for(let j=0;j<36;j++)if((j+2*k)%17>2)connect(ids[j],ids[(j+1)%36],.70,.44);
    longPaths.push(...ringRuns(ids,j=>(j+2*k)%17>2));
+   // The meridians meet actual outer band nodes, so their intersections
+   // are graph junctions rather than independent lines crossing visually.
+   for(let j=3;j<ids.length;j+=6){
+    const from=ids[j],a=points[from];
+    const nearest=outer.flatMap(r=>r.ids).map(to=>({to,d:Math.hypot(points[to].x-a.x,points[to].y-a.y,points[to].z-a.z)})).sort((a,b)=>a.d-b.d)[0];
+    if(nearest&&nearest.d<.22&&nearest.d>.015)connect(from,nearest.to,.58,.46);
+   }
+ }
+ // Join nearby nodes on tilted rings sharing the same rotating layer.
+ for(let k=0;k<gimbals.length;k++){
+  const first=gimbals[k],second=gimbals[(k+1)%gimbals.length];
+  for(let j=5;j<first.length;j+=12){const from=first[j],a=points[from];
+   const nearest=second.map(to=>({to,d:Math.hypot(points[to].x-a.x,points[to].y-a.y,points[to].z-a.z)})).sort((a,b)=>a.d-b.d)[0];
+   if(nearest&&nearest.d<.22&&nearest.d>.015)connect(from,nearest.to,.53,.42);
+  }
  }
  // Bright concentric nucleus with engineered radial spokes.
  const nucleus=point(0,0,0,5);
  for(let i=0;i<32;i++){const a=i*Math.PI/16,b=rotate({x:.17*Math.cos(a),y:.17*Math.sin(a),z:0},.45,.45,0);const n=point(b.x,b.y,b.z,5);if(i%4===0)connect(nucleus,n,1,.9);if(i>0)connect(n-1,n,1.7,1);if(i===31)connect(n-31,n,1.7,1);}
- // Three staggered transfer wires between concentric shells, plus contacts
+ // Five staggered straight transfer trunks between concentric shells, plus contacts
  // from the nucleus and the tilted gimbals. Actual endpoints rotate with their
  // own rings; dynamically posed intermediate vertices are part of the graph.
  function connectLevels(from,to,phase){
-  const a=points[from],b=points[to],ids=[from],bridgeEdges=[],steps=16;
-  for(let i=1;i<steps;i++){const u=i/steps,p=transferPosition(a,b,u,phase),id=point(p.x,p.y,p.z,-1);points[id].transfer=true;ids.push(id);}
-  ids.push(to);
-  for(let i=1;i<ids.length;i++){const edge={i:ids[i-1],j:ids[i],width:.63,opacity:.48,crossLevel:true};edges.push(edge);bridgeEdges.push(edge);}
-  transfers.push({from,to,phase,ids,edges:bridgeEdges});longPaths.push(ids);
+  // One real direct edge between the two rotating contact nodes. There are
+  // no intermediate decorative vertices. Its posed length is refreshed
+  // before every amber search just like the drawn straight segment.
+  const key=from<to?from+":"+to:to+":"+from;if(edgeKeys.has(key))return;
+  edgeKeys.add(key);
+  const edge={i:from,j:to,width:.63,opacity:.48,crossLevel:true};
+  edges.push(edge);transfers.push({from,to,phase,ids:[from,to],edges:[edge]});
  }
- // Reuse actual contacts between adjacent transfers to create three
+ // Reuse actual contacts between adjacent transfers to create five
  // continuous nucleus→inner→mid→outer→gimbal trunks, not isolated bridges.
- for(let k=0;k<3;k++){
-  const contacts=[nucleus+1+k*10];
+ for(let k=0;k<5;k++){
+  const contacts=[nucleus+1+k*6];
   for(let layer=0;layer<4;layer++){
    const bands=rings.filter(r=>r.L===layer),band=bands[(k*2+layer)%bands.length];
    contacts.push(band.ids[(k*23+layer*11+7)%band.ids.length]);
   }
-  contacts.push(gimbals[k*2][(k*19+5)%gimbals[k*2].length]);
+  const gimbal=gimbals[(k*2)%gimbals.length];contacts.push(gimbal[(k*19+5)%gimbal.length]);
   for(let i=1;i<contacts.length;i++)connectLevels(contacts[i-1],contacts[i],k*2.1+i*.7);
  }
  return {points,edges,longPaths,transfers,bridgeTime:NaN,localLayerPoses:[]};
@@ -829,7 +823,7 @@ function buildUltron(){
   }
   return ids;
  }
- const strands=[],innerKnots=[],lobeTips=[];
+ const strands=[],innerKnots=[],lobeTips=[],lobeStrands=[];
  lobes.forEach((c,k)=>{
    const hub=add(c[0]*.43,c[1]*.43,c[2]*.55,k+1);innerKnots.push(hub);
    curve(hubs[k%hubs.length],hub,11,rnd()*6.28,.075,11,1.3,.9);
@@ -845,19 +839,19 @@ function buildUltron(){
  lobes.forEach((center,k)=>{
   const hub=add(...center,k+1),origin=innerKnots[k],inner=curve(origin,hub,16,rnd()*6.28,.16+rnd()*.11,11,2.0,.95);strands.push(inner);outerHubs.push(hub);
   // Each lobe sprouts filaments with thinner secondary branches, never a triangulated mesh.
-  const tips=[];
+  const tips=[],localStrands=[];
   for(let j=0;j<7;j++){
    const a=rnd()*Math.PI*2,z=rnd()-.5,len=.27+rnd()*.22;
    const tip=add(center[0]+Math.cos(a)*len,center[1]+Math.sin(a)*len,center[2]+z*len*.95,k+1);
    const strand=curve(hub,tip,8,rnd()*6.28,.06+rnd()*.09,k+1,1.15,.68+rnd()*.21);
-   tips.push(tip);strands.push(strand);
+   tips.push(tip);strands.push(strand);localStrands.push(strand);
    for(let b=0;b<2;b++){
     const at=strand[2+Math.floor(rnd()*4)],q=points[at],ang=rnd()*Math.PI*2,r=.12+rnd()*.16;
     const end=add(q.x+Math.cos(ang)*r,q.y+Math.sin(ang)*r,q.z+(rnd()-.5)*r,12);
     curve(at,end,5,rnd()*6.28,.045,12,.58,.50+rnd()*.28);
    }
   }
-  lobeTips.push(tips);
+  lobeTips.push(tips);lobeStrands.push(localStrands);
   // Thin filaments arc back toward adjacent lobes without triangular faces.
   if(k>0){const other=strands[Math.floor(rnd()*strands.length)];curve(tips[k%tips.length],other[other.length-2],13,rnd()*6.28,.12,10,.65,.52);}
  });
@@ -906,6 +900,30 @@ function buildUltron(){
  // The old core chords were the only large uncurved organic edges. Replace
  // them with actual connected multi-hop curved geometry.
  for(let i=1;i<hubs.length;i++)curve(hubs[i-1],hubs[i],8,i*1.7,.055,0,.88,.60);
+ // Fine organic collaterals between actual filament junctions, not new
+ // floating decorations. Sparse local links deepen the network without
+ // making the blue brain an artificial triangular mesh.
+ const detailRnd=random(63017),distance=(i,j)=>Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y,points[i].z-points[j].z);
+ const linkedDetail=new Set();
+ function collateral(first,second,maxDistance,steps,phase){
+  let pair=null,best=Infinity;
+  for(const i of first)for(const j of second){
+   const d=distance(i,j),key=i<j?i+":"+j:j+":"+i;
+   if(i===j||d<.12||d>maxDistance||linkedDetail.has(key))continue;
+   const score=Math.abs(d-maxDistance*.60);if(score<best){pair=[i,j];best=score;}
+  }
+  if(!pair)return;const [i,j]=pair,key=i<j?i+":"+j:j+":"+i;linkedDetail.add(key);
+  curve(i,j,steps,phase,.035+detailRnd()*.025,12,.49,.47);
+ }
+ for(let k=0;k<lobeStrands.length;k++){
+  const local=lobeStrands[k];
+  for(let j=0;j<2;j++){
+   const first=local[(k+j*3)%local.length].slice(2,7),second=local[(k+j*3+2)%local.length].slice(3,8);
+   collateral(first,second,.46,5,detailRnd()*6.28);
+  }
+  if(k%2===0)collateral(lobeTips[k],lobeStrands[(k+1)%lobeStrands.length].flatMap(path=>path.slice(3,7)),.60,7,detailRnd()*6.28);
+ }
+
  return {points,edges,longPaths,peripheralPaths};
 }
 // Static routing weights in model coordinates, not camera projection. Match
@@ -1255,7 +1273,8 @@ function sparkLightning(now,strength,rnd){
  lastLightning=now;
  const path=chooseRoute(geom,rnd,true);if(!path.length)return;
  const chain=path.map(h=>({from:h.from,to:h.to,branch:false}));
- const life=360+rnd()*360;lightning.push({start:now,life,power:Math.min(1,strength*.8),seed:Math.floor(rnd()*1e8),chain,strikes:makeDischarges(life,rnd,true)});
+ const track=makeTrack(path),travel=routeTravelTime(track,true,rnd),tail=reduceMotion?270:200;
+ lightning.push({...track,start:now,travel,tail,life:travel+tail,power:Math.min(1,strength*.8),chain});
  if(lightning.length>5)lightning=lightning.slice(-5);
 }
 function jaggedPath(a,b,seed,amp){
@@ -1274,6 +1293,34 @@ function makeTrack(path){
  const lengths=[0];let total=0;
  for(const hop of path){const a=geom.points[hop.from],b=geom.points[hop.to];total+=hop.edge.arcLength||Math.max(.001,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));lengths.push(total);}
  return {path,lengths,total};
+}
+// Time is a function of actual model-space wire length, not frame count or
+// hop count. Longer routes travel at a similar visual speed within a bounded
+// interval. Each existing edge glows in place, then fades behind the front.
+function routeTravelTime(track,long,rnd){
+ const nominal=track.total*(reduceMotion?235:185);
+ return clamp(nominal*(.92+rnd()*.16),long?480:270,long?1000:680);
+}
+function directionalEnvelope(age,enter,exit,tail){
+ if(age<=enter||age>=exit+tail)return 0;
+ const rise=Math.min(1,(age-enter)/(reduceMotion?55:24));
+ const after=Math.max(0,age-exit),fraction=after/tail;
+ return rise*Math.exp(-after/(tail*.38))*Math.max(0,1-fraction*fraction);
+}
+function raiseDirectional(track,age,power,raise){
+ if(!track?.path?.length||!(track.total>0)||!(track.travel>0)||!(track.tail>0)||age<=0||age>=track.travel+track.tail)return;
+ const {lengths,total,travel,tail,path}=track;
+ // Binary-search past expired segments, then visit only reached edges.
+ // An edge lights as a whole material conductor; no floating dot/chord.
+ const expired=Math.max(0,(age-tail)/travel*total);
+ let lo=0,hi=path.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(lengths[mid+1]<=expired)lo=mid+1;else hi=mid;}
+ for(let i=lo;i<path.length;i++){
+  const enter=lengths[i]/total*travel;if(enter>=age)break;
+  const exit=lengths[i+1]/total*travel;
+  const energy=directionalEnvelope(age,enter,exit,tail);
+  if(energy>0)raise(path[i].edge,power*energy,{from:path[i].from,progress:clamp((age-enter)/Math.max(1e-6,exit-enter),0,1)});
+ }
 }
 function pointOnTrack(track,distance,coords){
  const d=clamp(distance,0,track.total),path=track.path;
@@ -1327,10 +1374,17 @@ function localContinuation(current,visited,rnd){
 }
 function scheduleTrack(path,start,rnd,long=false){
  if(!path.length)return;
- const track=makeTrack(path);
- const life=(long?430:220)+rnd()*(long?410:210);
- const forks=long&&!reduceMotion?connectedForks(path,random((sequence*941+path[0].from*137+path[path.length-1].to*29)|0)):[];
- trackSignals.push({...track,start,life,power:long?.90:.60+rnd()*.33,secondary:rnd()<.06,long,strikes:makeDischarges(life,rnd,long),forks});
+ const track=makeTrack(path),travel=routeTravelTime(track,long,rnd),tail=reduceMotion?270:190;
+ const branches=long&&!reduceMotion?connectedForks(path,random((sequence*941+path[0].from*137+path[path.length-1].to*29)|0)):[];
+ // A branch starts only when the ordered main wave reaches its junction,
+ // and propagates along its own actual connected edges at related speed.
+ const forks=branches.map(fork=>{
+  const branch=makeTrack(fork.path),root=path.findIndex(h=>h.from===fork.path[0].from);
+  const delay=track.lengths[Math.max(0,root)]/track.total*travel;
+  return {...branch,power:fork.power,delay,travel:clamp(branch.total/track.total*travel,75,340),tail};
+ });
+ const life=Math.max(travel+tail,...forks.map(f=>f.delay+f.travel+f.tail));
+ trackSignals.push({...track,start,life,travel,tail,power:long?.90:.60+rnd()*.33,secondary:rnd()<.06,long,forks});
 }
 function addPulse(strength=1){
  const now=performance.now();
@@ -1338,18 +1392,16 @@ function addPulse(strength=1){
  clearAmbient();
  pulse=Math.min(1.5,pulse+.55*strength);sequence++;
  if(!geom.edges.length)return;
- const territory=new Set();
  const rnd=random(731+sequence*11939),count=reduceMotion?4:Math.round(8+strength*5);
  // Each primary electrical discharge is one minimum-length route between
  // randomly sampled real vertices, with staggered but synchronized flashes.
  for(let n=0;n<count;n++){
   const long=n%2===0,path=chooseRoute(geom,rnd,long);
   if(!path.length)continue;
-  for(const h of path)territory.add(h.edge);
   scheduleTrack(path,now+n*(18+rnd()*16),rnd,long);
  }
  if(sequence%3===1||strength>1.15)sparkLightning(now,strength,rnd);
- if(sequence%3===1||strength>1.12)shockwaves.push({edges:[...territory],start:now,life:360+rnd()*180,power:Math.min(1,strength)});
+ // No whole-territory preflash: local residual energy follows reached wires only.
  const limit=reduceMotion?55:Math.round(65+35*firingDensity);
  trackSignals=trackSignals.filter(e=>now-e.start<e.life);
  if(trackSignals.length>limit)trackSignals=trackSignals.slice(-limit);
@@ -1464,58 +1516,40 @@ function drawReactorBands(cx,cy,scale,now,p){
  ctx.strokeStyle=rgba(p.main,.66);ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();polygonArc(cx,cy,r*1.24,r*1.24,-t*.38,-t*.38+Math.PI*2,16);ctx.stroke();ctx.setLineDash([]);
 }
 function collectPathFlashes(now){
- const edgePower=new Map(),nodePower=new Map();
- function raise(edge,power){
+ const edgePower=new Map(),nodePower=new Map(),edgeFront=new Map();
+ function raise(edge,power,wave=null){
   if(!edge||power<=0||edge.visualAllowed===false)return;
-  const v=clamp(power,0,1);edgePower.set(edge,Math.max(v,edgePower.get(edge)||0));
-  nodePower.set(edge.i,Math.max(v,nodePower.get(edge.i)||0));
-  nodePower.set(edge.j,Math.max(v,nodePower.get(edge.j)||0));
+  const v=clamp(power,0,1),old=edgePower.get(edge)||0;
+  if(v>old){
+   edgePower.set(edge,v);
+   if(wave&&wave.progress<1)edgeFront.set(edge,wave);else edgeFront.delete(edge);
+  }
+  // The destination junction cannot light before the advancing front
+  // has crossed the actual conductor.
+  const reached=wave&&wave.progress<1?[wave.from]:[edge.i,edge.j];
+  for(const node of reached)nodePower.set(node,Math.max(v,nodePower.get(node)||0));
  }
  trackSignals=trackSignals.filter(e=>now-e.start<e.life);
  for(const signal of trackSignals){
   const age=now-signal.start;if(age<0||age>=signal.life)continue;
-  // A rapid first discharge and optional short, dimmer re-strikes occur across
-  // the whole connected path. Nothing travels or grows across empty space.
-  const power=signal.power*dischargeEnvelope(age,signal.life,signal.strikes);
-  for(const hop of signal.path)raise(hop.edge,power);
-  for(const fork of signal.forks||[])for(const hop of fork.path)raise(hop.edge,power*fork.power);
+  // A directional wave energizes ordered real edges. Branches cannot
+  // pre-light a destination before the front reaches their graph junction.
+  raiseDirectional(signal,age,signal.power,raise);
+  for(const fork of signal.forks||[])raiseDirectional(fork,age-fork.delay,signal.power*fork.power,raise);
  }
  lightning=lightning.filter(b=>now-b.start<b.life);
- for(const bolt of lightning){
-  const age=now-bolt.start,t=age/bolt.life;
-  const power=bolt.power*dischargeEnvelope(age,bolt.life,bolt.strikes);
-  for(const hop of bolt.chain){
-   const edge=geom.links[hop.from].find(x=>x.to===hop.to)?.edge;
-   raise(edge,power*(hop.branch?.42:1));
-  }
- }
- // A dim residual charge belongs only to this event's recruited tissue. No
- // expanding radial wash can illuminate unrelated conductors across a gap.
- shockwaves=shockwaves.filter(w=>now-w.start<w.life);
- for(const wave of shockwaves){
-  const t=clamp((now-wave.start)/wave.life,0,1);
-  const field=wave.power*.08*(1-Math.exp(-t*10))*Math.exp(-t*3.5)*(1-t);
-  if(field>.006)for(const edge of wave.edges)raise(edge,field);
- }
- // Material persistence: a previously energized wire retains only a tiny fraction
- // of its intensity with a short exponential decay. Width and geometry never change.
- for(const [edge,residual] of edgeAfterglow){
-   const v=residual.value*Math.exp(-Math.max(0,now-residual.time)/170);
-   if(v<.009){edgeAfterglow.delete(edge);continue;}
-   residual.value=v;residual.time=now;
-   raise(edge,v);
- }
- for(const [edge,energy] of edgePower){
-   if(energy<.24)continue;
-   const old=edgeAfterglow.get(edge),value=Math.min(.14,energy*.16);
-   edgeAfterglow.set(edge,{value:Math.max(value,old?.value||0),time:now});
- }
- if(edgeAfterglow.size>900){const old=[...edgeAfterglow.entries()].sort((a,b)=>a[1].value-b[1].value);for(let i=0;i<old.length-900;i++)edgeAfterglow.delete(old[i][0]);}
+ for(const bolt of lightning)raiseDirectional(bolt,now-bolt.start,bolt.power,raise);
+ // The older shockwave lit the entire territory early, defeating direction.
+ // The actual local, time-decaying afterglow below is the only residual.
+ shockwaves=[];
+ // The analytic local envelope already includes a fading afterglow after
+ // the front exits each edge. Do not add frame-sampled residuals that vary
+ // by refresh rate or re-light territory ahead of the front.
  // Decorative light uses its own decay and never enters the observed
  // activity afterglow map, even at the higher visible peak intensity.
  const ambient=ambientFlash(now);
- if(ambient)for(const hop of ambient.path)raise(hop.edge,ambient.power);
- return {edgePower,nodePower};
+ if(ambient)raiseDirectional(ambient,ambient.age,ambient.power,raise);
+ return {edgePower,nodePower,edgeFront};
 }
 function curveControls(edge,coords){
  const a=coords[edge.i],b=coords[edge.j];
@@ -1604,7 +1638,7 @@ function frame(now,staticRedraw=false){
    layerPoses=geom.localLayerPoses.map(local=>qNorm(qMul(orientation,local)));
  }
  const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
- projection=coords;const illumination=visualPaused?{edgePower:new Map(),nodePower:new Map()}:collectPathFlashes(now);
+ projection=coords;const illumination=visualPaused?{edgePower:new Map(),nodePower:new Map(),edgeFront:new Map()}:collectPathFlashes(now);
  const related=selected<0?null:new Set([selected]);
  if(related)for(const h of visibleNodeLinks(selected))related.add(h.to);
  // Far-to-near wire order and intensity create volumetric depth.
@@ -1630,8 +1664,22 @@ function frame(now,staticRedraw=false){
   const edgeEnergy=visualMode==="jarvis"?.012:.025;
   const baseAlpha=depth*e.opacity+(visualMode==="ultron"&&e.width>1.4?.07:0)+edgeEnergy*visualEnergy+.010*pulse;
   const base=front>.74?p.shell:p.faint;
-  ctx.globalAlpha=fade*(highlight?.92:clamp(baseAlpha+(1-baseAlpha)*energy*.96,0,1));
+  const litAlpha=clamp(baseAlpha+(1-baseAlpha)*energy*.96,0,1),wave=illumination.edgeFront?.get(e);
+  ctx.globalAlpha=fade*(highlight?.92:litAlpha);
   ctx.strokeStyle=highlight?brightStyle:energy?rgba(flashColor(base,p,energy),1):front>.74?shellStyle:faintStyle;
+  // Direct inter-shell conductors can be much longer than one ring segment.
+  // Advance the glow along the existing stroke with one material gradient,
+  // rather than jumping the full wire or drawing a second traveling overlay.
+  if(!highlight&&visualMode==="jarvis"&&e.crossLevel&&energy>0&&wave&&wave.progress<1){
+   const first=wave.from===e.i?a:b,last=wave.from===e.i?b:a,span=Math.hypot(last.x-first.x,last.y-first.y);
+   if(span>2){
+    const head=clamp(wave.progress,0,1),soft=Math.min(.10,5/span),lit=rgba(flashColor(base,p,energy),litAlpha),dark=rgba(base,baseAlpha);
+    const gradient=ctx.createLinearGradient(first.x,first.y,last.x,last.y);
+    gradient.addColorStop(0,lit);gradient.addColorStop(Math.max(0,head-soft),lit);
+    gradient.addColorStop(Math.min(1,head+soft*.25),dark);gradient.addColorStop(1,dark);
+    ctx.globalAlpha=fade;ctx.strokeStyle=gradient;
+   }
+  }
   ctx.shadowBlur=energy>.68?1.2:0;
   traceGeometryEdge(e,coords);
  }

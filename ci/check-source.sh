@@ -30,6 +30,7 @@ swift test_pause.swift
 swift test_node_inspection_reduced.swift
 swift test_animation.swift
 swift test_shortest.swift
+swift test_directional.swift
 swift test_focus.swift
 swift test_idle.swift
 swift test_idle_reduced.swift
