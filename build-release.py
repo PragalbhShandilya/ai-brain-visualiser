@@ -33,7 +33,10 @@ RUNTIME_ASSETS=[
 BASE="https://github.com/astral-sh/python-build-standalone/releases/download/20261215/"
 SOURCE_FILES=("Observatory.swift","MenuBarMonitor.swift","gemma-monitor.py","local_inventory.py","routed_usage.py","device_resources.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")
 def sha(path):
-    with path.open("rb") as fp:return hashlib.file_digest(fp,"sha256").hexdigest()
+    digest=hashlib.sha256()
+    with path.open("rb") as fp:
+        for block in iter(lambda:fp.read(1024*1024),b""):digest.update(block)
+    return digest.hexdigest()
 def run(*args,**kw):
     return subprocess.run(args,check=True,text=True,**kw)
 def obtain(cache,asset):
