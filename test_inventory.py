@@ -11,20 +11,26 @@ BASE = "http://localhost:1234"
 
 
 class Discovery(unittest.TestCase):
-    def fetch(self, payload, kind=LM, status=200, origin=BASE):
+    def fetch(self, payload, kind=LM, status=200, origin=BASE, encoding="identity"):
         with patch("local_inventory.http.client.HTTPConnection") as make:
             conn = make.return_value
             response = conn.getresponse.return_value
             response.status, response.length = status, 0
+            response.getheader.return_value=encoding
             response.read.return_value = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
             result = Inventory(kind, origin).snapshot()
             conn.request.assert_called_once_with("GET", "/api/v1/models" if kind == LM else "/v1/models",
-                                                 headers={"Accept": "application/json"})
+                                                 headers={"Accept": "application/json","Accept-Encoding":"identity"})
             conn.close.assert_called_once()
             make.assert_called_once_with("::1" if "[::1]" in origin else "127.0.0.1",
                                          int(origin.rstrip("/").split(":")[-1]), timeout=1.5)
             return result
 
+    def test_encoded_inventory(self):
+        state=self.fetch({"models":[]},encoding="gzip")
+        self.assertEqual(state["reason"],"invalid_encoding")
+        self.assertFalse(state["discovery_available"])
+        self.assertTrue(state["connected"])
     def test_origins(self):
         for address in ["localhost.evil:80","127.1:80","127.0.0.2:80","[::ffff:127.0.0.1]:80",
                         "localhost:1/path","a:b@localhost:1234","localhost:1#","localhost:1?",

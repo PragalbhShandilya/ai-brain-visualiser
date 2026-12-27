@@ -4,13 +4,13 @@ The MIT source is public. No signed prebuilt application download exists yet. Ke
 
 ## Source-only release
 
-- Use the clean public source history and point the GitHub pre-release tag at the exact fully tested commit. GitHub provides its automatic Source code (zip) and Source code (tar.gz) archives. Do not attach the ad-hoc-signed QA ZIP or any application binary.
+- Use the clean public source history and point the GitHub release tag (stable only after exact hosted Apple Silicon CI and local native/source archive gates pass) at the exact fully tested commit. GitHub provides its automatic Source code (zip) and Source code (tar.gz) archives. Do not attach the ad-hoc-signed QA ZIP or any application binary.
 - Build from an extracted archive without `.git` using `bash "./Open Observatory.command" --no-launch` in a disposable folder, verify the native app, and run an isolated smoke test. Validate first build, staging and rollback failure fixtures.
 - Include the Apple Silicon/macOS 14+, free Command Line Tools and native Python 3.9+ prerequisites. No Developer ID is needed to compile the local developer app. Ollama and a local model are installed separately. Explain exact token-count coverage and illustrative graphics.
 
 ## Advanced private packaging
 
-This is release-manager QA only, not the beginner install path. A clean Git checkout, Apple Silicon macOS, Xcode CLI/SDK and Python 3.14+ are required. `python3 build-release.py` obtains the pinned runtime assets, verifies their checksums, includes project and third-party licenses, embeds exact source hashes and the source commit, and creates a local ad-hoc-signed ZIP plus checksum under `dist/`. Run `python3 test-release.py dist/<versioned-archive>.zip` to verify it locally. Do not publish this ad-hoc archive.
+This is release-manager QA only, not the beginner install path. A clean Git checkout, Apple Silicon macOS, Xcode CLI/SDK and Python 3.14+ are required. `python3 build-release.py` uses only already available pinned runtime assets in the local private cache (fails if missing, no automatic download), verifies their checksums, includes project and third-party licenses, embeds exact source hashes and the source commit, and creates a local ad-hoc-signed ZIP plus checksum under `dist/`. Run `python3 test-release.py dist/<versioned-archive>.zip` to verify it locally. Do not publish this ad-hoc archive.
 
 ## Future signed binary release
 

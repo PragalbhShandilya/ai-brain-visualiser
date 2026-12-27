@@ -606,8 +606,27 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func windowDidDeminiaturize(_ notification:Notification) {syncVisibility(notification)}
     func applicationDidHide(_ notification:Notification) {syncVisibility()}
     func applicationDidUnhide(_ notification:Notification) {syncVisibility()}
+    /// One native, read-only Launch Services hint per primary page load.
+    /// No paths, process lists, command execution, server start or port probe.
+    /// Registration is a hint about GUI presence, not execution or API readiness.
+    private func runtimePresenceHints() -> [String:[String:Bool]] {
+        let identifiers=["ollama":"com.electron.ollama","lmstudio":"ai.elementlabs.lmstudio"]
+        return identifiers.mapValues { identifier in
+            let located=NSWorkspace.shared.urlForApplication(withBundleIdentifier:identifier)
+            let registered=located.flatMap { Bundle(url:$0)?.bundleIdentifier } == identifier
+            let running=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).contains { !$0.isTerminated }
+            return ["installed":registered,"running":running]
+        }
+    }
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
         syncVisibility()
+        if !smokeMode,webView === primaryView,webView.url==origin.appendingPathComponent("observatory"),
+           let data=try? JSONSerialization.data(withJSONObject:runtimePresenceHints()),
+           let json=String(data:data,encoding:.utf8) {
+            // Fixed keys and booleans only. External webpages cannot receive
+            // the hint; the app's own primary UI may choose to display it.
+            webView.evaluateJavaScript("if(typeof setNativeRuntimePresence==='function')setNativeRuntimePresence(\(json));",completionHandler:nil)
+        }
         if smokeMode,!smokeStarted,webView === primaryView,webView.url?.path=="/observatory" {
             smokeStarted=true
             DispatchQueue.main.asyncAfter(deadline:.now()+2.4){[weak self] in
@@ -706,7 +725,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         JSON.stringify({title:document.title, note:document.getElementById('modelSetupNote').textContent,
         model:document.getElementById('modelSelect').value,
         choices:Array.from(document.getElementById('modelSelect').options).map(x=>x.value).filter(Boolean),
-        route:document.getElementById('routeCoverage').textContent,deviceResources:['deviceCPU','deviceRAM','deviceRX','deviceTX'].map(id=>document.getElementById(id)?.textContent??null),visualisers:[document.getElementById('jarvisMode').textContent,document.getElementById('ultronMode').textContent]})
+        route:document.getElementById('routeCoverage').textContent,guidedSetupAvailable:typeof setNativeRuntimePresence==='function'&&!!document.getElementById('guidedSetup'),deviceResources:['deviceCPU','deviceRAM','deviceRX','deviceTX'].map(id=>document.getElementById(id)?.textContent??null),visualisers:[document.getElementById('jarvisMode').textContent,document.getElementById('ultronMode').textContent]})
         """
         guard let view=primaryView else {fail("Primary window unavailable");return}
         view.evaluateJavaScript(js){[weak self] data,error in

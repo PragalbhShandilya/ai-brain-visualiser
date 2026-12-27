@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.0 — source release: guided local setup and telemetry reliability
+
+- Compact first-run setup guide distinguishes a registered/running GUI app, actual API inventory, model readiness and reported usage. Positive native hints for known Ollama and LM Studio bundle identities appear only at primary window load; no app/process launch, extra provider scans, automatic requests or downloads. Editable provider port suggestions never start a runtime.
+- Connection diagnostics use existing read-only status results and explicit user-selected provider checks, distinguish unavailable/unknown/reported loading and usage, and explain unsupported endpoints/auth, timeouts and malformed results without leaking raw backend errors. Beginner source build and troubleshooting instructions clarified.
+- Power attribution captures request/model/eligibility before sensor acquisition; workload-transition samples cannot enter a different request's median or idle baseline. Whole-device readings age from the start of acquisition.
+- Ollama streaming completion requires complete declared transfer framing and valid protocol terminal/error events before usage is committed; malformed/truncated responses cannot contribute exact counts. Non-stream responses are relayed in bounded chunks; oversized bodies remain uncounted.
+
 ## 3.0.0 beta.28 — explicit runtime usage, session charts and windowless menu monitoring
 
 - Experimental LM Studio compatible single-choice text-chat route, explicitly configured by the user for a trusted local-only server with LM Link and JIT loading disabled. Exact loaded instance, native model key/format and compatible inventory rechecked before every request; no automatic startup/loading, settings edits, credentials, tools or redirects. Valid terminal API reports only, with unknown/zero/failed coverage, separate aggregate. External locality cannot be independently verified; MLX-LM remains discovery-only because advertised cached IDs do not guarantee preloaded/offline execution.

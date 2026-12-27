@@ -66,6 +66,9 @@ def main():
         assert plist["ObservatoryBundledRuntime"] and plist["LSMinimumSystemVersion"]=="14.0"
         beta_match=re.search(r"beta\.(\d+)\.",archive.name) or re.search(r"beta\.(\d+)-",archive.name)
         beta=int(beta_match.group(1)) if beta_match else 0
+        if archive.name.endswith("-3.0.0-macos-arm64-private-qa.zip"):
+            assert plist["CFBundleShortVersionString"]=="3.0.0" and plist["CFBundleVersion"]=="30029"
+            beta=29  # Feature gate for stable source version, monotonic build 30029.
         if beta: assert plist["CFBundleVersion"]==str(30000+beta)
         assert app.name=="AI Brain Visualiser.app" and plist["CFBundleDisplayName"]=="AI Brain Visualiser" and plist["CFBundleIdentifier"]=="local.ai.brainvisualiser.beta"
         assert (app/"Contents/Resources/runtime/python/bin/python3").exists()
@@ -88,15 +91,16 @@ def main():
         offline=run_smoke(app,open_port(),root)
         assert offline["title"].startswith("AI Brain Visualiser") and offline["visualisers"]==["Visualiser 1","Visualiser 2"],offline
         if beta>=9: assert len(offline["deviceResources"])==4 and all(isinstance(v,str) for v in offline["deviceResources"]),offline
+        if beta>=29: assert offline["guidedSetupAvailable"] is True,offline
         assert "unavailable" in offline["note"].lower() and not offline["choices"] and not offline["model"],offline
         print("PASS: relocated app, no host Python/Xcode PATH, Ollama absent; setup shown, no prompts.")
         cases=[
             ([],[],True,[],"","No confirmed local models"),
             ([{"name":"llama3:8b","size":4000000000},{"name":"qwen:7b","size":3500000000},
               {"name":"gemini:cloud","size":1,"remote_model":"remote"},{"name":"unknown:1","size":0}],
-             [{"name":"qwen:7b","size":3500000000,"size_vram":2500000000}],True,["qwen:7b","llama3:8b"],"qwen:7b","Loaded · idle"),
+             [{"name":"qwen:7b","size":3500000000,"size_vram":2500000000}],True,["qwen:7b","llama3:8b"],"qwen:7b","Loaded (reported)" if beta>=29 else "Loaded · idle"),
             ([{"name":"remote:cloud","size":0,"remote_host":"https://example.invalid"}],[],True,[],"","No confirmed local models"),
-            ([],[],False,[],"","inventory is unavailable")]
+            ([],[],False,[],"","inventory unavailable" if beta>=29 else "inventory is unavailable")]
         for tags,loaded,inventory_ok,choices,selected,note in cases:
             server,calls=make_provider(tags,loaded,inventory_ok)
             try:

@@ -6,7 +6,7 @@ AI Brain Visualiser is a free, open-source **Ollama token usage monitor and loca
 
 Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
-**[Download the v3.0.0-beta.26 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.26)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
+**[Download source releases (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
 Choose **Source code (zip)** on the release page. Free MIT-licensed source code for Apple Silicon, macOS 14+. Build locally; no signed prebuilt application is published. The `main` branch may contain newer development changes.
 
@@ -25,7 +25,7 @@ A signed, notarized macOS download is planned for later; the current release bui
 No paid Apple Developer membership, Homebrew or separate Python packages are required. This compiles an app locally from source; it is not a prebuilt download.
 
 1. Open Terminal and run `xcode-select --install` if Apple's [Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) are not already installed. Accept the system installer and wait for it to finish.
-2. Install a currently supported native Python for Mac from [python.org](https://www.python.org/downloads/macos/). The source requires Python 3.9+, but older unsupported versions are not recommended. Open a fresh Terminal window and check:
+2. Check for native Python already installed. Python 3.9+ is required; a supported current version is recommended. Only if missing or unsupported, install it separately from [python.org](https://www.python.org/downloads/macos/). The launcher does not download Python or any packages. Open a fresh Terminal window and check:
 
    ```sh
    uname -m
@@ -33,7 +33,13 @@ No paid Apple Developer membership, Homebrew or separate Python packages are req
    ```
 
    Architecture should be `arm64`. Python should report 3.9 or newer.
-3. Clone the public repository and build:
+3. Download **Source code (zip)** from the [release page](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases), then unzip it into a writable folder such as Documents. Open Terminal, type `cd ` (with a trailing space), drag the extracted folder into Terminal, and press Enter. Run:
+
+   ```sh
+   bash "./Open Observatory.command"
+   ```
+
+   If you prefer Git, clone the repository, enter the folder and run the same command:
 
    ```sh
    git clone https://github.com/PragalbhShandilya/ai-brain-visualiser.git
@@ -41,9 +47,12 @@ No paid Apple Developer membership, Homebrew or separate Python packages are req
    bash "./Open Observatory.command"
    ```
 
-   Alternatively, click **Code → Download ZIP** on GitHub, extract the complete source folder, and open Terminal in that extracted folder before running the same `bash` command. (Type `cd ` then drag the extracted folder from Finder into Terminal, then press Enter.) Keep the folder in a writable location such as Documents, not a disk image.
-4. The launcher builds and opens **AI Brain Visualiser Developer.app** in the source folder. Double-click that app in Finder for subsequent launches; keep your installed Python. If using a custom Python environment, Finder may not inherit its Terminal path; use the official Python installer or a supported Homebrew Python path if detection fails.
-5. Install/open [Ollama for Mac](https://ollama.com/download/mac) separately and choose a confirmed locally installed model. For API-reported tokens, follow the app’s optional **Connect token tracking** instructions for a compatible client. Without Ollama or routed usage, relevant metrics may be unknown.
+4. The launcher builds and opens **AI Brain Visualiser Developer.app** in that folder. Double-click the app for future launches; keep your installed Python. If Finder cannot find Python, use the official Python installer or a supported Homebrew Python path; do not disable macOS security controls.
+5. For Ollama tracking, open [Ollama for Mac](https://ollama.com/download/mac) separately and select a model already installed locally. The model list refreshes. Mac resource metrics can appear without a model. For exact API-reported tokens, use **Connect token tracking** and a compatible client.
+
+The first model load or your first model download is handled by your own runtime, not this app. A loaded model may be idle; an unknown count is not zero.
+
+Use the compact **Setup** guide in Usage for runtime, model and usage steps. The native app may indicate that Ollama or LM Studio's GUI is registered/running at window open; that is not API availability or model execution. An absent hint is unknown, including CLI-only installations. Choose an existing runtime and enter its trusted loopback origin to perform a single explicit provider check, or deliberately start llama.cpp server metrics on an already enabled endpoint. Connection diagnostics distinguish unavailable, authentication/redirect/timeout, malformed inventory, reported loading and observed activity without testing inference.
 
 ### Upgrade an existing source build
 
@@ -56,7 +65,7 @@ bash "./Open Observatory.command"
 
 If Git reports a conflict or local changes, stop and preserve them; don't reset the repository. If you downloaded a ZIP, extract the newer source into a separate folder instead. The launcher verifies the staged app before replacing an existing build, keeps a uniquely named previous app backup, and prints its location. Old backups are not deleted automatically.
 
-The app does not automatically restart Ollama, download models, change global configuration or send prompts.
+The app never automatically starts a runtime, downloads model weights or components, installs dependencies, changes global configuration or sends prompts. The advanced private QA builder also fails if its pinned runtime cache is missing rather than downloading components. System build prerequisites and runtimes are separate, user-managed installations.
 
 ## What you can track
 
@@ -149,6 +158,9 @@ Monitoring uses local loopback connections. The app retains session metadata in 
 
 - **No model detected?** Start Ollama and run `ollama list` in Terminal to check that a local model is installed. The model inventory refreshes; cloud and ambiguous identities are excluded. Avoid starting a second Ollama server.
 - **No token totals?** Use the app's optional token-tracking connection and finish a supported request. A direct client may provide activity only.
+- **Ollama responded, but inventory unavailable?** The local server is reachable but did not provide usable model status. Exact routing requires the installed and loaded inventories. Check the runtime and try again; the app does not start or repair it automatically.
+- **Other runtime unavailable?** Use an already-running trusted server and its exact HTTP loopback origin (for example, `http://127.0.0.1:1234` for LM Studio or `http://127.0.0.1:8080` for llama.cpp if configured that way). These are examples, not discovery scans. An auth denial is unsupported; no credentials are accepted. A redirect or malformed response is refused. For llama.cpp, `/metrics` must already be enabled, and model-query/router mode is unsupported.
+- **LM Studio route refused?** In LM Studio, verify the exact already-loaded instance identifier and local-only/JIT/LM Link settings, then try **Discover models** on that same explicit origin. Discovery/loaded status is not proof of active generation or locality. A failed route check does not imply that the model is unloaded; the identity might be unverified or unreachable.
 - **Monitor port already in use?** Quit existing AI Brain Visualiser/Observatory windows and reopen one app. Do not kill an unfamiliar process or expose port 11435 externally.
 - **Keyboard control:** Tab to focus the visualiser. Arrow keys orbit; plus/minus zoom; 0 resets zoom; Enter or Space selects a schematic node near the centre; Shift+arrows follow visible connected links. Escape clears inspection, stops manual momentum or restores panels; automatic orbit may resume. Command-N opens a new view; Command-W closes the focused view.
 - **Resource or power value unavailable?** The app needs valid, fresh readings; it does not fabricate estimates. AI power also needs an appropriate baseline.

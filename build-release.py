@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a pre-release, ad-hoc-signed arm64 macOS 14+ beta candidate.
+"""Build a private ad-hoc-signed arm64 macOS 14+ QA package.
 
 Builder requirements: macOS Apple Silicon, Xcode CLI/SDK, Python >=3.14
 (for zstd notices extraction). Recipients do not need Xcode or Python.
@@ -19,12 +19,11 @@ import sys
 import tarfile
 import tempfile
 import urllib.parse
-import urllib.request
 from compression import zstd
 
 ROOT=Path(__file__).resolve().parent
 VERSION="3.0.0"
-BUILD="30028"
+BUILD="30029"
 RUNTIME_ASSETS=[
     ("cpython-3.13.18+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
      "d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8",22986874),
@@ -42,19 +41,10 @@ def obtain(cache,asset):
     if path.exists():
         if path.stat().st_size!=size or sha(path)!=digest:raise RuntimeError("Cached asset hash mismatch: "+name)
         return path
-    temp=path.with_suffix(path.suffix+".partial")
-    url=BASE+urllib.parse.quote(name,safe="")
-    try:
-        request=urllib.request.Request(url,headers={"User-Agent":"AI-Brain-Visualiser-private-release-builder"})
-        with urllib.request.urlopen(request,timeout=60) as r,temp.open("wb") as f:
-            if urllib.parse.urlsplit(r.geturl()).hostname not in {"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"}:
-                raise RuntimeError("Unexpected runtime download host")
-            shutil.copyfileobj(r,f)
-        if temp.stat().st_size!=size or sha(temp)!=digest:raise RuntimeError("Runtime asset hash/size mismatch")
-        temp.replace(path)
-    finally:
-        if temp.exists():temp.unlink()
-    return path
+    # Source releases use the local launcher, not this QA-only builder.
+    # Never download a runtime/component automatically; only a pre-existing
+    # exact pinned cache is permitted for private reproducibility testing.
+    raise RuntimeError("Pinned runtime asset absent from local cache: "+name)
 def extract_notices(full,target):
     target.mkdir(parents=True,exist_ok=True)
     count=0;metadata=None
@@ -127,23 +117,23 @@ def main():
                "CFBundleDisplayName":args.name,"CFBundlePackageType":"APPL","CFBundleIconFile":"AppIcon.icns",
                "CFBundleShortVersionString":VERSION,"CFBundleVersion":BUILD,"LSMinimumSystemVersion":"14.0",
                "LSRequiresNativeExecution":True,"NSHighResolutionCapable":True,"ObservatoryBundledRuntime":True,
-               "ObservatoryReleaseChannel":"private-beta","NSAppTransportSecurity":{"NSAllowsLocalNetworking":True}}
+               "ObservatoryReleaseChannel":"private-qa","NSAppTransportSecurity":{"NSAllowsLocalNetworking":True}}
         (app/"Contents/Info.plist").write_bytes(plistlib.dumps(plist))
-        manifest={"release_channel":"private-beta-ad-hoc-not-notarized","macos_min":"14.0","arch":"arm64",
+        manifest={"release_channel":"private-qa-ad-hoc-not-notarized","macos_min":"14.0","arch":"arm64",
                   "source_commit":source_commit,"working_tree_dirty":dirty,"display_name":args.name,
                   "source_files_sha256":{name:sha(ROOT/name) for name in SOURCE_FILES},
                   "runtime":{"python":"3.13.18","release":"20261215","assets":[{"name":n,"sha256":h,"bytes":z,"source":BASE+urllib.parse.quote(n,safe="")} for n,h,z in RUNTIME_ASSETS],"dependency_license_texts":count}}
         (res/"ReleaseManifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
-        (res/"PrivateBetaReadme.txt").write_text("Private beta, Apple Silicon macOS 14+. Python is bundled; local Ollama is separately required for model activity. This is not Developer ID signed or notarized. Do not distribute publicly. No model weights or user data are included.\n")
+        (res/"PrivateBetaReadme.txt").write_text("Private QA package, Apple Silicon macOS 14+. Python is bundled; local Ollama is separately required for model activity. This is not Developer ID signed or notarized. Do not distribute publicly. No model weights or user data are included.\n")
         detected=run(str(python),"-I","-B","-c","import sys,ssl,plistlib,http.server,platform; print(sys.version_info[:3],platform.machine()); assert sys.version_info[:3]==(3,13,18) and platform.machine()=='arm64'",env={"PATH":"/not-installed","HOME":str(stage)},capture_output=True)
         print("Runtime",detected.stdout.strip())
         signed=audit_and_sign(app);print("Signed and audited Mach-O files:",signed)
         slug=re.sub(r"-+","-",args.name.lower().replace(" ","-")).strip("-")
-        archive=output/(slug+"-3.0.0-beta.28-macos-arm64.zip")
+        archive=output/(slug+"-3.0.0-macos-arm64-private-qa.zip")
         candidate=output/(archive.name+".new")
         if candidate.exists():candidate.unlink()
         run("/usr/bin/ditto","-c","-k","--sequesterRsrc","--keepParent",str(app),str(candidate))
         candidate.replace(archive)
         (output/(archive.name+".sha256")).write_text(sha(archive)+"  "+archive.name+"\n")
-        print("Private beta candidate:",archive.name,"bytes",archive.stat().st_size,"sha256",sha(archive))
+        print("Private QA package:",archive.name,"bytes",archive.stat().st_size,"sha256",sha(archive))
 if __name__=="__main__":main()

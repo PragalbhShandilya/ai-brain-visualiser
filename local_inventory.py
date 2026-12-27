@@ -194,12 +194,12 @@ class Inventory:
             if remaining<=0: return dict(state,reason="timeout")
             timer=threading.Timer(remaining,expire)
             timer.daemon=True;timer.start()
-            conn.request("GET", PATHS[self.kind], headers={"Accept": "text/plain", "Accept-Encoding": "identity"} if metrics else {"Accept": "application/json"})
+            conn.request("GET", PATHS[self.kind], headers={"Accept": "text/plain", "Accept-Encoding": "identity"} if metrics else {"Accept": "application/json", "Accept-Encoding": "identity"})
             response = conn.getresponse()
             state.update(connected=True, status="degraded")
             if response.status != 200:
                 return dict(state, reason="http_" + str(response.status))
-            if metrics and response.getheader("Content-Encoding", "identity").strip().lower() != "identity":
+            if response.getheader("Content-Encoding", "identity").strip().lower() != "identity":
                 return dict(state, reason="invalid_encoding")
             if response.length is not None and response.length > LIMIT:
                 return dict(state,reason="invalid_size")

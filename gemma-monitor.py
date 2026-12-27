@@ -42,6 +42,7 @@ POWER_STALE=9.0
 HEALTH_STALE=9.0
 INVENTORY_LIMIT=2*1024*1024
 STREAM_EVENT_LIMIT=8*1024*1024
+BUFFERED_REPLY_LIMIT=8*1024*1024
 BASELINE_SAMPLES=6
 BASELINE_MAX_AGE=180.0
 ACTIVE_POWER_SAMPLES=3
@@ -159,7 +160,7 @@ class Monitor:
         self.connected=False;self.health_sampled_at=None;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
         self.discovery_available=False;self.loaded_available=False;self.running_inventory_complete=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
         self.model_digest=None;self.model_identity=("ollama:"+model+"@unverified-0") if model else None
-        self.device_resources=None;self.external_active=0
+        self.device_resources=None;self.external_active=0;self.power_acquisition_revision=0
         self.power=dict(watts=None,source="unavailable",charging=False);self.power_sampled=None;self.ai_power=IncrementalPower()
         self.reset_model_telemetry()
     def reset_model_telemetry(self):
@@ -190,6 +191,7 @@ class Monitor:
                 # Snapshot only metadata, keyed by model identity, never raw content.
                 self.sessions[self.model_identity]={k:prior[k] for k in ("model","model_identity","model_digest","finished","failed","fragments","total_input","total_output","counts_missing","input_reports","output_reports","cached_reports","total_cached","requests","recent","response_usage","uptime","runner")}
                 self.sessions[self.model_identity]["active"]=[]
+            self.power_acquisition_revision+=1
             self.ai_power.unavailable("selected model identity changed; collecting fresh active samples")
             self.model=name;self.model_digest=digest;self.selection_epoch+=1
             self.model_identity="ollama:"+name+"@"+(digest if digest else "unverified-"+str(self.selection_epoch))
@@ -239,6 +241,7 @@ class Monitor:
         with self.lock:
             # Any request transition (including an overlap shorter than the
             # sensor interval) invalidates the active median, not the quiet baseline.
+            self.power_acquisition_revision+=1
             self.ai_power.unavailable("request changed; collecting fresh active power samples")
             self.counter+=1; rid=self.counter
             self.active[rid]={"id":rid,"model":model,"endpoint":path,"client":client,"started":time.monotonic(),
@@ -339,6 +342,7 @@ class Monitor:
         with self.lock:
             r=self.active.pop(rid,None)
             if r is None:return
+            self.power_acquisition_revision+=1
             self.ai_power.unavailable("request ended; waiting for fresh isolated inference")
             r["elapsed"]=time.monotonic()-r.pop("started")
             if r.pop("api_error",False):ok=False
@@ -360,6 +364,7 @@ class Monitor:
             self.record_responses(r);r.pop("last_progress",None);self.recent.appendleft(r)
     def set_health(self,connected,models,bridge=False,installed=None,excluded=0,loaded_known=True,running_complete=False):
         with self.lock:
+            before=self._power_eligibility(time.monotonic())
             self.health_sampled_at=time.monotonic();self.connected=connected;self.bridge=bridge
             self.discovery_available=bool(connected and installed is not None)
             self.loaded_available=bool(connected and loaded_known)
@@ -386,6 +391,8 @@ class Monitor:
                 # an unavailable or changed local model identity.
                 self.runner.update(available=False,found=False,cpu=None,rss_bytes=None,active=False)
                 self.runner_sampled_at=None
+            if before!=self._power_eligibility(time.monotonic()):
+                self.power_acquisition_revision+=1
     def runner_sample(self,found,cpu,interval,available=True,model=None,rss_bytes=None,selection_epoch=None):
         with self.lock:
             if model is not None and model!=self.model:return
@@ -393,6 +400,7 @@ class Monitor:
             r=self.runner;self.runner_sampled_at=time.monotonic()
             # This is the model's own CPU activity, not a token count or proof of generation.
             active=available and found and cpu is not None and cpu>=3.0
+            if r["active"]!=active:self.power_acquisition_revision+=1
             r.update(available=available,found=found,cpu=cpu,rss_bytes=rss_bytes if available and found else None,active=active)
             if active:
                 r["samples"]+=1
@@ -415,14 +423,35 @@ class Monitor:
         # Internal sampling key binds active history to weights, selection and
         # the exact isolated routed request, not a reusable display tag.
         return (self.model_identity,self.selection_epoch,row["id"])
-    def power_sample(self,sample,background=None):
+    def _power_eligibility(self,now):
+        quiet=not self.external_active and self.model_ready() and self.running_inventory_complete and not self.all_loaded and not self.active and not self.runner["active"]
+        return (quiet,self.isolated_active_model(now))
+    def power_acquisition_context(self):
+        # Capture the attribution boundary before either potentially slow sensor.
         with self.lock:
+            now=time.monotonic()
+            return (now,self.power_acquisition_revision,*self._power_eligibility(now))
+    def power_sample(self,sample,background=None,*,acquisition=None):
+        with self.lock:
+            now=time.monotonic()
+            captured=now if acquisition is None else acquisition[0]
             self.power=dict(sample)
-            now=time.monotonic();self.power_sampled=now
-            quiet=not self.external_active and self.model_ready() and self.running_inventory_complete and not self.all_loaded and not self.active and not self.runner["active"]
+            self.power_sampled=captured
+            quiet,active_model=self._power_eligibility(now)
             if not self.health_fresh() or not self.running_inventory_complete:
                 self.ai_power.invalidate_history("running model inventory incomplete or stale; isolation unavailable")
-            self.ai_power.observe(sample,now,quiet,self.isolated_active_model(now),background)
+            if not 0<=now-captured<=POWER_STALE:
+                if captured>now:
+                    self.power_sampled=None;self.power.update(watts=None,source="unavailable")
+                self.ai_power.invalidate_history("power acquisition is stale; collecting a new idle baseline")
+                return
+            if acquisition is not None and acquisition[1:]!=(self.power_acquisition_revision,quiet,active_model):
+                # Do not add watts measured before a request, runtime, or
+                # eligibility transition to the later request or idle baseline.
+                # Whole-device watts remain useful, aged from acquisition start.
+                self.ai_power.unavailable("power acquisition crossed a workload transition")
+                return
+            self.ai_power.observe(sample,captured,quiet,active_model,background)
     def state(self):
         with self.lock:
             now=time.monotonic()
@@ -593,7 +622,8 @@ def background_snapshot():
 
 def watch_power(server):
     while not server.stop_event.is_set():
-        server.monitor.power_sample(power_snapshot(),background_snapshot())
+        acquisition=server.monitor.power_acquisition_context()
+        server.monitor.power_sample(power_snapshot(),background_snapshot(),acquisition=acquisition)
         server.stop_event.wait(POWER_INTERVAL)
 
 def valid_model_tag(value):
@@ -925,7 +955,7 @@ class Handler(BaseHTTPRequestHandler):
                 value=strict_json(raw)
                 if not isinstance(value,dict):raise ValueError("expected JSON object")
                 return value
-            def inspect_stream(raw):
+            def inspect_stream(raw,event_name=None):
                 nonlocal terminal,invalid,done_marker
                 clean=raw.strip()
                 if not clean:return None
@@ -933,7 +963,7 @@ class Handler(BaseHTTPRequestHandler):
                     # Compatible streaming endpoints use [DONE]. Responses
                     # must report response.completed; an optional [DONE] after
                     # that event is harmless. Native NDJSON uses done:true.
-                    if done_marker or native or (responses and not terminal):invalid=True
+                    if done_marker or native or (responses and not terminal) or event_name not in (None,b"",b"message"):invalid=True
                     elif not responses:terminal=True
                     done_marker=True
                     return None
@@ -943,6 +973,12 @@ class Handler(BaseHTTPRequestHandler):
                     invalid=True;return None
                 try:
                     packet=parse_packet(clean)
+                    # A named Responses event must agree with the JSON type.
+                    # Compatible Chat/Completions only accept data or message.
+                    if event_name not in (None,b"",b"message"):
+                        packet_type=packet.get("type")
+                        if not responses or not isinstance(packet_type,str) or packet_type.encode("utf-8")!=event_name:
+                            invalid=True;return None
                     self.server.monitor.inspect(rid,packet)
                     if native and packet.get("done") is True:terminal=True
                     elif responses and packet.get("type")=="response.completed":terminal=True
@@ -950,7 +986,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError,TypeError,RecursionError):
                     invalid=True;return None
             if is_stream:
-                sse_data=[];sse_size=0;sse_overflow=False
+                sse_data=[];sse_size=0;sse_overflow=False;sse_name=None
                 while True:
                     line=upstream.readline(STREAM_EVENT_LIMIT+1)
                     if not line:break
@@ -962,17 +998,23 @@ class Handler(BaseHTTPRequestHandler):
                         elif is_sse:
                             raw=line.rstrip(b"\r\n")
                             if not raw:
-                                if sse_data and not sse_overflow:inspect_stream(b"\n".join(sse_data))
-                                sse_data=[];sse_size=0;sse_overflow=False
+                                if sse_data and not sse_overflow:inspect_stream(b"\n".join(sse_data),sse_name)
+                                sse_data=[];sse_size=0;sse_overflow=False;sse_name=None
                             elif not sse_overflow:
                                 field,_,value=raw.partition(b":")
-                                if field==b"data":
-                                    if value.startswith(b" "):value=value[1:]
+                                if value.startswith(b" "):value=value[1:]
+                                if field==b"event":
+                                    if sse_name is not None or value in (b"error",b"response.failed",b"response.incomplete",b"response.cancelled",b"response.error"):
+                                        invalid=True
+                                    elif value not in (b"",b"message") and (not responses or not value.startswith(b"response.")):
+                                        invalid=True
+                                    sse_name=value
+                                elif field==b"data":
                                     sse_size+=len(value)+1
                                     if sse_size>STREAM_EVENT_LIMIT:invalid=True;sse_overflow=True;sse_data=[];sse_size=0
                                     else:sse_data.append(value)
-                                # SSE event/id/retry/comment/unknown fields are
-                                # not application payloads.
+                                # id/retry/comment/unknown fields are not
+                                # application payloads.
                         else:
                             packet=inspect_stream(line)
                             if packet is not None and strip_logprobs and "logprobs" in packet:
@@ -985,12 +1027,27 @@ class Handler(BaseHTTPRequestHandler):
                     # An unterminated SSE event is not delivered as complete.
                     invalid=True
             else:
-                data=upstream.read()
-                self.wfile.write(data);self.wfile.flush()
-                if rid and not encoded:
-                    try:self.server.monitor.inspect(rid,parse_packet(data),final=True)
+                # Relay buffered responses unchanged in bounded chunks. Only
+                # retain an ordinary-sized JSON body transiently for exact
+                # accounting. Large replies still reach the client, but the
+                # monitor cannot claim to verify their final usage.
+                retained=bytearray()
+                while True:
+                    block=upstream.read(65536)
+                    if not block:break
+                    self.wfile.write(block);self.wfile.flush()
+                    if rid and not encoded and not invalid:
+                        if len(retained)+len(block)<=BUFFERED_REPLY_LIMIT:retained.extend(block)
+                        else:invalid=True;retained.clear()
+                if rid and not encoded and not invalid:
+                    try:self.server.monitor.inspect(rid,parse_packet(retained),final=True)
                     except (ValueError,TypeError,RecursionError):invalid=True
-            ok=200<=upstream.status<300 and (not rid or (not encoded and not invalid and (not is_stream or terminal)))
+                retained.clear()
+            # HTTPResponse.readline() may return EOF on a short declared
+            # Content-Length without raising IncompleteRead. A terminal
+            # protocol marker is insufficient unless its transport completed.
+            complete_body=upstream.length is None or upstream.length==0
+            ok=200<=upstream.status<300 and complete_body and (not rid or (not encoded and not invalid and (not is_stream or terminal)))
         except (BrokenPipeError,ConnectionResetError):
             pass
         except (OSError,http.client.HTTPException):
@@ -1059,6 +1116,7 @@ class Handler(BaseHTTPRequestHandler):
                 server.external_usage.begin()
                 with server.monitor.lock:
                     server.monitor.external_active+=1
+                    server.monitor.power_acquisition_revision+=1
                     server.monitor.ai_power.invalidate_history("another routed runtime is active")
         finally:server.external_probe_lock.release()
         observer=_routed.CompatibleCompletion(model,data.get("stream") is True);del data
@@ -1126,6 +1184,7 @@ class Handler(BaseHTTPRequestHandler):
                 server.external_usage.end(valid,inp,out)
                 with server.monitor.lock:
                     server.monitor.external_active-=1
+                    server.monitor.power_acquisition_revision+=1
                     server.monitor.ai_power.invalidate_history("external route ended; fresh isolation required")
 
 

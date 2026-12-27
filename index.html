@@ -386,6 +386,21 @@ header[hidden]{display:none!important}
 .sessionChart .chartLegend i{display:inline-block;width:9px;border-top:2px solid var(--accent);vertical-align:middle;margin-right:3px}
 .sessionChart .chartLegend i.alt{border-top:2px dashed #a2c9ee;margin-left:7px}
 #llamaSessionCharts{display:flex;flex-direction:column;gap:8px}
+/* Optional setup guidance: existing controls, compact instrument styling. */
+.setupModelHeading{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0}
+.modelSetup .setupModelHeading button{width:auto;min-height:25px;padding:3px 9px;flex:none;font-size:10px}
+#guidedSetup[hidden],#guidedSetupToggle[hidden],#guidedOllamaSteps[hidden],#guidedPresenceNote[hidden]{display:none!important}
+#guidedSetup{display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--ui-border);padding-top:8px;min-width:0}
+#guidedSetup .setupGuideTitle{color:var(--accent);font:600 10px/1.35 var(--ui-font);letter-spacing:.08em;text-transform:uppercase;margin:0}
+.setupGuideSteps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.setupGuideSteps li{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;gap:5px;min-width:0}
+.setupGuideSteps .stepNumber{font:600 10px/1.65 var(--ui-font);text-align:center;color:#81a9bf;border:1px solid var(--ui-border)}
+.setupGuideSteps strong{display:block;font:600 10px/1.35 var(--ui-font);color:#a0bdcf}
+.setupGuideSteps .stepState{display:block;font:11px/1.35 var(--ui-font);color:#d9f5ff;overflow-wrap:anywhere}
+.setupGuideSteps li[data-state="ready"] .stepNumber{color:var(--accent);border-color:var(--accent)}
+.setupGuideSteps li[data-state="attention"] .stepNumber{color:#e9bc77;border-color:#78623d}
+#guidedSetup .setupGuideActions{display:grid;gap:5px}
+#guidedSetup .setupGuideActions button{min-height:29px;font-size:10px;text-align:left;padding:5px 8px}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
@@ -394,12 +409,27 @@ header[hidden]{display:none!important}
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow" id="usageSourceHeading">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
 <div class="modelSetup">
- <label for="modelSelect">Ollama model</label>
+ <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button></div>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
  <p id="modelSetupNote" class="smallNote" role="status">Looking for a local Ollama server; no inference is sent.</p>
  <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
  <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
  <p id="routeCoverage" class="smallNote">Connect a client for token counts.</p>
+ <section id="guidedSetup" aria-labelledby="guidedSetupTitle" hidden>
+  <h3 id="guidedSetupTitle" class="setupGuideTitle">Connect your local AI</h3>
+  <p class="smallNote">Use a runtime you already have. Setup never launches, downloads or scans.</p>
+  <p id="guidedPresenceNote" class="smallNote" hidden></p>
+  <ol class="setupGuideSteps" aria-label="Setup steps" aria-live="polite" aria-atomic="true">
+   <li id="guidedRuntimeStep" data-state="pending"><span class="stepNumber" aria-hidden="true">1</span><div><strong>Runtime</strong><span id="guidedRuntimeState" class="stepState">Checking local monitor…</span></div></li>
+   <li id="guidedModelStep" data-state="pending"><span class="stepNumber" aria-hidden="true">2</span><div><strong>Model</strong><span id="guidedModelState" class="stepState">Awaiting runtime.</span></div></li>
+   <li id="guidedUsageStep" data-state="pending"><span class="stepNumber" aria-hidden="true">3</span><div><strong>Usage</strong><span id="guidedUsageState" class="stepState">Awaiting observations.</span></div></li>
+  </ol>
+  <div class="setupGuideActions">
+   <button id="guidedOtherRuntime" type="button">Check existing runtime</button>
+   <button id="guidedOllamaSteps" type="button" hidden>Ollama connection steps</button>
+  </div>
+  <p class="smallNote">Discovery alone is not proof of local inference. Exact counts require supported reports.</p>
+ </section>
 </div>
 
 <div class="metrics"><div class="metric total"><label id="scopeTotalLabel">Reported tokens — session</label><strong id="total">—</strong><small><span id="liveSession">No live events</span></small></div>
@@ -1742,6 +1772,101 @@ function renderPower(power){
  }
 }
 const secondaryWindow=/(?:^|[?&])view=secondary(?:&|$)/.test(String(location.search||""));
+// Setup reads only already-observed state. It never performs discovery,
+// launches a runtime, changes routing or saves a completion preference.
+let guidedSetupChoice=null,guidedSetupObserved=false,guidedSetupSignature="";
+const setupStep=(state,text)=>({state,text});
+function setNativeRuntimePresence(value){
+ if(secondaryWindow)return;
+ const hints=[];
+ for(const [key,name] of [["ollama","Ollama"],["lmstudio","LM Studio"]]){
+  const row=value?.[key];
+  // Positive exact-bundle evidence only. An absent/unknown app result says
+  // nothing about CLI installations or whether a local API is listening.
+  if(row?.running===true)hints.push(name+" app running");
+  else if(row?.installed===true)hints.push(name+" app found");
+ }
+ set("guidedPresenceNote",hints.length?"At window open: "+hints.join(" · ")+" · API status separate.":"");
+ el("guidedPresenceNote").hidden=!hints.length;
+}
+function guidedSetupState(s,serverMetrics=false){
+ const external=s?.external_route,externalEnabled=external?.enabled===true;
+ const fresh=typeof s?.health_age==="number"&&Number.isFinite(s.health_age)&&s.health_age>=0&&s.health_age<=9;
+ const connected=fresh&&s?.connected===true;
+ const discovery=connected&&s.discovery_available===true&&Array.isArray(s.installed_models);
+ const ready=discovery&&s.model_ready===true&&s.identity_verified===true&&s.loaded_available===true;
+ const report=x=>Number.isSafeInteger(x)&&x>0;
+ const reports=report(s?.input_reports)||report(s?.output_reports);
+ let runtime,model,usage;
+ if(serverMetrics){
+  runtime=setupStep("ready","llama.cpp server metrics received.");
+  model=setupStep("pending","Server aggregate, not a model selection.");
+  usage=setupStep("ready","Server counters only; no per-model tokens.");
+ }else if(externalEnabled){
+  runtime=setupStep("pending","LM Studio route enabled; local execution unverified.");
+  model=setupStep("pending","Fixed external model target; verify local-only settings.");
+  usage=report(external.usage?.input_reports)||report(external.usage?.output_reports)?
+   setupStep("ready","LM Studio final API reports received."):
+   setupStep("pending","Route enabled; awaiting final reports.");
+ }else{
+  runtime=!s?setupStep("attention","Local monitor unavailable."):
+   !fresh?setupStep("pending","Checking local monitor…"):
+   connected?setupStep("ready","Ollama API reached."):
+   setupStep("attention","No response from the Ollama API.");
+  if(!connected)model=setupStep("pending","Awaiting a runtime.");
+  else if(!discovery)model=setupStep("attention","Model inventory unavailable.");
+  else if(!s.installed_models.length)model=setupStep("attention","No confirmed installed local models.");
+  else if(s.loaded_available!==true)model=setupStep("attention","Loaded-model inventory unavailable.");
+  else if(s.model_ready===true&&s.identity_verified!==true)model=setupStep("attention","Selected model identity unverified.");
+  else if(ready)model=setupStep("ready","Confirmed local model selected.");
+  else model=setupStep("pending","Choose an installed model above.");
+  usage=!connected?setupStep("pending","No current usage report."):
+   !ready?setupStep("pending","Exact routing unavailable."):
+   reports?setupStep("ready","Reported token totals received."):
+   s?.runner?.active===true?setupStep("pending","Activity observed; no exact counts yet."):
+   setupStep("pending","Use the optional client connection for counts.");
+ }
+ return {runtime,model,usage,showOllama:ready,autoOffer:fresh&&!ready&&!externalEnabled&&!serverMetrics};
+}
+function showGuidedSetup(open){
+ if(secondaryWindow)return;
+ const panel=el("guidedSetup");panel.hidden=!open;
+ el("guidedSetupToggle").setAttribute("aria-expanded",String(open));
+ set("guidedSetupToggle",open?"Hide setup":"Setup");
+}
+function refreshGuidedSetup(s){
+ if(secondaryWindow)return;
+ // The existing opt-in server metric tracker is evidence only while fresh.
+ const now=performance.now(),serverMetrics=!!s&&typeof llamaTracking!=="undefined"&&llamaTracking&&llamaLast&&
+  now>=llamaLast.time&&now-llamaLast.time<=llamaVisualFreshness;
+ const state=guidedSetupState(s,!!serverMetrics),signature=JSON.stringify(state);
+ if(signature!==guidedSetupSignature){
+  guidedSetupSignature=signature;
+  for(const [name,value] of [["Runtime",state.runtime],["Model",state.model],["Usage",state.usage]]){
+   el("guided"+name+"Step").setAttribute("data-state",value.state);set("guided"+name+"State",value.text);
+  }
+  el("guidedOllamaSteps").hidden=!state.showOllama;
+ }
+ // Offer on the first definitive observation only. A user's explicit
+ // open/close remains authoritative for this window, never persisted.
+ if(!guidedSetupObserved&&s&&typeof s.health_age==="number"&&Number.isFinite(s.health_age)&&s.health_age>=0&&s.health_age<=9){
+  guidedSetupObserved=true;
+  if(guidedSetupChoice===null&&state.autoOffer)showGuidedSetup(true);
+ }
+}
+function focusSetupControl(id){
+ const target=el(id);if(!target)return;
+ target.scrollIntoView?.({block:"nearest",inline:"nearest",behavior:"auto"});
+ target.focus?.({preventScroll:true});
+}
+el("guidedSetupToggle").hidden=secondaryWindow;
+el("guidedSetupToggle").addEventListener("click",()=>{
+ if(secondaryWindow)return;
+ guidedSetupChoice=el("guidedSetup").hidden;showGuidedSetup(guidedSetupChoice);
+});
+el("guidedOtherRuntime").addEventListener("click",()=>{if(!secondaryWindow)focusSetupControl("inventoryKind");});
+el("guidedOllamaSteps").addEventListener("click",()=>{if(!secondaryWindow&&!el("guidedOllamaSteps").hidden)focusSetupControl("connectDetailsTitle");});
+el("connectDetailsTitle").setAttribute("tabindex","-1");
 // Only bounded numeric observations are retained. No prompts, responses,
 // model names, request identifiers, endpoints, persistence or extra polls.
 const historyBucketMs=5000,historyLimit=120;
@@ -2095,6 +2220,60 @@ function updateLlamaVisibility(visible){
  if(visible&&ownInstance)pollLlamaMetrics(llamaOrigin,otherDiscoveryEpoch);
  else set("inventoryStatus","Metrics paused while hidden.");
 }
+// Connection diagnostics project already-received metadata only. No additional
+// requests, endpoint guessing, credentials, or inference are performed.
+function ollamaConnectionDiagnostic(state){
+ const result=(code,message)=>({code,message});
+ if(!state||typeof state.connected!=="boolean")return result("unknown","Local monitor unavailable.");
+ if(!state.connected){
+  if(Number.isFinite(state.health_age)&&state.health_age>9)return result("stale","Ollama status stale · waiting for fresh inventory.");
+  return result("offline","Ollama unavailable · open your local Ollama app.");
+ }
+ if(state.discovery_available!==true||!Array.isArray(state.installed_models))return result("inventory_unknown","Ollama responded; model inventory unavailable.");
+ const models=state.installed_models;
+ const excluded=Number.isSafeInteger(state.excluded_models)&&state.excluded_models>0?" · "+state.excluded_models+" cloud/unknown excluded":"";
+ if(!models.length)return result("no_confirmed_models","No confirmed local models · check your Ollama model list."+excluded);
+ if(state.loaded_available!==true)return result("load_unknown","Loaded-model inventory unavailable · exact routing disabled.");
+ if(state.model_ready!==true)return result("select_model","Select an installed local model."+excluded);
+ const matching=(Array.isArray(state.active)?state.active:[]).filter(r=>r?.model_match===true);
+ const mismatch=Array.isArray(state.active)&&state.active.some(r=>r?.model_match===false);
+ const fresh=matching.some(r=>Number.isFinite(r.progress_age)&&r.progress_age>=0&&r.progress_age<3&&((r.fragments||0)>0||(r.live_packets||0)>0));
+ const identity=state.identity_verified===false?" · weight identity unverified":"";
+ const tail=" · "+models.length+" local model(s)"+excluded+identity;
+ if(fresh)return result("streaming","Streaming"+tail);
+ if(matching.length)return result("waiting","Waiting for output"+tail);
+ if(mismatch)return result("mismatch","Model mismatch · counts excluded"+tail);
+ if(state.runner?.active===true)return result("runner_active","Runner activity only"+tail);
+ if(Array.isArray(state.loaded)&&state.loaded.length)return result("loaded","Loaded (reported) · activity "+(state.runner?.available===true&&state.runner?.found===true?"not observed":"unknown")+tail);
+ if(Array.isArray(state.loaded))return result("not_loaded","Installed · not loaded (reported)"+tail);
+ return result("load_unknown","Installed · load unknown"+tail);
+}
+function runtimeConnectionDiagnostic(response,result,kind){
+ const report=(code,message)=>({code,message});
+ const metrics=kind==="llamacpp";
+ if(!response)return report("monitor_unknown","Local monitor unavailable; retry when connected.");
+ if(response.ok!==true){
+  if(response.status===400)return report("invalid_origin","Use an explicit trusted HTTP loopback origin and port.");
+  if(response.status===403)return report("control_denied","Local control denied; reopen the visualiser and retry.");
+  if(response.status===409)return report("busy","Another local check is in progress; retry shortly.");
+  return report("monitor_error","Local check unavailable; monitor status unknown.");
+ }
+ if(!result||typeof result!=="object")return report("invalid_response","Invalid local response; usage unknown.");
+ if(metrics&&result.metrics_available===true)return report("metrics","Server metrics reported · aggregate only.");
+ if(!metrics&&result.discovery_available===true&&Array.isArray(result.models)){
+  const n=result.models.length,excluded=Number.isSafeInteger(result.excluded_models)&&result.excluded_models>=0?result.excluded_models:0;
+  return report(n?"advertised":"empty",n+" advertised · "+excluded+" excluded · local execution and activity unverified");
+ }
+ const reason=result.reason;
+ if(reason==="http_401"||reason==="http_403")return report("auth_required","Server requires authentication or denied access. Credentials are not supported here.");
+ if(typeof reason==="string"&&/^http_3[0-9][0-9]$/.test(reason))return report("redirect","Redirect refused; use the exact trusted loopback origin.");
+ if(reason==="http_404"||reason==="http_405"||reason==="http_501")return report("endpoint_unsupported",metrics?"Metrics endpoint unavailable · check the server already exposes /metrics.":"Model-list endpoint unavailable · verify provider and port.");
+ if(reason==="http_400")return report("provider_rejected",metrics?"Server rejected metrics · router/model-query mode is unsupported.":"Server rejected the model-list query.");
+ if(reason==="timeout")return report("timeout","Local server timed out; check its status and retry.");
+ if(reason==="transport")return report("transport",result.connected===true?"Local response interrupted; retry.":"Could not reach the trusted origin; check the server is already running and the port is correct.");
+ if(reason==="invalid_encoding"||reason==="invalid_size"||reason==="invalid_inventory")return report("invalid_response","Malformed, incomplete or unsupported local response; usage unknown.");
+ return report("unknown",metrics?"Metrics unavailable; usage unknown.":"Discovery unavailable; activity and usage unknown.");
+}
 async function pollLlamaMetrics(origin,epoch){
  if(!renderVisible||!llamaTracking||epoch!==otherDiscoveryEpoch||!ownInstance)return;
  const controller=new AbortController();llamaController=controller;
@@ -2104,8 +2283,8 @@ async function pollLlamaMetrics(origin,epoch){
   const state=await response.json();if(epoch!==otherDiscoveryEpoch||!llamaTracking)return;
   if(response.ok&&state.metrics_available===true&&projectLlamaMetrics(state.metrics,performance.now())){
    set("inventoryStatus",(llamaLast?.baselineOnly?"Fresh baseline · ":"Server metrics · ")+new Date().toLocaleTimeString());
-  }else{resetLlamaValues();set("inventoryStatus","Metrics unavailable. Check /metrics is enabled.");}
- }catch(e){if(epoch===otherDiscoveryEpoch&&llamaTracking){resetLlamaValues();set("inventoryStatus","Metrics unavailable. Reconnecting locally.");}}
+  }else{resetLlamaValues();set("inventoryStatus",runtimeConnectionDiagnostic(response,state?.metrics_available===true?{metrics_available:false,reason:"invalid_inventory"}:state,"llamacpp").message);}
+ }catch(e){if(epoch===otherDiscoveryEpoch&&llamaTracking){resetLlamaValues();set("inventoryStatus",runtimeConnectionDiagnostic(null,null,"llamacpp").message);}}
  finally{clearTimeout(timeout);if(llamaController===controller)llamaController=null;
   if(renderVisible&&epoch===otherDiscoveryEpoch&&llamaTracking)llamaTimer=setTimeout(()=>pollLlamaMetrics(origin,epoch),2000);
  }
@@ -2151,19 +2330,23 @@ async function discoverOtherModels(){
   const response=await fetch("/monitor/experimental-inventory",{method:"POST",headers:{"Content-Type":"application/json","X-Observatory-Instance":ownInstance},body:JSON.stringify({kind,origin}),signal:controller.signal});
   const state=await response.json();if(epoch!==otherDiscoveryEpoch)return;
   if(!response.ok||!state.discovery_available||!Array.isArray(state.models)){
-   set("inventoryStatus",response.ok?"Discovery unavailable. Check the trusted local runtime.":(state.error||"Local discovery unavailable."));return;
+   set("inventoryStatus",runtimeConnectionDiagnostic(response,state,kind).message);return;
   }
-  set("inventoryStatus","Checked "+new Date().toLocaleTimeString()+" · "+state.models.length+" advertised · "+(state.excluded_models||0)+" excluded · local execution and activity unverified");
+  set("inventoryStatus","Checked "+new Date().toLocaleTimeString()+" · "+runtimeConnectionDiagnostic(response,state,kind).message);
   for(const row of state.models){
    const item=document.createElement("li");
    item.textContent=inventoryModelLabel(row,kind);
    el("inventoryResults").append(item);
   }
- }catch(e){if(epoch===otherDiscoveryEpoch)set("inventoryStatus","Discovery unavailable; no model usage was inferred.");}
+ }catch(e){if(epoch===otherDiscoveryEpoch)set("inventoryStatus",runtimeConnectionDiagnostic(null,null,kind).message);}
  finally{clearTimeout(timeout);otherDiscoveryBusy=false;el("inventoryQuery").disabled=false;}
 }
 el("inventoryQuery").addEventListener("click",()=>el("inventoryKind").value==="llamacpp"?toggleLlamaMetrics():discoverOtherModels());
-el("inventoryKind").addEventListener("change",()=>clearOtherDiscovery(el("inventoryKind").value==="llamacpp"?"Start metrics on an already enabled local llama.cpp server.":"Select Discover models to query this runtime."));
+el("inventoryKind").addEventListener("change",()=>{
+ const kind=el("inventoryKind").value;
+ el("inventoryOrigin").setAttribute("placeholder",kind==="lmstudio"?"http://127.0.0.1:1234":kind==="mlx-lm"||kind==="llamacpp"?"http://127.0.0.1:8080":"http://127.0.0.1:<port>");
+ clearOtherDiscovery(kind==="llamacpp"?"Start metrics on an already enabled local llama.cpp server.":"Select Discover models to query this runtime.");
+});
 el("inventoryOrigin").addEventListener("input",()=>clearOtherDiscovery("Select the action to query this origin."));
 let externalConfigBusy=false,externalConnected=false,externalWasEnabled=null;
 async function configureExternalRoute(enabled){
@@ -2220,19 +2403,7 @@ function renderInventory(s){
  if(ready)select.value=s.model;else select.value="";
  select.disabled=secondaryWindow||selectionChanging||!inventory.length||!!s.active.length;
  el("setupActions").hidden=secondaryWindow||!!s.connected;
- const excluded=s.excluded_models?" · "+s.excluded_models+" cloud/unknown item(s) excluded":"";
- if(!selectionChanging){
-  if(!s.connected)set("modelSetupNote","Ollama is unavailable on localhost:11434. Open or install Ollama; then this list refreshes automatically.");
-  else if(!s.discovery_available)set("modelSetupNote","Ollama responded, but its local model inventory is unavailable. No model will be routed.");
-  else if(!inventory.length)set("modelSetupNote","No confirmed local models installed. Download a local model in Ollama, then return here."+excluded);
-  else if(s.loaded_available===false)set("modelSetupNote","Loaded-model inventory unavailable. Exact routing is disabled."+excluded);
-  else if(!ready)set("modelSetupNote","Previous model is unavailable. Select a confirmed installed local model."+excluded);
-  else {
-   const progress=validActive.some(row=>typeof row.progress_age==="number"&&row.progress_age>=0&&row.progress_age<3&&((row.fragments||0)>0||(row.live_packets||0)>0));
-   const phase=progress?"Streaming":validActive.length?"Waiting for output":mismatched?"Model mismatch":s.runner?.active?"Activity only":s.loaded?.length?"Loaded · idle":s.loaded_available===false?"Load state unknown":"Installed";
-   set("modelSetupNote",phase+" · "+inventory.length+" local model(s)"+excluded+(s.identity_verified===false?" · weight identity unverified (digest unavailable)":""));
-  }
- }
+ if(!selectionChanging)set("modelSetupNote",ollamaConnectionDiagnostic(s).message);
  set("routeCoverage",!ready?"Token counts unavailable":validActive.length?"Counts reported on completion":mismatched?"Model mismatch · counts excluded":s.finished?"Routed counts only":"Connect a client for token counts");
  const rollups=Array.isArray(s.session_rollups)?s.session_rollups:[];
  const inputs=rollups.filter(row=>typeof row.input==="number"),outputs=rollups.filter(row=>typeof row.output==="number");
@@ -2246,6 +2417,7 @@ function render(s){
  if(!s||!Array.isArray(s.active)||!Array.isArray(s.recent))throw Error("Unexpected monitor response");
  updateRenderPressure(s);
  renderInventory(s);renderExternalRoute(s.external_route);
+ refreshGuidedSetup(s);
  const exportNow=performance.now();
  sessionExportOwnedAt=!secondaryWindow&&s.version==="gemma-native-1"&&s.provider==="ollama"&&typeof s.instance_id==="string"&&s.instance_id===ownInstance&&!!ownInstance?exportNow:-Infinity;
  sessionExportOllama=secondaryWindow||selectionChanging?null:projectSessionExportOllama(s,exportNow);
@@ -2340,6 +2512,7 @@ function render(s){
  set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
 }
 function monitorDisconnected(){
+ refreshGuidedSetup(null);
  historyBreak();
  if(!secondaryWindow&&renderVisible){const now=performance.now(),point=historyPoint(historyOllama,now,true);
   Object.assign(point,{input:null,output:null,finished:null,inputReports:null,outputReports:null,native:null,wall:null,ram:null,energy:null});historyPaint(now,true);}

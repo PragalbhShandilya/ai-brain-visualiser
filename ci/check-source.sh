@@ -8,6 +8,8 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -c 'import sys;assert sys.version_info >= (3,9)'
 "$PYTHON" -B -m unittest -v test_inventory.py test_device_resources.py
 "$PYTHON" -B test_monitor.py
+"$PYTHON" -B test_ollama_stream_framing.py
+"$PYTHON" -B test_ollama_buffered_relay.py
 "$PYTHON" -B test_model_aliases.py
 "$PYTHON" -B test_power_accuracy.py
 "$PYTHON" -B test_discovery_endpoint.py
@@ -17,6 +19,8 @@ PYTHON="${PYTHON:-python3}"
 swift test_llama_ui.swift
 swift test_llama_source.swift
 swift test_session_charts.swift
+swift test_guided_setup.swift
+swift test_connection_diagnostics.swift
 "$PYTHON" -B test_responses_coverage.py
 swift test_responses_ui.swift
 "$PYTHON" -B test_python_resolver.py Observatory.swift
@@ -45,6 +49,7 @@ swift test_four_views.swift
 "$PYTHON" -B test_faults.py
 "$PYTHON" -B test_restore_disabled.py
 "$PYTHON" -B test_launcher_rollback.py
+"$PYTHON" -B test_private_builder_cache.py
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
 swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"

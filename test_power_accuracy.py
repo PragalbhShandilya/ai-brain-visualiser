@@ -91,3 +91,36 @@ assert mon.isolated_active_model(time.monotonic()) is None and mon.state()["ai_p
 # resurrect stale power history even though the request key is again valid.
 attach_digest(mon,"b");assert mon.isolated_active_model(time.monotonic())==key_d and mon.state()["ai_power"]["watts"] is None
 print("PASS same-digest new request, same-tag digest replacement and between-sample transient overlap cannot revive old active median; idle baseline retained")
+
+# An acquisition spans two potentially blocking subprocesses. A route
+# transition between those probes must not give the later request old watts.
+mon=m.Monitor();attach_digest(mon,"a");a=active_request(mon)
+key_a=active_calibration(mon,a);before_idle=list(mon.ai_power.idle)
+acquisition=mon.power_acquisition_context()
+mon.end(a,True);b=active_request(mon)
+mon.power_sample(ACTIVE,BG,acquisition=acquisition)
+assert mon.state()["power"]["watts"]==22 and mon.power_sampled==acquisition[0]
+assert not mon.ai_power.active and mon.ai_power.result["watts"] is None and list(mon.ai_power.idle)==before_idle
+assert "transition" in mon.ai_power.result["reason"]
+# A transient overlap can return to the same isolated request key before
+# sampling commits; the revision still detects the crossed boundary.
+acquisition=mon.power_acquisition_context();c=active_request(mon);mon.end(c,True)
+assert acquisition[3]==mon.isolated_active_model(time.monotonic())
+mon.power_sample(ACTIVE,BG,acquisition=acquisition)
+assert not mon.ai_power.active and "transition" in mon.ai_power.result["reason"]
+# A reading obtained during active inference must not become an idle baseline
+# sample merely because the loaded inventory emptied before commit.
+acquisition=mon.power_acquisition_context();mon.end(b,True)
+row={"name":"local:1","digest":"sha256:"+"a"*64,"loaded":False}
+mon.set_health(True,[],installed=[row],running_complete=True)
+before_idle=list(mon.ai_power.idle)
+mon.power_sample(ACTIVE,BG,acquisition=acquisition)
+assert list(mon.ai_power.idle)==before_idle and mon.state()["power"]["watts"]==22
+# A steady synthetic idle acquisition does count and its freshness begins at
+# the first sensor, not at the end of the second probe.
+mon=m.Monitor();mon.set_health(True,[],installed=[row],running_complete=True)
+acquisition=mon.power_acquisition_context()
+mon.power_sample(IDLE,BG,acquisition=acquisition)
+assert len(mon.ai_power.idle)==1 and mon.ai_power.idle[-1][0]==acquisition[0]
+assert mon.power_sampled==acquisition[0]
+print("PASS power acquisition rejects route transitions, transient overlap and active-to-idle crossings; stable sample timestamp starts before probes")
