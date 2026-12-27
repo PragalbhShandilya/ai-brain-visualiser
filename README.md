@@ -1,6 +1,6 @@
 # AI Brain Visualiser — Local AI & Ollama Usage Monitor
 
-AI Brain Visualiser is a free, open-source **Ollama token monitor and local LLM activity visualizer**. Track API-reported input/output tokens, generation speed, device CPU/RAM and supported resource metrics while using your existing compatible AI client. Exact token counts require explicit routing; the visualiser does not store conversation text or monitor cloud quotas.
+AI Brain Visualiser is a free, open-source **Ollama token monitor and local LLM activity visualizer**. Track API-reported input/output tokens, separate native prompt processing and generation speed, device CPU/RAM and supported resource metrics while using your existing compatible AI client. Exact token counts require explicit routing; the visualiser does not store conversation text or monitor cloud quotas.
 
 | Platform | Source release | Requirements |
 |---|---|---|
@@ -11,9 +11,9 @@ Choose **Source code (zip)**; there is no prebuilt installer, paid signing requi
 
 [Build on your Mac](#build-and-open-on-your-mac) · [Windows/Linux quick start](#windows-and-linux-quick-start) · [Connect token tracking](#connect-token-tracking) · [Menu bar and widget](#menu-bar-and-desktop-widget) · [Contribute](CONTRIBUTING.md)
 
-![AI Brain Visualiser v3.0.1 showing animated amber and blue local LLM activity graphs and sample Ollama token usage metrics](docs/images/visualiser-demo-animated.gif)
+![AI Brain Visualiser v3.0.2 showing both animated local LLM visualisers and separate sample Ollama prompt and generation metrics](docs/images/visualiser-demo-animated.gif)
 
-*Actual v3.0.1 Mac renderer, 1200 × 806 at 20 FPS, simulated sample telemetry only; activity paths are illustrative, not model internals. Idle flashes are decorative.* [60 FPS video](docs/images/visualiser-demo-60fps.mp4). [Visualiser 1](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
+*Actual v3.0.2 Mac interface and renderer, 900 × 605 GIF at 50 FPS (8 seconds); sample telemetry only. Activity paths are illustrative, not model internals; idle flashes are decorative.* [Full-resolution 1200 × 806 / 60 FPS video](docs/images/visualiser-demo-60fps.mp4). [Visualiser 1](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
 ## Getting started — source release
 
@@ -49,7 +49,7 @@ No paid Apple Developer membership, Homebrew or separate Python packages are req
    ```
 
 4. The launcher builds and opens **AI Brain Visualiser Developer.app** in that folder. Double-click the app for future launches; keep your installed Python. If Finder cannot find Python, use the official Python installer or a supported Homebrew Python path; do not disable macOS security controls.
-5. For Ollama tracking, open [Ollama for Mac](https://ollama.com/download/mac) separately and select a model already installed locally. The model list refreshes. Mac resource metrics can appear without a model. For exact API-reported tokens, use **Connect token tracking** and a compatible client.
+5. For Ollama tracking, open your existing Ollama runtime separately and select a model already installed locally. The model list refreshes. Mac resource metrics can appear without a model. For exact API-reported tokens, use **Connect token tracking** and a compatible client.
 
 The first model load or your first model download is handled by your own runtime, not this app. A loaded model may be idle; an unknown count is not zero.
 
@@ -83,7 +83,8 @@ The app never automatically starts a runtime, downloads model weights or compone
 |---|---|
 | Model activity | Observed routed stream or verified model-runner activity |
 | Input / output tokens | Final counts reported for successful, routed requests |
-| Throughput | Native evaluation rate, or labelled wall-clock average when native timing is unavailable |
+| Throughput | Native generation rate, labelled wall-clock average, or observed live events (not exact counts) |
+| Prompt & generation phases | Separate provider-reported native completion rates/durations; no exact live prefill or hang diagnosis |
 | Sessions & history | Metadata for reported requests and selected model usage |
 | CPU, RAM, network | Mac-wide CPU, estimated resident RAM and device receive/send rates |
 | Matched runner | CPU and resident memory when a local model's runner can be attributed |
@@ -102,7 +103,7 @@ The app never automatically starts a runtime, downloads model weights or compone
 | Device / Ollama-related power | Conditional readings / isolated incremental estimate | Unavailable | Unavailable |
 | GPU utilisation / hardware VRAM | Unavailable | Unavailable | Unavailable |
 
-Ollama may separately report loaded-model `size_vram`; this is provider metadata, not measured hardware GPU allocation or utilisation. Unknown values are not zero. [Stable Mac release CI](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/runs/52073949774) · [Experimental three-platform release CI](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/runs/52081345887).
+Ollama may separately report loaded-model `size_vram`; this is provider metadata, not measured hardware GPU allocation or utilisation. Unknown values are not zero. [Native source checks](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/workflows/source-checks.yml) · [Experimental three-platform release CI](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/runs/52081345887).
 
 On the native Mac app, use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
@@ -125,7 +126,7 @@ Direct: client → Ollama (11434)
 Routed: client → local monitor (11435) → Ollama (11434)
 ```
 
-**Privacy:** The optional route relays request/response bytes transiently and retains only session metadata in memory. Keep both endpoints trusted and local; the app cannot verify the upstream runtime’s offline settings. [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Released source tests](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/v3.0.1).
+**Privacy:** The optional route relays request/response bytes transiently and retains only session metadata in memory. Keep both endpoints trusted and local; the app cannot verify the upstream runtime’s offline settings. [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Source tests](ci/check-source.sh).
 
 Select a confirmed installed Ollama model and open **Connect token tracking** in the Usage panel. Copy the command for your client and keep the visualiser open. For example, if `qwen2.5:7b` is already installed and selected:
 
@@ -167,19 +168,23 @@ Unavailable or stale measurements are displayed as unknown, not invented values.
 
 First time? **Quick tour** highlights five real controls to walk through setup, a model, connection commands, metrics and visual controls. Copy commands explicitly and run them yourself; nothing is executed by the guide. Skip dismisses the offer for this local app profile; **Help** replays it.
 
+![Actual native setup walkthrough highlights the real Setup control (sample data)](docs/images/tutorial-setup.png)
+
+[Connection step](docs/images/tutorial-connect.png) · [Metrics step](docs/images/tutorial-metrics.png).
+
 Choose **Session charts** in the primary visualiser for up to 10 minutes of numeric observations at five-second resolution. The charts distinguish selected Ollama reported totals/count coverage, native eval and wall completion rates, whole-Mac estimated RAM, and estimated Ollama incremental energy only during valid covered adjacent sensor intervals. Optional llama.cpp charts remain separate server aggregates. Unavailable intervals are gaps, not zeros. The charts use existing live samples and bounded memory only; they add no polling or animation loops, and do not include LM Studio's separate route aggregate.
 
 On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly select **Keep Monitoring After Last Window Closes** in its menu to keep the same owned local monitor running without a visualiser window. OFF by default each launch. The menu remains Ollama-scoped (device resources remain whole Mac), and can reopen the app. Choose Quit, or turn off/hide the monitor while windowless, to stop it. No background daemon, login item, or hidden animated window is created.
 
 ### Menu bar and desktop widget
 
-**Native Mac menu.** Build from [main](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/main) for the redesigned panel. Choose **AI Brain Visualiser > Show Menu Bar Monitor** and click **Ollama** in the menu bar. The previous stable tag retains the earlier layout.
+**Native Mac menu (v3.0.2).** Choose **AI Brain Visualiser > Show Menu Bar Monitor** and click the transparent brain icon in the macOS menu bar. The icon adapts to light and dark appearances.
 
 ![Native menu panel with synthetic streaming and idle examples in dark and light appearance](docs/images/menu-bar-preview.png)
 
 The two totals count reported input and output tokens for the selected model. The bar shows their proportions only when every routed completion reported both counts and both totals are positive. A dash means unknown. Stream events per second describe ongoing progress. The last completed rate uses native timing when available and otherwise shows a wall-clock average. Separate **Last prompt** and **Last generation** rates come from the latest successful matched native Ollama completion: reported input/output token count divided by its corresponding evaluation duration. The prompt rate can be affected by caching; it is not a live or independently measured uncached-prefill rate. Before first output, the request may be queued, loading, or evaluating its prompt. The monitor cannot diagnose a hang or distinguish those waiting phases from the stream alone. Compatible routes do not provide these native phase metrics. CPU, RAM and network cover the entire Mac. Estimated uplift is extra device power above idle during eligible Ollama activity. Other workloads can contribute.
 
-**Desktop widgets are source prototypes only.** Both sizes show a timestamped Ollama snapshot. The medium layout adds throughput and Mac resources. The app does not install a widget or write snapshots.
+**Desktop widgets are source prototypes only.** Both sizes show a timestamped Ollama snapshot. The medium layout adds separate native prompt/generation rates, throughput and Mac resources. The app does not install a widget or write snapshots.
 
 ![Small and medium WidgetKit source previews showing the same sample data at matching heights](docs/images/desktop-widget-prototype.png)
 

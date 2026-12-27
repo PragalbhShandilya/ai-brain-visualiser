@@ -22,8 +22,8 @@ import urllib.parse
 from compression import zstd
 
 ROOT=Path(__file__).resolve().parent
-VERSION="3.0.1"
-BUILD="30030"
+VERSION="3.0.2"
+BUILD="30031"
 RUNTIME_ASSETS=[
     ("cpython-3.13.18+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
      "d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8",22986874),

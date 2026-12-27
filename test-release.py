@@ -72,6 +72,9 @@ def main():
         if archive.name.endswith("-3.0.1-macos-arm64-private-qa.zip"):
             assert plist["CFBundleShortVersionString"]=="3.0.1" and plist["CFBundleVersion"]=="30030"
             beta=30
+        if archive.name.endswith("-3.0.2-macos-arm64-private-qa.zip"):
+            assert plist["CFBundleShortVersionString"]=="3.0.2" and plist["CFBundleVersion"]=="30031"
+            beta=31
         if beta: assert plist["CFBundleVersion"]==str(30000+beta)
         assert app.name=="AI Brain Visualiser.app" and plist["CFBundleDisplayName"]=="AI Brain Visualiser" and plist["CFBundleIdentifier"]=="local.ai.brainvisualiser.beta"
         assert (app/"Contents/Resources/runtime/python/bin/python3").exists()

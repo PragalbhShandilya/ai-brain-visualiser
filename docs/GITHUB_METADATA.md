@@ -1,11 +1,11 @@
 # Public repository metadata
 - Name: `ai-brain-visualiser`
 - Display title: AI Brain Visualiser — Local AI Usage Tracker for Mac
-- Description: Track local AI usage on Apple Silicon Macs: Ollama activity, reported tokens, throughput, session history, CPU, RAM, network and estimated AI power, with an interactive brain visualiser.
+- Description: Track local AI usage on Apple Silicon Macs: Ollama activity, reported tokens, prompt processing, generation throughput, session history, CPU, RAM, network and estimated AI power, with an interactive brain visualiser.
 - Topics: `ollama`, `local-ai`, `local-llm`, `llm`, `llm-monitoring`, `token-usage`, `inference`, `ai-visualization`, `brain-visualizer`, `macos`, `macos-app`, `apple-silicon`, `swift`, `python`, `privacy`, `performance-monitoring`, `resource-monitoring`.
 - Social preview: use sanitized demo screenshot, not real local session history.
 - Avoid unsupported tags: no cloud providers or experimental runtimes as usage-tracking integrations.
 - GitHub topic syntax: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics
 - Stable download landing: GitHub Releases index or published version-specific tag (prereleases may not be selected by /releases/latest); use a stable direct latest asset only after a stable release with its asset name is actually published.
-- Search intent (hypotheses, not measured volumes): local AI usage tracker Mac, Ollama token usage monitor, local LLM performance monitor macOS, Ollama CPU RAM tracker, local AI visualizer.
+- Search intent (hypotheses, not measured volumes): local AI usage tracker Mac, Ollama token usage monitor, local LLM performance monitor macOS, Ollama CPU RAM tracker, Ollama prompt processing and generation speed, local AI visualizer.
 - No invented rankings, reviews, download counts, or implied affiliations.
