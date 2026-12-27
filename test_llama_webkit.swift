@@ -32,7 +32,7 @@ final class Gate:NSObject,WKNavigationDelegate {
     el('inventoryQuery').click();
     check(calls.length===1&&calls[0].url==='/monitor/experimental-inventory'&&calls[0].body.kind==='llamacpp'&&calls[0].body.origin==='http://127.0.0.1:9001','wrong opt-in request');
     check(!el('llamaMetrics').hidden&&el('inventoryQuery').textContent==='Stop metrics','start controls');
-    check(el('llamaMetrics').textContent.includes('Server metrics only')&&el('llamaMetrics').textContent.includes('Ollama-only')&&el('llamaMetrics').textContent.includes('excl. cached'),'missing scope/cached-input labels');
+    check(el('llamaMetrics').textContent.includes('Server aggregate')&&el('llamaMetrics').textContent.includes('not per-model, per-request or billed counts')&&el('llamaMetrics').textContent.includes('excl. cached')&&visualSource==='ollama'&&el('llamaVisualSource').getAttribute('aria-pressed')==='false','missing scope/cached-input labels or default source isolation');
     await answer(metric(1200,800,0,0));
     check(el('llamaIn').textContent==='—'&&el('llamaOut').textContent==='—'&&el('llamaRequests').textContent==='0 / 0','initial historical counters not baselined');
     restartPoll();await answer(metric(1200,800,0,2));
