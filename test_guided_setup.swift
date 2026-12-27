@@ -29,7 +29,7 @@ result=guidedSetupState(installed);check(result.model.text.includes('Choose'),'i
 result=guidedSetupState({...installed,model_ready:true});check(!result.showOllama&&result.model.text.includes('unverified'),'unverified identity');
 const ready={...installed,model_ready:true,identity_verified:true};
 result=guidedSetupState(ready);check(!result.autoOffer&&result.showOllama&&result.usage.state==='pending','ready no route');
-result=guidedSetupState({...ready,runner:{active:true}});check(result.usage.text.includes('Activity observed')&&!result.usage.text.includes('received'),'runner only');
+result=guidedSetupState({...ready,runner:{active:true}});check(result.usage.text.includes('Runner activity only')&&!result.usage.text.includes('received'),'runner only');
 result=guidedSetupState({...ready,input_reports:1});check(result.usage.state==='ready','reported counts missing');
 result=guidedSetupState({...row,external_route:{enabled:true,usage:{input_reports:0,output_reports:0}}});check(!result.autoOffer&&result.runtime.text.includes('unverified')&&result.usage.state==='pending','external route misrepresented');
 result=guidedSetupState({...row,external_route:{enabled:true,usage:{input_reports:1,output_reports:0}}});check(result.usage.state==='ready','external final report not shown');

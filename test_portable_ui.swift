@@ -8,7 +8,7 @@ let source=try String(contentsOfFile:"index.html",encoding:.utf8)
 let platforms=["linux","windows","macos"]
 let views=platforms.map{platform -> WKWebView in
     let c=WKWebViewConfiguration();c.websiteDataStore = .nonPersistent()
-    return WKWebView(frame:NSRect(x:0,y:0,width:platform=="windows" ? 320:560,height:620),configuration:c)
+    return WKWebView(frame:NSRect(x:0,y:0,width:platform=="windows" ? 320:platform=="linux" ? 480:560,height:620),configuration:c)
 }
 final class Gate:NSObject,WKNavigationDelegate {
     var ready=0
@@ -60,7 +60,10 @@ final class Gate:NSObject,WKNavigationDelegate {
         el('tutorialNext').click();check(tutorialIndex===3&&el('totalIn').closest('.metric').getAttribute('data-tour-spotlight')==='yes'&&el('tutorialStatus').textContent.includes('No reported counts')&&el('tutorialCopy').textContent.includes('Live events are not tokens'),'usage step absent or invented data');
         render({...fixture,active:[{id:4,model_match:true,fragments:3,live_packets:3,live_tokens:8,elapsed:2,first:1,progress_age:.1}]});check(el('tutorialStatus').textContent.includes('Live routed progress observed'),'actual fresh stream status not shown');
         render({...fixture,active:[{id:4,model_match:false,fragments:3,progress_age:.1}]});check(!el('tutorialStatus').textContent.includes('Live routed progress observed'),'mismatch counted by tutorial');
-        render({...fixture,finished:1,requests:1,total_input:8,total_output:4,input_reports:1,output_reports:1});check(el('tutorialStatus').textContent.includes('Reported counts available'),'final report status not shown');
+        render({...fixture,finished:1,requests:1,total_input:8,total_output:4,input_reports:1,output_reports:1});check(el('tutorialStatus').textContent.includes('Reported counts confirmed'),'final report status not shown');
+        render({...fixture,runner:{...fixture.runner,active:true}});check(el('tutorialStatus').textContent.includes('Runner activity only')&&el('guidedUsageState').textContent.includes('Runner activity only'),'runner activity falsely confirmed counts');
+        render({...fixture,finished:1,requests:1,total_input:8,total_output:4,input_reports:1,output_reports:1,recent:[{model_match:true,status:'complete',endpoint:'/v1/chat/completions',input:8,output:4,elapsed:2}]});check(el('tutorialStatus').textContent.includes('Reported counts confirmed')&&el('guidedUsageState').textContent.includes('Reported token counts received')&&el('promptNativeRate').textContent==='—'&&el('outputNativeRate').textContent==='—','compatible counts or unknown speeds mislabeled');
+        check(el('tutorialTitle').getAttribute('aria-describedby')==='tutorialStep tutorialCopy'&&el('portableTutorial').scrollWidth<=el('portableTutorial').clientWidth+1,'tour width or step accessibility');
         monitorDisconnected();check(el('tutorialStatus').textContent.includes('Usage unavailable'),'stale tutorial status retained');
         render(fixture);
         el('tutorialNext').click();check(tutorialIndex===4&&highlighted('portableCompactToggle')&&el('tutorialCopy').textContent.includes('not neural activations'),'view step absent');

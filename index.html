@@ -460,6 +460,7 @@ header[hidden]{display:none!important}
 /* Browser-only coachmarks: a non-blocking, in-flow guide, not a modal. */
 #portableHelp[hidden],#portableTutorial[hidden],#tutorialOther[hidden]{display:none!important}
 #portableTutorial{flex:0 0 auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:10px 13px;border:1px solid #45474b;border-radius:12px;background:#1d1f23;color:#f0f0f0;font:12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-height:40vh;overflow:auto}
+:root[data-ui-mode=portable] #promptNativeRate,:root[data-ui-mode=portable] #outputNativeRate{font-size:clamp(14px,1.7vw,21px);white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:normal}
 #portableTutorial h2{font:650 15px/1.3 system-ui,sans-serif;margin:0;letter-spacing:0}
 #tutorialStep{font:600 11px/1.3 system-ui,sans-serif;color:#92bdff;margin:0 0 2px}
 #tutorialCopy,#tutorialStatus{margin:3px 0 0;color:#d3d6da;overflow-wrap:anywhere}
@@ -484,7 +485,7 @@ header[hidden]{display:none!important}
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableHelp" type="button" hidden aria-expanded="false" aria-controls="portableTutorial">Help</button><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
 <section id="portableTutorial" aria-labelledby="tutorialTitle" hidden>
- <div><p id="tutorialStep"></p><h2 id="tutorialTitle" tabindex="-1"></h2><p id="tutorialCopy"></p><p id="tutorialStatus" role="status"></p></div>
+ <div><p id="tutorialStep"></p><h2 id="tutorialTitle" tabindex="-1" aria-describedby="tutorialStep tutorialCopy"></h2><p id="tutorialCopy"></p><p id="tutorialStatus" role="status"></p></div>
  <div class="tutorialActions"><button id="tutorialOther" type="button" hidden>Other runtimes</button><button id="tutorialDone" type="button">Skip</button><button id="tutorialBack" type="button">Back</button><button id="tutorialNext" type="button">Next</button></div>
 </section>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
@@ -2025,8 +2026,8 @@ function guidedSetupState(s,serverMetrics=false){
   else model=setupStep("pending","Choose an installed model above.");
   usage=!connected?setupStep("pending","No current usage report."):
    !ready?setupStep("pending","Exact routing unavailable."):
-   reports?setupStep("ready","Reported token totals received."):
-   s?.runner?.active===true?setupStep("pending","Activity observed; no exact counts yet."):
+   reports?setupStep("ready","Reported token counts received."):
+   s?.runner?.active===true?setupStep("pending","Runner activity only; no reported counts yet."):
    setupStep("pending","Use the optional client connection for counts.");
  }
  return {runtime,model,usage,showOllama:ready,autoOffer:fresh&&!ready&&!externalEnabled&&!serverMetrics};
@@ -2877,8 +2878,8 @@ let tutorialState={runtime:"Checking local monitor…",model:"Choose a confirmed
 const tutorialSteps=[
  {title:"Open Setup",copy:"Click the highlighted Setup button. Start your existing runtime if needed.",targets:()=>[el("guidedSetupToggle")],status:()=>el("guidedSetup").hidden?tutorialState.runtime:"Setup is open. Next to choose a model."},
  {title:"Choose a model",copy:"Select an installed Ollama model. For a different runtime, use Other runtimes.",targets:()=>[el("modelSelect")],status:()=>tutorialState.model},
- {title:"Connect your client",copy:"Copy the highlighted connection command into your terminal and send a prompt in that client. This is optional.",targets:()=>[el("ollamaCmd"),el("codexCmd")],status:()=>tutorialState.ready?"Use only the command for your client.":"Confirmed model required before routing."},
- {title:"Watch usage",copy:"Live events are not tokens. Final reports give counts and last native prompt/output speeds. Waiting can include queue, load or prompt evaluation. — means unavailable.",targets:()=>["totalIn","totalOut","promptNativeRate","outputNativeRate","rate"].map(id=>el(id).closest(".metric")).filter(node=>node&&!node.hidden),status:()=>tutorialState.usage},
+ {title:"Connect your client",copy:"For reported token counts, run the highlighted command for your client in your terminal, then send a prompt. Direct calls may show activity only.",targets:()=>[el("ollamaCmd"),el("codexCmd")],status:()=>tutorialState.ready?"Use only the command for your client.":"Confirmed model required before routing."},
+ {title:"Watch usage",copy:"Live events are not tokens. Counts come from completed reports. Last native speeds require reported timing. Waiting can include queue, load or prompt evaluation. — means unavailable.",targets:()=>["totalIn","totalOut","promptNativeRate","outputNativeRate","rate"].map(id=>el(id).closest(".metric")).filter(node=>node&&!node.hidden),status:()=>tutorialState.usage},
  {title:"Choose a view",copy:"Try Compact view for numbers without animation. The interactive brain is illustrative, not neural activations; compact is a browser view, not a widget.",targets:()=>[el("portableCompactToggle")],status:()=>compactMode?"Compact view open. Full dashboard restores the visualiser.":""}
 ];
 function observeTutorial(s){
@@ -2887,7 +2888,7 @@ function observeTutorial(s){
  const verified=!!s&&Number.isFinite(s.health_age)&&s.health_age>=0&&s.health_age<=9&&s.connected===true&&s.model_ready===true&&s.identity_verified===true&&!selectionChanging;
  const matching=verified&&s.active.some(r=>r.model_match===true&&typeof r.progress_age==="number"&&r.progress_age>=0&&r.progress_age<=5&&(r.fragments>0||r.live_packets>0));
  const reports=verified&&(Number.isSafeInteger(s.input_reports)&&s.input_reports>0||Number.isSafeInteger(s.output_reports)&&s.output_reports>0);
- tutorialState={runtime:state.runtime.text,model:state.model.text,ready:verified&&state.showOllama,usage:matching?"Live routed progress observed.":reports?"Reported counts available for selected model.":verified?"No reported counts yet. Continue whenever ready.":"Usage unavailable. Continue whenever ready."};
+ tutorialState={runtime:state.runtime.text,model:state.model.text,ready:verified&&state.showOllama,usage:matching?(reports?"Live routed progress observed; reported counts confirmed.":"Live routed progress observed; awaiting counts."):reports?"Reported counts confirmed for selected model.":verified&&s.runner?.active===true?"Runner activity only; no reported counts.":verified?"No reported counts yet. Continue whenever ready.":"Usage unavailable. Continue whenever ready."};
  updateTutorialStatus();
 }
 function updateTutorialStatus(){
