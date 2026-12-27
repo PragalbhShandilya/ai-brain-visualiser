@@ -45,12 +45,12 @@ def run_smoke(app,upstream,root,expect_ok=True,port=None):
     line=next((line for line in result.stdout.splitlines() if line.startswith("SMOKE PASS ")),None)
     assert line,result.stdout
     return json.loads(line.removeprefix("SMOKE PASS "))
-def run_multi_window_smoke(app,upstream,root):
+def run_multi_window_smoke(app,upstream,root,windowless=False):
     port=open_port()
     while port==upstream or port==11435:port=open_port()
     env={"HOME":str(root),"TMPDIR":str(root),"PATH":"/no-host-python-or-xcode","PYTHONHOME":"/deliberately-invalid-host-python"}
-    result=subprocess.run([str(app/"Contents/MacOS/Observatory"),"--multi-window-smoke-test",str(port),str(upstream)],env=env,capture_output=True,text=True,timeout=30)
-    assert result.returncode==0 and "MULTI WINDOW PASS:" in result.stdout, (result.returncode,result.stdout,result.stderr[-500:])
+    result=subprocess.run([str(app/"Contents/MacOS/Observatory"),("--windowless-monitor-smoke-test" if windowless else "--multi-window-smoke-test"),str(port),str(upstream)],env=env,capture_output=True,text=True,timeout=30)
+    assert result.returncode==0 and ("WINDOWLESS PASS:" if windowless else "MULTI WINDOW PASS:") in result.stdout, (result.returncode,result.stdout,result.stderr[-500:])
     print(result.stdout.strip())
 def main():
     p=argparse.ArgumentParser();p.add_argument("archive",type=Path);p.add_argument("--real-ollama",action="store_true",help="also read actual local inventory, never infer");args=p.parse_args()
@@ -114,6 +114,7 @@ def main():
             fixture,calls=make_provider([{"name":"qwen:7b","size":3500000000,"digest":"fixture-model"}],[])
             try:
                 run_multi_window_smoke(app,fixture.server_port,root)
+                if beta>=28:run_multi_window_smoke(app,fixture.server_port,root,windowless=True)
                 assert calls["POST"]==0,calls
             finally:fixture.shutdown();fixture.server_close()
         if args.real_ollama:

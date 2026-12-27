@@ -123,6 +123,11 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var smokeStarted = false
     private var multiWindowSmokeCompleted = false
     private let multiWindowSmoke:Bool
+    private let windowlessSmoke:Bool
+    private var windowlessSmokeCompleted=false
+    // Smoke-only simulated enabled item: never instantiate NSStatusItem or
+    // touch preferences to test the real window/child lifecycle.
+    private var smokeWindowlessEnabled=false
     private var primaryView:WKWebView? { windows.values.first(where:{$0.primary})?.view }
     private var server: Process?
     private let probeNoRedirects = NoWidgetRedirects()
@@ -146,8 +151,8 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private let displayName = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "AI Brain Visualiser"
     private var releaseRuntime:Bool { Bundle.main.object(forInfoDictionaryKey:"ObservatoryBundledRuntime") as? Bool ?? false }
 
-    init(port:Int=11435, upstream:Int=11434, smoke:Bool=false, multiWindowSmoke:Bool=false) {
-        self.port=port;self.upstreamPort=upstream;self.smokeMode=smoke;self.multiWindowSmoke=multiWindowSmoke;super.init()
+    init(port:Int=11435, upstream:Int=11434, smoke:Bool=false, multiWindowSmoke:Bool=false, windowlessSmoke:Bool=false) {
+        self.port=port;self.upstreamPort=upstream;self.smokeMode=smoke;self.multiWindowSmoke=multiWindowSmoke;self.windowlessSmoke=windowlessSmoke;super.init()
     }
 
     func installApplicationMenu() {
@@ -323,8 +328,14 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func shouldKeepMonitorWithoutWindows() -> Bool {
-        !smokeMode && !stopping && windowlessPolicy.shouldKeepAlive(monitorEnabled:menuBarMonitor?.isEnabled == true,
-                                     monitorReady:monitorReady,childRunning:server?.isRunning == true)
+        guard !stopping else{return false}
+        if smokeMode {
+            guard windowlessSmoke else{return false}
+            return windowlessPolicy.shouldKeepAlive(monitorEnabled:smokeWindowlessEnabled,
+                                                    monitorReady:monitorReady,childRunning:server?.isRunning == true)
+        }
+        return windowlessPolicy.shouldKeepAlive(monitorEnabled:menuBarMonitor?.isEnabled == true,
+                                                monitorReady:monitorReady,childRunning:server?.isRunning == true)
     }
     private func terminateIfWindowless() {
         guard windows.isEmpty,!stopping,!shouldKeepMonitorWithoutWindows() else{return}
@@ -488,7 +499,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let key=NSApp.keyWindow.map(ObjectIdentifier.init)
         let target=key.flatMap{windows[$0]} ?? lastActiveWindow.flatMap{windows[$0]} ?? windows.values.first
         guard let target else {
-            if shouldKeepMonitorWithoutWindows() {_ = makeMonitorWindow(primary:true,show:true)}
+            if shouldKeepMonitorWithoutWindows() {_ = makeMonitorWindow(primary:true,show:!smokeMode)}
             return
         }
         if target.window.isMiniaturized {target.window.deminiaturize(nil)}
@@ -601,7 +612,40 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             smokeStarted=true
             DispatchQueue.main.asyncAfter(deadline:.now()+2.4){[weak self] in
                 guard let self else{return}
-                if self.multiWindowSmoke {self.finishMultiWindowSmoke()} else {self.finishSmoke()}
+                if self.windowlessSmoke {self.finishWindowlessSmoke()} else if self.multiWindowSmoke {self.finishMultiWindowSmoke()} else {self.finishSmoke()}
+            }
+        }
+    }
+
+    private func finishWindowlessSmoke() {
+        guard smokeMode,windowlessSmoke,menuBarMonitor==nil,menuBarToggle?.isEnabled==false,
+              windows.count==1,let primary=windows.values.first(where:{$0.primary}),let child=server,child.isRunning,
+              applicationShouldTerminateAfterLastWindowClosed(NSApp) else {fail("Windowless default/ownership failed");return}
+        let pid=child.processIdentifier
+        smokeWindowlessEnabled=true;windowlessPolicy.toggle(monitorEnabled:true)
+        guard !applicationShouldTerminateAfterLastWindowClosed(NSApp),closeOwnedMonitorWindow(primary.window),
+              windows.isEmpty,primary.window.contentView !== primary.view,primary.view.navigationDelegate==nil,
+              child.isRunning else {fail("Windowless close failed or WKWebView not detached");return}
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.6){[weak self] in
+            guard let self,self.windows.isEmpty,self.server?.processIdentifier==pid,child.isRunning,
+                  self.menuBarMonitor==nil else {self?.fail("Windowless child terminated or status item appeared");return}
+            self.focusExistingWindow()
+            guard self.windows.count==1,let replacement=self.windows.values.first(where:{$0.primary}),
+                  replacement.view !== primary.view,self.server?.processIdentifier==pid,
+                  !replacement.window.isVisible else {self.fail("Windowless reopen failed or shown");return}
+            DispatchQueue.main.asyncAfter(deadline:.now()+1.5){[weak self] in
+                guard let self else{return}
+                replacement.view.evaluateJavaScript("typeof render==='function' && secondaryWindow===false"){[weak self] result,error in
+                    guard let self,error==nil,result as? Bool==true,self.closeOwnedMonitorWindow(replacement.window),
+                          self.windows.isEmpty,replacement.window.contentView !== replacement.view,
+                          replacement.view.navigationDelegate==nil,child.isRunning else {self?.fail("Replacement primary/last detach failed");return}
+                    // The test simulates opting out rather than calling the
+                    // preference-writing menu action; normal termination path.
+                    self.windowlessPolicy.toggle(monitorEnabled:true);self.smokeWindowlessEnabled=false
+                    guard self.applicationShouldTerminateAfterLastWindowClosed(NSApp),self.menuBarMonitor==nil else {self.fail("Opt-out did not restore quit");return}
+                    self.windowlessSmokeCompleted=true
+                    self.terminateIfWindowless()
+                }
             }
         }
     }
@@ -713,6 +757,10 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         probeSession.invalidateAndCancel()
         stopMenuBarMonitor()
         if let child=server,child.isRunning {child.terminate();child.waitUntilExit()}
+        if windowlessSmoke {
+            guard windowlessSmokeCompleted,windows.isEmpty,server?.isRunning==false,menuBarMonitor==nil else {fputs("SMOKE FAIL: premature windowless termination\n",stderr);exit(1)}
+            print("WINDOWLESS PASS: opt-in detach all views, same owned monitor across reopen, opt-out shuts child; no menu UI/preferences")
+        }
         if multiWindowSmoke {
             guard multiWindowSmokeCompleted,windows.isEmpty,server?.isRunning==false else {fputs("SMOKE FAIL: premature multi-window termination\n",stderr);exit(1)}
             print("MULTI WINDOW PASS: one owned monitor, independent views, replacement primary, final closed window shut down child")
@@ -722,11 +770,11 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 let app = NSApplication.shared
 let args=CommandLine.arguments
 let controller:Observatory
-if args.count>1,["--smoke-test","--multi-window-smoke-test"].contains(args[1]) {
+if args.count>1,["--smoke-test","--multi-window-smoke-test","--windowless-monitor-smoke-test"].contains(args[1]) {
     guard args.count==4,let port=Int(args[2]),let upstream=Int(args[3]),(1024...65535).contains(port),(1024...65535).contains(upstream),port != upstream else {
         fputs("Invalid smoke-test arguments.\n",stderr);exit(2)
     }
-    controller=Observatory(port:port,upstream:upstream,smoke:true,multiWindowSmoke:args[1]=="--multi-window-smoke-test")
+    controller=Observatory(port:port,upstream:upstream,smoke:true,multiWindowSmoke:args[1]=="--multi-window-smoke-test",windowlessSmoke:args[1]=="--windowless-monitor-smoke-test")
 } else {controller=Observatory()}
 app.delegate = controller
 controller.installApplicationMenu()
