@@ -525,7 +525,7 @@ header[hidden]{display:none!important}
  </section>
 </section></aside></div></main>
 <section id="quickTour" role="region" aria-labelledby="tourTitle" aria-describedby="tourBody" hidden><div class="tourHead"><span>Quick tour</span><span id="tourProgress" aria-live="polite">1 / 5</span></div>
-<h2 id="tourTitle" tabindex="-1"></h2><p id="tourBody"></p>
+<h2 id="tourTitle" tabindex="-1"></h2><p id="tourBody" aria-live="polite" aria-atomic="true"></p>
 <div class="tourActions"><button id="tourSkip" type="button">Skip</button><button id="tourLocate" type="button" title="Scroll to and focus the highlighted control">Locate</button><button id="tourBack" type="button" hidden>Back</button><button id="tourNext" type="button">Next</button></div></section>
 <script>
 "use strict";
@@ -1905,7 +1905,7 @@ function guidedSetupState(s,serverMetrics=false){
   else model=setupStep("pending","Choose an installed model above.");
   usage=!connected?setupStep("pending","No current usage report."):
    !ready?setupStep("pending","Exact routing unavailable."):
-   reports?setupStep("ready","Reported token totals received."):
+   reports?setupStep("ready","Reported token totals received · usage verified."):
    s?.runner?.active===true?setupStep("pending","Activity observed; no exact counts yet."):
    setupStep("pending","Use the optional client connection for counts.");
  }
@@ -1956,8 +1956,8 @@ el("connectDetailsTitle").setAttribute("tabindex","-1");
 const tourSteps=[
  ["Open Setup","Click the highlighted Setup button. It opens the runtime, model and usage checklist."],
  ["Choose your model","Select an already-installed Ollama model. If none is listed, start your existing runtime yourself or check another trusted local server. "],
- ["Connect your client","Copy the appropriate connection command, then run it manually in Terminal. Direct clients may show activity only. If no local model is ready, the commands are unavailable; you can continue the tour."],
- ["Read your metrics","Live events indicate stream progress. Last prompt and generation rates arrive after a native completion. — means unavailable. Waiting for first output may include queueing, loading or prompt evaluation."],
+ ["Connect your client","Exact counts require a routed client. Copy the appropriate command and run it yourself in Terminal. Direct clients may show activity only. Wait for “Reported token totals received” in Setup. No model? Skip this step."],
+ ["Read your metrics","Live events show progress, not exact tokens. Completed API reports supply token totals. Last native prompt and generation rates need reported timing. — means unavailable. Waiting for first output may mean queued, loading or evaluating a prompt."],
  ["Explore the visualiser","The paths illustrate activity, not actual neurons. Idle sparks are decorative. Choose Visualiser 1/2, drag, zoom or use Full Screen. From the Mac app menu, Show Menu Bar Monitor. Desktop widgets are source-only prototypes."]
 ];
 const tourPreference="observatoryTourDismissed.v1";
