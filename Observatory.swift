@@ -753,9 +753,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         // Only these fixed destinations are supported, and only on a user's
         // deliberate link click. No website or local app is opened automatically.
         if !smokeMode && navigationAction.navigationType == .linkActivated && windows.values.contains(where:{$0.view === webView && $0.primary}) {
-            if url.absoluteString=="https://ollama.com/download/mac" {
-                NSWorkspace.shared.open(url)
-            } else if url.absoluteString=="observatory-action://open-ollama" {
+            if url.absoluteString=="observatory-action://open-ollama" {
                 let candidates=[NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.electron.ollama"),
                                 NSWorkspace.shared.urlForApplication(withBundleIdentifier:"ai.ollama.ollama"),
                                 URL(fileURLWithPath:"/Applications/Ollama.app"),
@@ -763,7 +761,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 if let target=candidates.compactMap({$0}).first(where:{FileManager.default.fileExists(atPath:$0.path)}) {
                     NSWorkspace.shared.open(target)
                 } else {
-                    webView.evaluateJavaScript("document.getElementById('modelSetupNote').textContent='Ollama app not found. Use Get Ollama for Mac.'",completionHandler:nil)
+                    webView.evaluateJavaScript("document.getElementById('modelSetupNote').textContent='Ollama app not found. Use an existing local runtime.'",completionHandler:nil)
                 }
             }
         }

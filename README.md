@@ -165,7 +165,7 @@ Unavailable or stale measurements are displayed as unknown, not invented values.
 
 ## Optional session charts and Mac windowless monitoring
 
-First time? **Quick tour** is an optional four-step introduction to the visualiser, local setup, phase metrics and menu. Skip dismisses the offer for this local app profile; **Help** replays it without changing routing or starting a model.
+First time? **Quick tour** highlights five real controls to walk through setup, a model, connection commands, metrics and visual controls. Copy commands explicitly and run them yourself; nothing is executed by the guide. Skip dismisses the offer for this local app profile; **Help** replays it.
 
 Choose **Session charts** in the primary visualiser for up to 10 minutes of numeric observations at five-second resolution. The charts distinguish selected Ollama reported totals/count coverage, native eval and wall completion rates, whole-Mac estimated RAM, and estimated Ollama incremental energy only during valid covered adjacent sensor intervals. Optional llama.cpp charts remain separate server aggregates. Unavailable intervals are gaps, not zeros. The charts use existing live samples and bounded memory only; they add no polling or animation loops, and do not include LM Studio's separate route aggregate.
 

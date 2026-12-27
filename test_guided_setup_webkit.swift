@@ -50,10 +50,19 @@ final class Gate:NSObject,WKNavigationDelegate{
   state.connected=false;state.model_ready=false;render(state);check(el('guidedRuntimeState').textContent.includes('No response'),'disconnect stale');
   monitorDisconnected();check(el('guidedRuntimeState').textContent.includes('unavailable'),'monitor disconnect not distinguished');
   check(calls.length===0&&storageKeys()===localKeys,'guide wrote or probed');
+  Object.assign(state,{health_age:0,connected:true,discovery_available:true,loaded_available:true,model_ready:true,identity_verified:true,installed_models:[{name:'fixture',loaded:false}]});render(state);
+  el('tourHelp').click();el('guidedSetupToggle').click();check(el('modelSelect').getAttribute('data-tour-target')==='yes','ready model picker not highlighted');
+  el('tourNext').click();check(!el('copyOllamaCmd').disabled&&!el('copyCodexCmd').disabled,'ready commands unavailable');
+  const copied=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied.push(text)}}});
+  check(copied.length===0&&calls.length===0,'guide copied or queried automatically');
+  const command=el('ollamaCmd').textContent;el('copyOllamaCmd').click();await new Promise(r=>setTimeout(r,25));
+  check(copied.length===1&&copied[0]===command&&command.includes('ollama run fixture')&&el('commandCopyStatus').textContent.includes('Copied'),'user Copy did not copy exact shown command');
+  check(calls.length===0,'Copy sent a request');el('tourSkip').click();check(el('quickTour').hidden&&!document.querySelector('[data-tour-target]'),'tutorial did not clear highlights');
+
   return true;
  ""","ready optional guide and connection shortcut"){
  self.step(views[2],"""
-  state.health_age=0;render(state);check(secondaryWindow&&el('guidedSetupToggle').hidden&&el('guidedSetup').hidden&&calls.length===0,'secondary onboarding leaked');
+  state.health_age=0;render(state);check(secondaryWindow&&el('guidedSetupToggle').hidden&&el('guidedSetup').hidden&&el('tourHelp').hidden&&el('tourOffer').hidden&&calls.length===0,'secondary onboarding leaked');
   return true;
  ""","secondary hidden"){
   print("PASS actual 480×560 offscreen WebKit: first definitive no-runtime offer, ready optional guide, accessible navigation, compact width, no calls until one explicit existing discovery, no route/start/download/persist, truthful status, independent secondary view.");exit(0)

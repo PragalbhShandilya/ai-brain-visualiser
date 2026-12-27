@@ -409,7 +409,7 @@ header[hidden]{display:none!important}
 .metric small{margin-top:2px}
 .detailSection{gap:8px}
 @media(max-width:720px){.telemetry .metric,.telemetry .mini .metric{padding:7px 9px;min-height:60px}}
-/* First-run offer is optional; the four short steps live in a modal, not the dashboard. */
+/* Optional first-run walkthrough; live controls remain accessible. */
 .setupModelHeading .setupButtons{display:flex;align-items:center;flex:none;gap:4px}
 .modelSetup .setupButtons button{padding:3px 7px}
 #tourOffer[hidden],#tourHelp[hidden],#tourBack[hidden]{display:none!important}
@@ -417,14 +417,18 @@ header[hidden]{display:none!important}
 #tourOffer button{min-height:27px;font-size:11px;padding:4px 7px}
 #tourOffer #tourStart{flex:1;width:auto;text-align:left;border:0;background:transparent;color:var(--accent)}
 #tourOffer #tourDismissOffer{width:auto;min-width:32px;flex:none;font-size:10px}
-#quickTour{box-sizing:border-box;max-width:min(390px,calc(100vw - 24px));width:390px;max-height:calc(100vh - 24px);overflow:auto;background:#0a1520;color:var(--ui-fg);border:1px solid var(--ui-border);border-radius:12px;padding:20px;box-shadow:0 16px 50px #0009}
-#quickTour:not([open]){display:none!important}
-#quickTour::backdrop{background:#0009}
+#quickTour{position:fixed;top:14px;left:14px;z-index:120;box-sizing:border-box;width:min(330px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#0a1520;color:var(--ui-fg);border:1px solid var(--accent);border-radius:10px;padding:14px;box-shadow:0 12px 36px #0009}
+#quickTour[hidden]{display:none!important}
+[data-tour-target="yes"]{outline:2px solid var(--accent)!important;outline-offset:2px;scroll-margin:8px;box-shadow:0 0 0 4px rgba(var(--accentRGB),.14)!important}
+.commandRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px}
+.commandRow code{min-width:0;white-space:normal;word-break:break-word}
+.commandRow .copyCommand{min-height:28px;width:auto;padding:4px 7px;font-size:10px}
+#commandCopyStatus:empty{display:none}
 .tourHead{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font:600 11px/1.4 var(--ui-font)}
-#tourTitle{font:600 21px/1.25 var(--ui-font);margin:12px 0}
-#tourBody{font:400 14px/1.5 var(--ui-font);color:var(--ui-secondary);min-height:106px;margin:0 0 16px}
-.tourActions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
-.tourActions button{min-width:66px;min-height:34px;padding:6px 10px}
+#tourTitle{font:600 17px/1.25 var(--ui-font);margin:9px 0}
+#tourBody{font:400 12px/1.45 var(--ui-font);color:var(--ui-secondary);margin:0 0 12px}
+.tourActions{display:flex;justify-content:flex-end;align-items:center;gap:5px;flex-wrap:wrap}
+.tourActions button{min-width:36px;min-height:28px;padding:4px 6px;font-size:11px}
 .tourActions #tourSkip{margin-right:auto}
 .tourActions #tourNext{border-color:var(--accent);color:var(--accent)}
 @media(max-width:720px){.modelSetup .setupButtons button{padding:3px 5px}.setupModelHeading{gap:4px}}
@@ -432,20 +436,20 @@ header[hidden]{display:none!important}
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
-<div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
+<div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls" id="visualControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow" id="usageSourceHeading">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
 <div class="modelSetup">
- <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><div class="setupButtons"><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button><button id="tourHelp" type="button" aria-haspopup="dialog" aria-controls="quickTour" title="Replay quick tour">Help</button></div></div>
- <div id="tourOffer" hidden><button id="tourStart" type="button" aria-haspopup="dialog" aria-controls="quickTour">Quick tour · 4 steps</button><button id="tourDismissOffer" type="button" aria-label="Skip quick tour and hide this offer">Skip</button></div>
+ <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><div class="setupButtons"><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button><button id="tourHelp" type="button" aria-controls="quickTour" title="Replay quick tour">Help</button></div></div>
+ <div id="tourOffer" hidden><button id="tourStart" type="button" aria-controls="quickTour">Quick tour · 5 steps</button><button id="tourDismissOffer" type="button" aria-label="Skip quick tour and hide this offer">Skip</button></div>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
  <p id="modelSetupNote" class="smallNote" role="status">Looking for Ollama…</p>
- <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
+ <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a></div>
  <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
  <p id="routeCoverage" class="smallNote">Connect a client for token counts.</p>
  <section id="guidedSetup" aria-labelledby="guidedSetupTitle" hidden>
   <h3 id="guidedSetupTitle" class="setupGuideTitle">Local AI setup</h3>
-  <p class="smallNote">Existing runtime only · no launch/download/scan.</p>
+  <p class="smallNote">Existing runtime only.</p>
   <p id="guidedPresenceNote" class="smallNote" hidden></p>
   <ol class="setupGuideSteps" aria-label="Setup steps" aria-live="polite" aria-atomic="true">
    <li id="guidedRuntimeStep" data-state="pending"><span class="stepNumber" aria-hidden="true">1</span><div><strong>Runtime</strong><span id="guidedRuntimeState" class="stepState">Checking local monitor…</span></div></li>
@@ -486,7 +490,7 @@ header[hidden]{display:none!important}
 <div class="metric"><label>Active / completed</label><strong><span id="active">0</span> / <span id="finished">0</span></strong></div><div class="metric"><label>Missing counts</label><strong id="missing">0</strong></div></div>
 <div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Runner CPU</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">API counts on completion. Live events ≠ tokens.</div><p class="smallNote" id="visualPrivacyNote">Illustrative only. Idle glows decorative. Prompt/response not stored.</p>
 <section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">No requests yet.</p></section></section>
-<section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select an installed local model.</code><code id="codexCmd">Select a model for client setup.</code><p>Opt-in · no restart, global changes or prompts. Direct clients may bypass counts.</p></section></section>
+<section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><div class="commandRow"><code id="ollamaCmd">Select an installed local model.</code><button id="copyOllamaCmd" class="copyCommand" type="button" aria-label="Copy Ollama connection command" disabled>Copy</button></div><div class="commandRow"><code id="codexCmd">Select a model for client setup.</code><button id="copyCodexCmd" class="copyCommand" type="button" aria-label="Copy Codex connection command" disabled>Copy</button></div><p id="commandCopyStatus" class="smallNote" role="status"></p><p>Opt-in · no restart, global changes or prompts. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
  <p class="smallNote">Read-only discovery · optional llama.cpp metrics / LM Studio chat route.</p>
  <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="mlx-lm">MLX-LM</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
@@ -496,7 +500,7 @@ header[hidden]{display:none!important}
  <ul class="inventoryList" id="inventoryResults"></ul>
  <section id="externalRouting" aria-label="Optional LM Studio token routing">
  <div class="sectionLabel">LM Studio · opt-in token counts</div>
- <p class="smallNote">Use a running local-only server and preloaded model. Disable LM Link and JIT loading. No automatic downloads or model loads. Misconfigured remote execution cannot be prevented.</p>
+ <p class="smallNote">Use a running local-only server and preloaded model. Disable LM Link and JIT loading. Misconfigured remote execution cannot be prevented.</p>
  <label for="externalOrigin">Fixed trusted LM Studio origin</label><input id="externalOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <label for="externalModel">Exact loaded instance identifier</label><input id="externalModel" type="text" autocomplete="off" spellcheck="false">
  <label><input id="externalLocalOnly" type="checkbox"> I confirm this server is local-only, with LM Link and JIT loading disabled.</label>
@@ -520,9 +524,9 @@ header[hidden]{display:none!important}
  </div><p class="smallNote">Server aggregate only · not model, request or billed counts. Requires /metrics.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
  </section>
 </section></aside></div></main>
-<dialog id="quickTour" aria-labelledby="tourTitle" aria-describedby="tourBody"><div class="tourHead"><span>Quick tour</span><span id="tourProgress" aria-live="polite">1 / 4</span></div>
+<section id="quickTour" role="region" aria-labelledby="tourTitle" aria-describedby="tourBody" hidden><div class="tourHead"><span>Quick tour</span><span id="tourProgress" aria-live="polite">1 / 5</span></div>
 <h2 id="tourTitle" tabindex="-1"></h2><p id="tourBody"></p>
-<div class="tourActions"><button id="tourSkip" type="button" autofocus>Skip</button><button id="tourBack" type="button" hidden>Back</button><button id="tourNext" type="button">Next</button></div></dialog>
+<div class="tourActions"><button id="tourSkip" type="button">Skip</button><button id="tourLocate" type="button" title="Scroll to and focus the highlighted control">Locate</button><button id="tourBack" type="button" hidden>Back</button><button id="tourNext" type="button">Next</button></div></section>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
@@ -1168,7 +1172,7 @@ function setFullScreen(on,save=true){
  adjust();
 }
 function fullScreenEscape(event){
- if(event.key==="Escape"&&fullScreen){event.preventDefault();setFullScreen(false);}
+ if(event.key==="Escape"&&fullScreen&&document.documentElement.dataset.tour!=="active"){event.preventDefault();setFullScreen(false);}
 }
 setFullScreen(fullScreen,false);
 el("fullscreenToggle").addEventListener("click",()=>setFullScreen(!fullScreen));
@@ -1941,53 +1945,139 @@ function focusSetupControl(id){
 el("guidedSetupToggle").hidden=secondaryWindow;
 el("guidedSetupToggle").addEventListener("click",()=>{
  if(secondaryWindow)return;
+ if(tourActive()&&tourStep===0){guidedSetupChoice=true;showGuidedSetup(true);advanceTour(1);return;}
  guidedSetupChoice=el("guidedSetup").hidden;showGuidedSetup(guidedSetupChoice);
 });
 el("guidedOtherRuntime").addEventListener("click",()=>{if(!secondaryWindow)focusSetupControl("inventoryKind");});
 el("guidedOllamaSteps").addEventListener("click",()=>{if(!secondaryWindow&&!el("guidedOllamaSteps").hidden)focusSetupControl("connectDetailsTitle");});
 el("connectDetailsTitle").setAttribute("tabindex","-1");
-// Local, optional tutorial. The offer is shown only on a first primary profile;
-// opening, dismissing or replaying it does not contact a runtime.
+// Local-only walkthrough, anchored to real controls. Nothing in the tour
+// launches, selects, queries, routes, downloads or executes without a user.
 const tourSteps=[
- ["Explore the visualiser","The animation represents observed local AI activity, not actual neurons. Idle sparks are decorative. Switch Visualiser 1/2, drag to rotate, use + and − to zoom."],
- ["Connect a model","Start your existing Ollama runtime, select an installed model, then follow Connect token tracking for exact counts. Direct clients may show activity only. Other runtimes: discover an existing local server. No automatic downloads."],
- ["Read the numbers","Run a request in your routed client. Stream events show live progress; native prompt and generation rates arrive after completion. — means unavailable. Waiting for first output may include queueing, loading or prompt evaluation."],
- ["Keep it nearby","Use Full Screen for a larger brain. In the Mac app menu, choose Show Menu Bar Monitor. Desktop widgets are currently source-only prototypes. Help replays this tour."]
+ ["Open Setup","Click the highlighted Setup button. It opens the runtime, model and usage checklist."],
+ ["Choose your model","Select an already-installed Ollama model. If none is listed, start your existing runtime yourself or check another trusted local server. "],
+ ["Connect your client","Copy the appropriate connection command, then run it manually in Terminal. Direct clients may show activity only. If no local model is ready, the commands are unavailable; you can continue the tour."],
+ ["Read your metrics","Live events indicate stream progress. Last prompt and generation rates arrive after a native completion. — means unavailable. Waiting for first output may include queueing, loading or prompt evaluation."],
+ ["Explore the visualiser","The paths illustrate activity, not actual neurons. Idle sparks are decorative. Choose Visualiser 1/2, drag, zoom or use Full Screen. From the Mac app menu, Show Menu Bar Monitor. Desktop widgets are source-only prototypes."]
 ];
 const tourPreference="observatoryTourDismissed.v1";
 const tourDismissed=()=>{try{return localStorage.getItem(tourPreference)==="yes"}catch(e){return false}};
-let tourSkippedHere=false,tourStep=0;
+let tourSkippedHere=false,tourStep=0,tourTargets=[];
+function tourActive(){return document.documentElement.dataset.tour==="active";}
 function updateTourOffer(){
  el("tourOffer").hidden=secondaryWindow||tourSkippedHere||tourDismissed();
  el("tourHelp").hidden=secondaryWindow;
 }
+function clearTourTargets(){
+ for(const item of tourTargets){
+  item.node.removeAttribute("data-tour-target");
+  if(item.described===null)item.node.removeAttribute("aria-describedby");else item.node.setAttribute("aria-describedby",item.described);
+  if(item.temporaryFocus)item.node.removeAttribute("tabindex");
+ }
+ tourTargets=[];
+}
+function tourTargetsForStep(){
+ if(tourStep===0)return [el("guidedSetupToggle")];
+ if(tourStep===1)return el("modelSelect").disabled?[el("guidedOtherRuntime")]:[el("modelSelect")];
+ if(tourStep===2)return [el("ollamaCmd"),el("copyOllamaCmd"),el("codexCmd"),el("copyCodexCmd")];
+ if(tourStep===3)return [el("promptRate").closest(".metric"),el("generationRate").closest(".metric"),el("rate").closest(".metric")];
+ return [el("visualControls"),el("jarvisMode"),el("ultronMode")];
+}
+function placeTourCard(){
+ if(!tourActive()||!tourTargets.length)return;
+ const card=el("quickTour"),rect=tourTargets[0].node.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;
+ const margin=12,gap=14,preferred=330;
+ // Keep the walkthrough off the entire sidebar, not just the first highlighted
+ // control. This leaves adjacent prompt/generation and Copy controls visible.
+ const sidebar=el("telemetryPanel"),sidebarRect=sidebar.getBoundingClientRect();
+ const sideTarget=sidebar.contains(tourTargets[0].node);
+ const edgeLeft=sideTarget?sidebarRect.left:rect.left,edgeRight=sideTarget?sidebarRect.right:rect.right;
+ const leftSpace=edgeLeft-gap-margin,rightSpace=w-edgeRight-gap-margin;
+ let width=Math.min(preferred,w-margin*2),x=margin;
+ // Favor the other side of the interface. The panel is nonmodal: the highlighted
+ // control stays clickable even when the user scrolls or uses narrow windows.
+ const minimum=206;
+ if(leftSpace>=minimum){width=Math.min(width,leftSpace);x=edgeLeft-gap-width;}
+ else if(rightSpace>=minimum){width=Math.min(width,rightSpace);x=edgeRight+gap;}
+ else x=Math.max(margin,Math.min(w-width-margin,rect.left));
+ card.style.width=width+"px";
+ const height=Math.min(card.getBoundingClientRect().height,h-margin*2);
+ let y=Math.max(margin,Math.min(h-height-margin,rect.top));
+ if(leftSpace<minimum&&rightSpace<minimum){
+  if(rect.bottom+gap+height<=h-margin)y=rect.bottom+gap;
+  else if(rect.top-gap-height>=margin)y=rect.top-gap-height;
+  else y=rect.top<h/2?h-height-margin:margin;
+ }
+ card.style.left=Math.max(margin,x)+"px";card.style.top=y+"px";
+}
+function locateTourTarget(focus=false){
+ if(!tourActive())return;
+ if(tourStep<4 && fullScreen)setFullScreen(false,false);
+ if(tourStep===1&&el("modelSelect").disabled&&el("guidedSetup").hidden){guidedSetupChoice=true;showGuidedSetup(true);}
+ clearTourTargets();
+ for(const node of tourTargetsForStep().filter(Boolean)){
+  const described=node.getAttribute("aria-describedby"),temporaryFocus=!node.hasAttribute("tabindex")&&!["BUTTON","SELECT","A","INPUT"].includes(node.tagName);
+  if(temporaryFocus)node.setAttribute("tabindex","-1");
+  node.setAttribute("aria-describedby",described?described+" tourBody":"tourBody");
+  node.setAttribute("data-tour-target","yes");tourTargets.push({node,described,temporaryFocus});
+ }
+ const target=tourTargets[0]?.node;
+ target?.scrollIntoView({block:"center",inline:"nearest",behavior:"auto"});
+ if(focus)target?.focus({preventScroll:true});
+ placeTourCard();
+}
 function renderTourStep(){
  const [title,body]=tourSteps[tourStep];
  set("tourTitle",title);set("tourBody",body);set("tourProgress",(tourStep+1)+" / "+tourSteps.length);
- el("tourBack").hidden=tourStep===0;
- set("tourNext",tourStep===tourSteps.length-1?"Set up model":"Next");
- el("tourTitle").focus?.({preventScroll:true});
+ el("tourBack").hidden=tourStep===0;set("tourNext",tourStep===tourSteps.length-1?"Done":"Next");
+ locateTourTarget();el("tourTitle").focus?.({preventScroll:true});
+}
+function advanceTour(step){
+ if(!tourActive())return;
+ if(tourStep===0&&step>0){guidedSetupChoice=true;showGuidedSetup(true);}
+ tourStep=step;renderTourStep();
 }
 function openTour(){
- if(secondaryWindow)return;
- const dialog=el("quickTour");
- if(typeof dialog.showModal!=="function"||dialog.open)return;
- tourStep=0;dialog.showModal();renderTourStep();
+ if(secondaryWindow||tourActive())return;
+ document.documentElement.dataset.tour="active";
+ el("tourOffer").hidden=true;el("quickTour").hidden=false;tourStep=0;renderTourStep();
 }
-function dismissTour(setup=false){
+function dismissTour(){
  if(secondaryWindow)return;
  tourSkippedHere=true;try{localStorage.setItem(tourPreference,"yes")}catch(e){}
- const dialog=el("quickTour");if(dialog.open)dialog.close();
+ clearTourTargets();el("quickTour").hidden=true;document.documentElement.dataset.tour="";
  updateTourOffer();
- if(setup){guidedSetupChoice=true;showGuidedSetup(true);focusSetupControl(el("modelSelect").disabled?"guidedSetupToggle":"modelSelect");}
- else focusSetupControl("tourHelp");
+ if(fullScreen)setFullScreen(false,false);
+ focusSetupControl("tourHelp");
 }
 updateTourOffer();
 for(const id of ["tourHelp","tourStart"])el(id).addEventListener("click",openTour);
-for(const id of ["tourSkip","tourDismissOffer"])el(id).addEventListener("click",()=>dismissTour());
-el("tourBack").addEventListener("click",()=>{if(tourStep>0){tourStep--;renderTourStep();}});
-el("tourNext").addEventListener("click",()=>{if(tourStep<tourSteps.length-1){tourStep++;renderTourStep();}else dismissTour(true);});
-el("quickTour").addEventListener("cancel",event=>{event.preventDefault();dismissTour();});
+for(const id of ["tourSkip","tourDismissOffer"])el(id).addEventListener("click",dismissTour);
+el("tourLocate").addEventListener("click",()=>locateTourTarget(true));
+el("tourBack").addEventListener("click",()=>{if(tourStep>0)advanceTour(tourStep-1);});
+el("tourNext").addEventListener("click",()=>{if(tourStep<tourSteps.length-1)advanceTour(tourStep+1);else dismissTour();});
+if(window.addEventListener){
+ window.addEventListener("keydown",event=>{if(tourActive()&&event.key==="Escape"){event.preventDefault();dismissTour();}});
+ window.addEventListener("resize",placeTourCard);
+}
+el("telemetryPanel").addEventListener("scroll",placeTourCard,{passive:true});
+async function copyConnectionCommand(id,button){
+ if(secondaryWindow||el(button).disabled)return;
+ const field=el(id),command=field.textContent;
+ if(!command||!/^OLLAMA_HOST=|^CODEX_OSS_BASE_URL=/.test(command))return;
+ try{
+  if(!navigator.clipboard?.writeText)throw Error("Copy unavailable");
+  await navigator.clipboard.writeText(command);set("commandCopyStatus","Copied. Paste in Terminal when ready.");
+ }catch(e){
+  if(document.createRange&&window.getSelection){
+   const range=document.createRange();range.selectNodeContents(field);
+   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+   set("commandCopyStatus","Selected. Press ⌘C to copy.");
+  }else set("commandCopyStatus","Select the command and copy manually.");
+ }
+}
+el("copyOllamaCmd").addEventListener("click",()=>copyConnectionCommand("ollamaCmd","copyOllamaCmd"));
+el("copyCodexCmd").addEventListener("click",()=>copyConnectionCommand("codexCmd","copyCodexCmd"));
 
 // Only bounded numeric observations are retained. No prompts, responses,
 // model names, request identifiers, endpoints, persistence or extra polls.
@@ -2638,6 +2728,7 @@ function render(s){
  const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
  set("ollamaCmd",canRoute?"OLLAMA_HOST="+origin+" ollama run "+s.model:"Select an installed local model.");
  set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Select a model for client setup.");
+ el("copyOllamaCmd").disabled=el("copyCodexCmd").disabled=!canRoute;
 }
 function monitorDisconnected(){
  refreshGuidedSetup(null);
@@ -2667,7 +2758,7 @@ function monitorDisconnected(){
  for(const id of ["active","runnerCPU","rate","promptRate","generationRate","promptEval","generationEval","liveSession","responsesLive","runnerNote","bridgeNote"])set(id,"—");
  renderPower(null);renderAIPower(null);renderResources(null,null);
  set("statsNote","Showing the last received snapshot.");
- el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");
+ el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");el("copyOllamaCmd").disabled=el("copyCodexCmd").disabled=true;set("commandCopyStatus","");
 }
 let telemetryTimer=null,telemetryInFlight=false,telemetryWake=false,telemetryGeneration=0;
 // Visible active polling remains 250ms. Idle uses 500ms (ambient freshness

@@ -34,15 +34,20 @@ final class LayoutTest: NSObject, WKNavigationDelegate {
              check(el('inventoryOrigin').getClientRects().length>0&&el('history').getClientRects().length>0&&el('ollamaCmd').getClientRects().length>0,'expanded content missing');
              const uiFont=getComputedStyle(el('productName')).fontFamily;
              check(getComputedStyle(el('fullscreenToggle')).fontFamily===uiFont&&getComputedStyle(el('total')).fontFamily===uiFont,'inconsistent interface metric/control font');
-             check(!el('tourOffer').hidden&&!el('tourHelp').hidden&&!el('quickTour').open,'fresh profile tour offer missing or intrusive');
-             el('tourStart').click();check(el('quickTour').open&&el('tourProgress').textContent==='1 / 4'&&el('tourBody').textContent.includes('not actual neurons'),'tutorial first step');
-             el('tourNext').click();check(el('tourBody').textContent.includes('Connect token tracking')&&!el('tourBack').hidden,'tutorial setup not clear');
-             el('tourNext').click();check(el('tourBody').textContent.includes('prompt and generation')&&el('tourBody').textContent.includes('unavailable'),'tutorial metric semantics missing');
-             el('tourBack').click();check(el('tourProgress').textContent==='2 / 4','tutorial back unavailable');
-             el('tourNext').click();el('tourNext').click();check(el('tourBody').textContent.includes('Show Menu Bar Monitor')&&el('tourBody').textContent.includes('source-only'),'tutorial native menu or widget limits missing');
-             el('tourSkip').click();check(!el('quickTour').open&&el('tourOffer').hidden&&localStorage.getItem('observatoryTourDismissed.v1')==='yes','tutorial skip must persist');
-             el('tourHelp').click();check(el('quickTour').open&&el('tourProgress').textContent==='1 / 4','tutorial replay unavailable');
-             el('quickTour').dispatchEvent(new Event('cancel',{cancelable:true}));check(!el('quickTour').open&&document.activeElement===el('tourHelp'),'tutorial Escape failed to restore focus');
+             check(el('setupActions').querySelectorAll('a').length===1&&el('setupActions').querySelector('a').textContent==='Open Ollama','runtime install links should be absent');
+             check(!el('tourOffer').hidden&&!el('tourHelp').hidden&&el('quickTour').hidden,'fresh profile tour offer missing or intrusive');
+             el('tourStart').click();check(!el('quickTour').hidden&&el('tourProgress').textContent==='1 / 5'&&el('guidedSetupToggle').getAttribute('data-tour-target')==='yes','tutorial Setup spotlight');
+             let targetRect=el('guidedSetupToggle').getBoundingClientRect();
+             check(document.elementFromPoint(targetRect.x+targetRect.width/2,targetRect.y+targetRect.height/2)===el('guidedSetupToggle'),'coachmark blocks Setup');
+             el('guidedSetupToggle').click();check(el('tourProgress').textContent==='2 / 5'&&!el('guidedSetup').hidden&&el('guidedOtherRuntime').getAttribute('data-tour-target')==='yes','actual setup click or no-model fallback');
+             el('tourLocate').click();check(document.activeElement===el('guidedOtherRuntime'),'locate does not focus target');
+             el('tourNext').click();check(el('tourProgress').textContent==='3 / 5'&&el('ollamaCmd').getAttribute('data-tour-target')==='yes'&&el('copyOllamaCmd').disabled&&el('copyCodexCmd').disabled,'no model must show unavailable commands');
+             el('tourNext').click();check(el('promptRate').closest('.metric').getAttribute('data-tour-target')==='yes'&&el('tourBody').textContent.includes('generation')&&el('tourBody').textContent.includes('unavailable'),'tutorial metrics spotlight');
+             el('tourBack').click();check(el('tourProgress').textContent==='3 / 5','tutorial back unavailable');
+             el('tourNext').click();el('tourNext').click();check(el('visualControls').getAttribute('data-tour-target')==='yes'&&el('tourBody').textContent.includes('Show Menu Bar Monitor')&&el('tourBody').textContent.includes('source-only'),'tutorial visual/menu controls missing');
+             el('tourSkip').click();check(el('quickTour').hidden&&el('tourOffer').hidden&&localStorage.getItem('observatoryTourDismissed.v1')==='yes'&&!document.querySelector('[data-tour-target]'),'tutorial skip must persist and clean highlights');
+             el('tourHelp').click();check(!el('quickTour').hidden&&el('tourProgress').textContent==='1 / 5','tutorial replay unavailable');
+             window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));check(el('quickTour').hidden&&document.activeElement===el('tourHelp'),'tutorial Escape failed to restore focus');
              window.defaultWords=el('telemetryPanel').innerText.trim().split(/\\s+/).filter(Boolean).length;
              const a=el('aiPowerCard').getBoundingClientRect(),b=el('devicePowerCard').getBoundingClientRect();
              check(Math.abs(a.top-b.top)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1,'wide power cards not aligned');
@@ -85,6 +90,9 @@ final class LayoutTest: NSObject, WKNavigationDelegate {
              check(r.width>150&&r.width<400,'narrow normal layout should fit stats and brain');
              const a=el('aiPowerCard').getBoundingClientRect(),b2=el('devicePowerCard').getBoundingClientRect();check(b2.top>=a.bottom&&Math.abs(a.width-b2.width)<=1,'compact power cards should stack');
              let b=el('fullscreenToggle').getBoundingClientRect();check(b.width>0&&b.right<=r.right+1&&b.left>=r.left-1,'compact button inaccessible');
+             el('tourHelp').click();let coach=el('quickTour').getBoundingClientRect(),tap=el('guidedSetupToggle').getBoundingClientRect();check(coach.left>=0&&coach.right<=innerWidth+1&&coach.top>=0&&coach.bottom<=innerHeight+1,'compact coachmark outside window');check(coach.right<tap.left||coach.bottom<tap.top||coach.top>tap.bottom||coach.left>tap.right,'compact coachmark overlaps target');
+             for(let i=0;i<5;i++)el('tourNext').click();check(el('quickTour').hidden&&!document.querySelector('[data-tour-target]'),'Done did not clean coachmark');
+
              el('fullscreenToggle').click();
              """),
             (NSSize(width:480,height:560),"""
