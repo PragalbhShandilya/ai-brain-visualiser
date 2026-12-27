@@ -2,19 +2,23 @@
 
 **Know how your local AI is being used.**
 
-A local AI usage tracker and interactive brain visualizer for Apple Silicon Macs. Monitor Ollama activity, reported tokens, speed, Mac resources and estimated Ollama-related power, with optional experimental llama.cpp server metrics and activity visualisation.
+AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Optional experimental llama.cpp server metrics are available separately.
 
-![AI Brain Visualiser on macOS showing a six-second animation of the amber interactive visualiser and local AI usage statistics with simulated demonstration data](docs/images/visualiser-demo-animated.gif)
+Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
-*Actual beta.20 app renderer with simulated sample telemetry. No model inference or user data; neural visuals are illustrative. Idle glows are decorative, not inference.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
+**[Download the v3.0.0-beta.26 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.26)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
-**[Get the v3.0.0-beta.26 source release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.0-beta.26)** — download Source code (zip), then build using the steps below. The `main` branch may contain newer development changes.
+Choose **Source code (zip)** on the release page. Free MIT-licensed source code for Apple Silicon, macOS 14+. Build locally; no signed prebuilt application is published. The `main` branch may contain newer development changes.
+
+![Animated amber activity visualizer and Ollama usage dashboard on macOS with simulated metrics](docs/images/visualiser-demo-animated.gif)
+
+*Actual beta.20 renderer with simulated sample data; the brain is illustrative and idle glows are decorative.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
 ## Getting started — source release
 
 **Apple Silicon · macOS 14 or newer · Ollama installed separately for Ollama tracking**
 
-This is a free MIT-licensed **source release**. A signed, notarized macOS download is planned for later; no downloadable binary is being published yet.
+A signed, notarized macOS download is planned for later; the current release builds locally from source.
 
 ### Build and open on your Mac
 
