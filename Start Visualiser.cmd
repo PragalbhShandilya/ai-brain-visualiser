@@ -33,6 +33,8 @@ echo "%candidate%" | findstr /I /L /C:"WindowsApps" >nul
 if not errorlevel 1 exit /b 0
 if not exist "%candidate%" exit /b 0
 for %%Q in ("%candidate%") do if /I not "%%~xQ"==".exe" exit /b 0
+"%candidate%" -I -B -c "import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)" >nul 2>&1
+if errorlevel 1 exit /b 0
 set "VISUALISER_PY=%candidate%"
 exit /b 0
 :missing

@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -87,6 +88,24 @@ def check_wrapper():
         assert result.returncode==0 and b"--upstream-port" in result.stdout,result
         missing=subprocess.run(shell,cwd=ROOT,env={**os.environ,"AI_BRAIN_PYTHON":r"C:\synthetic-missing\python.exe"},capture_output=True,timeout=10)
         assert missing.returncode!=0 and b"Nothing was downloaded" in missing.stdout,missing
+        # Verify the ordinary read-only default path when the hosted
+        # Windows environment actually advertises an installed 3.9+ exe.
+        env={**os.environ,"PYTHON_MANAGER_AUTOMATIC_INSTALL":"false"}
+        for key in ("AI_BRAIN_PYTHON","PYLAUNCHER_ALLOW_INSTALL","PYLAUNCHER_ALWAYS_INSTALL","PYLAUNCHER_DRYRUN"):env.pop(key,None)
+        if shutil.which("py.exe"):
+            listing=subprocess.run(["py","-0p"],env=env,capture_output=True,text=True,timeout=10)
+            candidates=[]
+            for line in listing.stdout.splitlines():
+                match=re.search(r"([A-Za-z]:\\.*\.exe)\s*$",line)
+                if not match or "windowsapps" in match.group(1).lower() or not Path(match.group(1)).is_file():continue
+                version=subprocess.run([match.group(1),"-I","-B","-c","import sys;sys.exit(0 if sys.version_info>=(3,9) else 1)"],env=env,capture_output=True,timeout=5)
+                if version.returncode==0:candidates.append(match.group(1))
+            if candidates:
+                default=subprocess.run(shell,cwd=ROOT,env=env,capture_output=True,timeout=10)
+                assert default.returncode==0 and b"--upstream-port" in default.stdout,default
+                print("Windows default wrapper via installed-runtime listing verified")
+            else:print("Windows runtime launcher lists no usable 3.9+ non-alias executable; default route unavailable, explicit path verified")
+        else:print("Windows py.exe absent; default enumeration unavailable, explicit path verified")
     else:
         result=subprocess.run(["sh",str(ROOT/"start-visualiser.sh"),"--help"],cwd=ROOT,capture_output=True,timeout=10)
         assert result.returncode==0 and b"--upstream-port" in result.stdout,result
