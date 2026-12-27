@@ -1,0 +1,37 @@
+name: Experimental Windows and Linux source checks
+"on":
+  push:
+    branches: [experimental/windows-linux]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  portable:
+    if: ${{ github.repository == 'PragalbhShandilya/ai-brain-visualiser' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/experimental/windows-linux' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Verify existing Windows Python and portable source
+        if: runner.os == 'Windows'
+        run: python -B ci/check-portable.py
+      - name: Verify existing Unix Python and portable source
+        if: runner.os != 'Windows'
+        run: python3 -B ci/check-portable.py
+      - name: Preserve Apple Silicon native source regression
+        if: runner.os == 'macOS'
+        run: |
+          test "${RUNNER_ARCH}" = ARM64
+          bash ci/check-source.sh
+          swift test_portable_ui.swift
+# Standard public hosted runners only; no downloads/setup steps, secrets,
+# artifacts, signing, release automation, or self-hosted runners.

@@ -96,6 +96,7 @@ header[hidden]{display:none!important}
  .setupActions{display:flex;gap:12px;flex-wrap:wrap;font-size:11px}
  .setupActions a{color:#9ed9f6;text-decoration:underline}
  .setupActions[hidden]{display:none}
+ #portablePause[hidden],#portableNotice[hidden]{display:none!important}
  .modelSetup input{width:100%;min-width:0;padding:7px;border:1px solid #315269;background:#0a1724;color:var(--text);font:12px system-ui}
  .modelSetup summary{cursor:pointer;color:var(--text);font:11px system-ui}
  .inventoryList{list-style:none;padding:0;margin:3px 0;max-height:180px;overflow:auto}
@@ -411,6 +412,7 @@ header[hidden]{display:none!important}
 <div class="modelSetup">
  <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button></div>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
+ <p class="smallNote" id="portableNotice" hidden>Experimental local browser preview. Keep the launcher terminal open; Ctrl+C there stops the monitor.</p>
  <p id="modelSetupNote" class="smallNote" role="status">Looking for a local Ollama server; no inference is sent.</p>
  <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
  <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
@@ -443,14 +445,14 @@ header[hidden]{display:none!important}
 <button id="usageChartsToggle" type="button" aria-controls="sessionCharts" aria-expanded="false">Session charts</button>
 <section class="detailSection" id="sessionCharts" aria-label="Local usage charts" hidden>
 <h3 class="sectionTitle">Session charts</h3><p class="smallNote">Ollama and optional llama.cpp · up to 10 min · 5 s samples · gaps unavailable. Memory only.</p>
-<h4 class="sectionLabel">Ollama · selected model</h4><div class="sessionChart"><div class="chartHeading"><span>Reported token totals</span><span class="chartValue" id="historyTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyTokensPlot" aria-label="Reported token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyTokensLine" class="chartLine"/><path id="historyTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyTokensScale">—</span><div class="chartLegend"><i></i>Input <i class="alt"></i>Output · API reports only<span id="historyTokenCoverage"></span></div></div><div class="sessionChart"><div class="chartHeading"><span>Completion rates · tok/s</span><span class="chartValue" id="historySpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historySpeedPlot" aria-label="Completion rates · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historySpeedLine" class="chartLine"/><path id="historySpeedAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historySpeedScale">—</span><div class="chartLegend"><i></i>Native eval <i class="alt"></i>Wall average · includes queue and prompt</div></div><div class="sessionChart"><div class="chartHeading"><span>Mac RAM est. · GiB</span><span class="chartValue" id="historyRAMValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyRAMPlot" aria-label="Mac RAM est. · GiB: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyRAMLine" class="chartLine"/></svg><span class="chartScale" id="historyRAMScale">—</span><div class="chartLegend">Whole device · active + wired + compressor</div></div><div class="sessionChart"><div class="chartHeading"><span>Est. Ollama uplift · Wh</span><span class="chartValue" id="historyEnergyValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyEnergyPlot" aria-label="Est. Ollama uplift · Wh: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyEnergyLine" class="chartLine"/></svg><span class="chartScale" id="historyEnergyScale">—</span><div class="chartLegend">Incremental device draw above idle; other workloads may contribute.</div></div><p class="smallNote" id="historyCoverage">Energy unavailable · no valid covered interval.</p>
+<h4 class="sectionLabel">Ollama · selected model</h4><div class="sessionChart"><div class="chartHeading"><span>Reported token totals</span><span class="chartValue" id="historyTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyTokensPlot" aria-label="Reported token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyTokensLine" class="chartLine"/><path id="historyTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyTokensScale">—</span><div class="chartLegend"><i></i>Input <i class="alt"></i>Output · API reports only<span id="historyTokenCoverage"></span></div></div><div class="sessionChart"><div class="chartHeading"><span>Completion rates · tok/s</span><span class="chartValue" id="historySpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historySpeedPlot" aria-label="Completion rates · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historySpeedLine" class="chartLine"/><path id="historySpeedAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historySpeedScale">—</span><div class="chartLegend"><i></i>Native eval <i class="alt"></i>Wall average · includes queue and prompt</div></div><div class="sessionChart"><div class="chartHeading"><span id="historyRAMTitle">Mac RAM est. · GiB</span><span class="chartValue" id="historyRAMValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyRAMPlot" aria-label="Mac RAM est. · GiB: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyRAMLine" class="chartLine"/></svg><span class="chartScale" id="historyRAMScale">—</span><div class="chartLegend" id="historyRAMScope">Whole device · active + wired + compressor</div></div><div class="sessionChart"><div class="chartHeading"><span>Est. Ollama uplift · Wh</span><span class="chartValue" id="historyEnergyValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyEnergyPlot" aria-label="Est. Ollama uplift · Wh: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyEnergyLine" class="chartLine"/></svg><span class="chartScale" id="historyEnergyScale">—</span><div class="chartLegend">Incremental device draw above idle; other workloads may contribute.</div></div><p class="smallNote" id="historyCoverage">Energy unavailable · no valid covered interval.</p>
 <section id="llamaSessionCharts" hidden aria-label="llama.cpp server charts"><h4 class="sectionLabel">llama.cpp · server aggregate</h4><div class="sessionChart"><div class="chartHeading"><span>Processed token totals</span><span class="chartValue" id="historyLlamaTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaTokensPlot" aria-label="Processed token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaTokensLine" class="chartLine"/><path id="historyLlamaTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyLlamaTokensScale">—</span><div class="chartLegend"><i></i>Input excl. cached <i class="alt"></i>Output · since fresh baseline</div></div><div class="sessionChart"><div class="chartHeading"><span>Server avg · tok/s</span><span class="chartValue" id="historyLlamaSpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaSpeedPlot" aria-label="Server avg · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaSpeedLine" class="chartLine"/></svg><span class="chartScale" id="historyLlamaSpeedScale">—</span><div class="chartLegend">Server-reported aggregate, not per-model</div></div></section></section>
 <section class="detailSection" id="resourceDetails" aria-labelledby="resourceDetailsTitle"><h3 id="resourceDetailsTitle" class="sectionTitle">Mac resources</h3><div class="metrics mini">
-<div class="metric"><label>Mac CPU</label><strong id="deviceCPU">—</strong><small>All cores</small></div>
-<div class="metric"><label>Mac RAM est.</label><strong id="deviceRAM">—</strong><small>Active + wired + compressor</small></div>
+<div class="metric"><label id="deviceCPULabel">Mac CPU</label><strong id="deviceCPU">—</strong><small id="deviceCPUScope">All cores</small></div>
+<div class="metric"><label id="deviceRAMLabel">Mac RAM est.</label><strong id="deviceRAM">—</strong><small id="deviceRAMScope">Active + wired + compressor</small></div>
 <div class="metric"><label>Network ↓</label><strong id="deviceRX">—</strong><small>Device receive</small></div>
 <div class="metric"><label>Network ↑</label><strong id="deviceTX">—</strong><small>Device send</small></div>
-</div><p class="smallNote">Network: en interfaces only. Device totals, not model usage.</p></section>
+</div><p class="smallNote" id="deviceNetworkScope">Network: en interfaces only. Device totals, not model usage.</p></section>
 <section class="detailSection" id="usageDetails" aria-labelledby="usageDetailsTitle"><h3 id="usageDetailsTitle" class="sectionTitle">Usage details</h3><p id="aiPowerMethod" class="smallNote"></p><p id="allModelUsage" class="smallNote">All local sessions: no reported usage yet</p><div id="responsesSummary" class="responsesSummary">Responses API · all clients: awaiting usage</div><div id="responsesLive" class="small">No active Responses stream.</div><div class="sectionLabel">Latest observed request</div><div class="metrics mini">
 <div class="metric"><label id="inputLabel">Input tokens</label><strong id="inputTokens">—</strong><small id="inputNote"></small></div><div class="metric primary"><label id="outputLabel">Output tokens</label><strong id="outputTokens">—</strong><small id="outputNote"></small></div>
 <div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>Time to first output (s)</label><strong id="first">—</strong></div>
@@ -495,6 +497,8 @@ header[hidden]{display:none!important}
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
+const portableUI=document.documentElement.dataset.uiMode==="portable";
+const portableHost=portableUI&&["windows","linux","macos"].includes(document.documentElement.dataset.hostPlatform)?document.documentElement.dataset.hostPlatform:"unknown";
 const palettes={jarvis:{main:[255,172,60],bright:[255,222,142],hot:[255,250,231],faint:[218,105,38],shell:[255,177,67],glow:[154,60,8],secondary:[110,196,245]},ultron:{main:[77,191,255],bright:[185,241,255],hot:[239,253,255],faint:[53,122,226],shell:[85,186,249],glow:[9,64,129],secondary:[151,216,255]}};
 let visualMode="jarvis",selected=-1,projection=[],drag=null,moved=false,geom,events=[],pulse=0,sequence=0,viewW=0,viewH=0,lastFrame=0,fitTop=58,fitBottom=46;
 let orientation=[1,0,0,0],angularVelocity=[0,0,0],lastOrbitInput=0,autoOrbit=false,shockwaves=[],pulseSerial=0,lightning=[],lastLightning=-1000,visualEnergy=0,targetEnergy=0,modeSince=0,motionClock=0,layerPoses=[],nodeFlares=new Map(),edgeAfterglow=new Map(),trackSignals=[],zoomLevel=1,zoomTarget=1,gestureStartZoom=1,gestureZoom=false;
@@ -1782,9 +1786,9 @@ function resetVisualSignals(){clearAmbient();trackSignals=[];lightning=[];shockw
 function resetActivity(){activityHistory.clear();if(visualSource==="ollama")resetVisualSignals();}
 
 function renderAIPower(power){
- const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
+ const valid=(!portableUI||portableHost==="macos")&&power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
  set("aiPowerWatts",valid?"≈ "+fmt(power.watts,1)+" W":"—");
- set("aiPowerNote",valid?"Mac draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
+ set("aiPowerNote",portableUI&&portableHost!=="macos"?"Unavailable in this preview · no model power estimate":valid?"Mac draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
  set("aiPowerMethod",valid?"Power estimate: "+power.baseline_samples+" idle / "+power.active_samples+" active samples.":"");
 }
 function resourceNumber(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;}
@@ -1794,18 +1798,33 @@ function networkRate(value){
 }
 function resourceGiB(value){const n=resourceNumber(value);return n===null?"—":fmt(n/1073741824,1);}
 function renderResources(resources,runner){
+ if(portableUI){
+  const name=portableHost==="windows"?"Windows":portableHost==="linux"?"Linux":portableHost==="macos"?"Mac":"System";
+  // Only fixed backend strings for scope, not arbitrary paths or values.
+  const memoryScope=portableHost==="linux"?"MemTotal - MemAvailable (kernel-visible estimate)":portableHost==="windows"?"Total physical minus available physical":portableHost==="macos"?"Active + wired + compressor":"Memory unavailable";
+  const cpuScope=portableHost==="linux"?"Kernel-visible aggregate CPU":portableHost==="windows"?"Single processor group only; unavailable otherwise":portableHost==="macos"?"All cores":"CPU unavailable";
+  const networkScope=portableHost==="linux"?"Visible non-loopback interfaces; virtual/VPN/bridge may double-count":portableHost==="windows"?"Network counters unavailable in this preview":portableHost==="macos"?"Network: en interfaces only":"Network unavailable";
+  set("resourceDetailsTitle",name+" resources");
+  set("deviceCPULabel",name+" CPU");set("deviceCPUScope",cpuScope);
+  set("deviceRAMLabel",name+" RAM"+(portableHost==="linux"||portableHost==="macos"?" est.":""));set("deviceRAMScope",memoryScope);
+  set("deviceNetworkScope",networkScope+" · Device totals, not model usage.");
+  set("historyRAMTitle",name+" RAM · GiB");set("historyRAMScope",memoryScope);
+ }
  const age=resourceNumber(resources?.age),fresh=age!==null&&age<=9;
  const cpu=fresh?resourceNumber(resources.cpu_percent):null;
  const total=fresh?resourceNumber(resources.memory_total_bytes):null;
  const used=fresh?resourceNumber(resources.memory_used_bytes):null;
  set("deviceCPU",cpu!==null&&cpu<=100?fmt(cpu,1)+"%":"—");
- set("deviceRAM",total!==null&&total>0&&used!==null&&used<=total?resourceGiB(used)+" / "+resourceGiB(total)+" GiB":"—");
+ set("deviceRAM",total!==null&&total>0?(used!==null&&used<=total?resourceGiB(used)+" / "+resourceGiB(total)+" GiB":portableUI?"— / "+resourceGiB(total)+" GiB":"—"):"—");
  set("deviceRX",fresh?networkRate(resources.network_rx_bytes_s):"—");
  set("deviceTX",fresh?networkRate(resources.network_tx_bytes_s):"—");
  const rss=runner?.available&&runner?.found?resourceNumber(runner.rss_bytes):null;
  set("runnerRSS",rss!==null?resourceGiB(rss)+" GiB":"—");
 }
 function renderPower(power){
+ if(portableUI&&portableHost!=="macos"){
+  set("powerLabel","Device power");set("powerWatts","—");set("powerNote","Unavailable in this preview");return;
+ }
  const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>=0&&typeof power.age==="number"&&power.age>=0&&power.age<=9;
  const source=valid?power.source:"unavailable";
  if(source==="adapter_input"){
@@ -1945,6 +1964,7 @@ function historyPoint(points,now,gap){
 // and device sensor. Integrate only adjacent distinct fresh samples, never
 // through a gap, hidden interval, changed request or power source.
 function historyObserveEnergy(s,now){
+ if(portableUI&&portableHost!=="macos"){historyPowerPrevious=null;return null;}
  const a=s.ai_power,p=s.power,watts=historyNumber(a?.watts),age=historyNumber(p?.age);
  const valid=s.connected===true&&s.model_ready===true&&s.identity_verified===true&&s.active.length===1&&
   s.active[0]?.model_match===true&&historyNumber(s.active[0]?.progress_age)!==null&&s.active[0].progress_age<=5&&
@@ -2035,7 +2055,7 @@ function historyPaint(now,force=false){
  const tokenRow=historyOllama[historyOllama.length-1];
  set("historyTokenCoverage",tokenRow?.bucket===end&&tokenRow.finished!==null&&tokenRow.inputReports!==null&&tokenRow.outputReports!==null?" · "+tokenRow.inputReports+"/"+tokenRow.finished+" in, "+tokenRow.outputReports+"/"+tokenRow.finished+" out reports":"");
  historyChart("historySpeed",historyOllama,["native","wall"],end,dec,["Native evaluation tokens per second","Wall average tokens per second"]);
- historyChart("historyRAM",historyOllama,["ram"],end,dec,["Mac estimated used RAM GiB"]);
+ historyChart("historyRAM",historyOllama,["ram"],end,dec,[portableUI?"System estimated used RAM GiB":"Mac estimated used RAM GiB"]);
  historyChart("historyEnergy",historyOllama,["energy"],end,energy,["Estimated covered incremental energy Wh"],.001);
  set("historyCoverage",historyEnergyMs>0?"≈ "+energy(historyEnergyWh)+" Wh since chart start · "+(historyEnergyMs/1000).toFixed(1)+" s covered.":"Energy unavailable · no valid covered interval.");
  el("llamaSessionCharts").hidden=!llamaTracking;
@@ -2094,7 +2114,7 @@ function projectSessionExportLlama(now){
 }
 function exportSessionSummary(expectedInstance){
  const now=performance.now();
- if(secondaryWindow||!renderVisible||selectionChanging||!expectedInstance||ownInstance!==expectedInstance||now<sessionExportOwnedAt||now-sessionExportOwnedAt>2500)return null;
+ if(portableUI||secondaryWindow||!renderVisible||selectionChanging||!expectedInstance||ownInstance!==expectedInstance||now<sessionExportOwnedAt||now-sessionExportOwnedAt>2500)return null;
  const last=sessionExportOllama;
  const ollama=last&&last.instance===expectedInstance&&now>=last.time&&now-last.time<=2500?last.summary:null;
  const llama=projectSessionExportLlama(now);
@@ -2170,7 +2190,7 @@ function projectWindowFocus(s){
  };
 }
 let inventorySignature="",selectionChanging=false,preferredApplied=false,knownSelectionEpoch=null,knownActivityRevision=null;
-let savedLocalModel=null;try{savedLocalModel=localStorage.getItem("observatoryLocalModel")}catch(e){}
+let savedLocalModel=null;if(!portableUI)try{savedLocalModel=localStorage.getItem("observatoryLocalModel")}catch(e){}
 async function requestModelSelection(model,save=true){
  if(secondaryWindow||!model||selectionChanging)return;
  selectionChanging=true;sessionExportOllama=null;el("modelSelect").disabled=true;
@@ -2178,7 +2198,7 @@ async function requestModelSelection(model,save=true){
   const response=await fetch("/monitor/select",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model})});
   const result=await response.json();
   set("modelSetupNote",result.message||"Model selection updated");
-  if(response.ok&&save){savedLocalModel=model;try{localStorage.setItem("observatoryLocalModel",model)}catch(e){}}
+  if(response.ok&&save&&!portableUI){savedLocalModel=model;try{localStorage.setItem("observatoryLocalModel",model)}catch(e){}}
  }catch(e){set("modelSetupNote","Local selection unavailable; try again.");}
  finally{selectionChanging=false;}
 }
@@ -2450,13 +2470,13 @@ function renderInventory(s){
  }
  if(ready)select.value=s.model;else select.value="";
  select.disabled=secondaryWindow||selectionChanging||!inventory.length||!!s.active.length;
- el("setupActions").hidden=secondaryWindow||!!s.connected;
+ el("setupActions").hidden=portableUI||secondaryWindow||!!s.connected;
  if(!selectionChanging)set("modelSetupNote",ollamaConnectionDiagnostic(s).message);
  set("routeCoverage",!ready?"Token counts unavailable":validActive.length?"Counts reported on completion":mismatched?"Model mismatch · counts excluded":s.finished?"Routed counts only":"Connect a client for token counts");
  const rollups=Array.isArray(s.session_rollups)?s.session_rollups:[];
  const inputs=rollups.filter(row=>typeof row.input==="number"),outputs=rollups.filter(row=>typeof row.output==="number");
  set("allModelUsage","All local sessions · "+(inputs.length?count(inputs.reduce((a,r)=>a+r.input,0)):"—")+" input / "+(outputs.length?count(outputs.reduce((a,r)=>a+r.output,0)):"—")+" output · reported only");
- if(!secondaryWindow&&!preferredApplied&&s.discovery_available&&inventory.length){
+ if(!portableUI&&!secondaryWindow&&!preferredApplied&&s.discovery_available&&inventory.length){
   preferredApplied=true;
   if(savedLocalModel&&savedLocalModel!==s.model&&inventory.some(row=>row.name===savedLocalModel)&&!s.active.length)requestModelSelection(savedLocalModel,false);
  }
@@ -2496,7 +2516,7 @@ function render(s){
  knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;knownActivityRevision=activityRevision;liveTokenSnapshots=currentLive;
  set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
  set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");
- set("runnerNote",!runner.available?"Automatic detection unavailable":!runner.found?"Runner attribution unavailable · exact model tag not visible":autoActive?"Selected model runner working · activity-only":"Selected model runner detected · idle");
+ set("runnerNote",portableUI&&portableHost!=="macos"?"Per-model runner CPU/RSS unavailable in this preview":!runner.available?"Automatic detection unavailable":!runner.found?"Runner attribution unavailable · exact model tag not visible":autoActive?"Selected model runner working · activity-only":"Selected model runner detected · idle");
  const runningRows=matchingActive;
  const streamingRows=runningRows.filter(r=>(r.fragments||r.live_packets)>0).sort((a,b)=>(a.progress_age??999999)-(b.progress_age??999999));
  const mismatched=s.active.filter(r=>r.model_match===false);
@@ -2556,8 +2576,8 @@ function render(s){
   });
  }
  const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
- set("ollamaCmd",canRoute?"OLLAMA_HOST="+origin+" ollama run "+s.model:"Select a confirmed installed local model first.");
- set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
+ set("ollamaCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:OLLAMA_HOST="'+origin+'"; ollama run '+s.model:"OLLAMA_HOST="+origin+" ollama run "+s.model):"Select a confirmed installed local model first.");
+ set("codexCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:CODEX_OSS_BASE_URL="'+origin+'/v1"; codex --oss --local-provider ollama -m '+s.model:"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model):"Optional per-client connection instructions appear here.");
 }
 function monitorDisconnected(){
  refreshGuidedSetup(null);
@@ -2625,5 +2645,22 @@ async function tick(){
  }
 }
 
+if(portableUI){
+ // Browser visibility/focus, separate from native WKWebView callbacks.
+ el("portableNotice").hidden=false;
+ const browserPause=document.createElement("button");
+ browserPause.id="portablePause";browserPause.type="button";browserPause.textContent="Pause";
+ browserPause.setAttribute("aria-pressed","false");browserPause.setAttribute("aria-label","Pause or resume visualisation");
+ el("fullscreenToggle").parentNode.append(browserPause);
+ browserPause.addEventListener("click",()=>{
+  setRenderPaused(!visualPaused);el("portablePause").textContent=visualPaused?"Resume":"Pause";
+  el("portablePause").setAttribute("aria-pressed",String(visualPaused));
+ });
+ const browserVisibility=()=>{setRenderVisibility(!document.hidden);setRenderForeground(!document.hidden&&document.hasFocus());};
+ document.addEventListener("visibilitychange",browserVisibility);
+ window.addEventListener("focus",browserVisibility);window.addEventListener("blur",browserVisibility);
+ browserVisibility();
+ renderResources(null,null);renderPower(null);renderAIPower(null);
+}
 tick();
 </script></body></html>

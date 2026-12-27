@@ -1,14 +1,14 @@
-# AI Brain Visualiser — Local AI Usage Tracker for Mac
+# AI Brain Visualiser — Local AI Usage Tracker
 
 **Know how your local AI is being used.**
 
-AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental LM Studio discovery and explicit text-chat token routing, MLX-LM discovery and optional llama.cpp server metrics are available separately.
+AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** with a native Apple Silicon Mac app and an experimental local Windows/Linux browser preview (this branch). Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental LM Studio discovery and explicit text-chat token routing, MLX-LM discovery and optional llama.cpp server metrics are available separately.
 
 Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
-**[Download source releases (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
+**[Source releases (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases)** · [Windows/Linux preview](#windows-and-linux--experimental-browser-preview) · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
-Choose **Source code (zip)** on the release page. Free MIT-licensed source code for Apple Silicon, macOS 14+. Build locally; no signed prebuilt application is published. The `main` branch may contain newer development changes.
+Choose **Source code (zip)** on the corresponding release page. Native Mac stable: [v3.0.1](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.1), Apple Silicon/macOS 14+. This experimental branch provides a Windows/Linux browser preview from source; not a native Windows or Linux app. No signed prebuilt application is published.
 
 ![Animated amber activity visualizer and Ollama usage dashboard on macOS with simulated metrics](docs/images/visualiser-demo-animated.gif)
 
@@ -67,6 +67,31 @@ If Git reports a conflict or local changes, stop and preserve them; don't reset 
 
 The app never automatically starts a runtime, downloads model weights or components, installs dependencies, changes global configuration or sends prompts. The advanced private QA builder also fails if its pinned runtime cache is missing rather than downloading components. System build prerequisites and runtimes are separate, user-managed installations.
 
+### Windows and Linux — experimental browser preview
+
+This is the same local visualiser running in your browser, not a native desktop app or binary installer. It needs an already-installed Python 3.9+ and an existing browser. No additional packages, administrator rights, model/runtime downloads or global setup changes are required. If Python is missing, stop; the launcher does not install it.
+
+1. Download and extract **Source code (zip)** from the experimental preview release (or use the [experimental branch source](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/experimental/windows-linux) while its hosted checks are pending). Use a writable folder.
+2. **Windows:** double-click `Start Visualiser.cmd`, or run this from PowerShell in the extracted folder:
+
+   ```powershell
+   & '.\Start Visualiser.cmd'
+   ```
+
+   The wrapper disables Python Manager automatic installation for its own process, clears legacy install-on-demand flags, lists existing runtimes via `py -0p` and runs only an existing absolute local executable; it rejects WindowsApps aliases. If it cannot find compatible Python, use the known absolute path of an existing trusted `python.exe`:
+
+   ```powershell
+   $env:AI_BRAIN_PYTHON = 'C:\path\to\existing\python.exe'
+   & '.\Start Visualiser.cmd'
+   ```
+
+   Or execute the known Python executable directly with `-I -B portable_app.py`. Do not use a Python Store/manager alias that could install a missing version. The [Python Windows documentation](https://docs.python.org/3/using/windows.html) explains install-manager behavior.
+3. **Linux:** run `sh ./start-visualiser.sh` (or `python3 -I -B portable_app.py` using existing Python).
+4. Keep the terminal open and paste the printed `http://127.0.0.1:11435/observatory` into your existing browser. No browser opens automatically. Use the printed literal `127.0.0.1` address, not `localhost`. If the port is occupied, stop only your own prior monitor in its terminal with Ctrl+C, or explicitly choose distinct ports (1024–65535) with `--port 11436 --upstream-port 11434`. Your upstream must already be running on that exact local Ollama port. Never expose the monitor through a network or tunnel.
+5. Use an already-running runtime and optional explicitly configured token route. No model or runtime is launched; no network scanning, downloads, or test prompts. To stop, restore any client routing you changed and press Ctrl+C in the monitor terminal. Closing the browser tab alone does not stop monitoring.
+
+**Preview limits:** Browser Pause/Resume, canvas controls and directional firing work with the existing renderer; rendering pauses while the tab is hidden. Native Mac menus, menu bar, File export, native new windows and GUI registration hints are not available in this preview. On Windows, supported system CPU is one processor group only and RAM is total minus available physical memory; network is unavailable. On Linux, CPU/RAM describe the kernel-visible resources (idle includes I/O wait/steal, RAM is MemTotal minus MemAvailable), and network rates aggregate visible non-loopback interfaces including possible virtual/VPN/bridge overlap. Windows/Linux model-runner CPU/RSS, GPU and AI/device power are unavailable. Unknown is not zero. Browser theme and immersive-view preferences can persist at the loopback origin; model selection is not saved. Hosted fixture checks are not physical Windows/Linux device or browser certification.
+
 ## What you can track
 
 | Metric | What it means |
@@ -75,14 +100,14 @@ The app never automatically starts a runtime, downloads model weights or compone
 | Input / output tokens | Final counts reported for successful, routed requests |
 | Throughput | Native evaluation rate, or labelled wall-clock average when native timing is unavailable |
 | Sessions & history | Metadata for reported requests and selected model usage |
-| CPU, RAM, network | Mac-wide CPU, estimated resident RAM and device receive/send rates |
+| Device resources | Mac-wide CPU/RAM/network; experimental Windows and Linux use platform-scoped resource counters as explained above |
 | Matched runner | CPU and resident memory when a local model's runner can be attributed |
 | Estimated Ollama power | Conditional device-draw uplift above a stable idle baseline for an isolated routed request; not directly measured model power |
 | LM Studio (experimental) | Read-only loaded-instance/configuration discovery; optional trusted local-only text-chat route with successful final API-reported counts |
 | MLX-LM (experimental) | Advertised model identifiers only; loading, execution and usage unverified |
 | llama.cpp (experimental) | Read-only server-level processed counters, active/queued requests and reported average throughput from an explicitly enabled metrics endpoint |
 
-Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
+On the native Mac app, use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
 Drag, rotate and zoom either visualiser. Directional path firing and material motion continue while you rotate. Signals travel from the selected source node to destination along true shortest graph paths, with a brief local afterglow. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with direct graph connections between its independently rotating concentric levels; Visualiser 2 uses an intricate connected organic curved map. Both animate directionally along actual edges. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing. Large-zoom Visualiser 1 avoids drawing geometry completely outside the viewport, while preserving the graph and appearance. Fresh selected llama.cpp processing can also trigger measured whole-Mac CPU-pressure pacing; it is not server-specific CPU attribution. This is not a model-speed or device-power benchmark.
 

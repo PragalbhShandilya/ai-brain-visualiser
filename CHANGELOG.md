@@ -1,5 +1,11 @@
 # Changes
 
+## Experimental Windows/Linux source preview
+
+- Dependency-free foreground browser companion using the existing local monitor and renderer, already-installed Python 3.9+, exact canonical loopback URL and explicit terminal lifecycle. Windows launcher lists only pre-existing runtimes and disables install-on-demand; no browser or provider starts automatically.
+- Platform-aware device counters: Windows single-group CPU and physical RAM; Linux kernel-visible CPU, approximate RAM and non-loopback interface rates. Unavailable power/runner/GPU/Windows network stay unknown.
+- Browser-only Pause/Resume and visibility throttling, no native menus, export, GUI hints or automatic stored-model restoration. Stable native Mac v3.0.1 remains unchanged. Source-only experimental hosted CI; physical Windows/Linux devices not tested.
+
 ## 3.0.1 — intricate maps and directional graph firing
 
 - Visualiser 1 uses direct straight graph edges between concentric levels, with denser real branching junctions and cross-level routing. Visualiser 2 adds intricate organic connections without isolated decorative tracks.

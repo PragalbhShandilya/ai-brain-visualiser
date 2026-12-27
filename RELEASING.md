@@ -22,3 +22,7 @@ This is release-manager QA only, not the beginner install path. A clean Git chec
 - Obtain approved Developer ID identity and hardened runtime configuration, sign nested code and notarize/staple the distribution. Test Gatekeeper/quarantine on a clean physical Mac with and without Ollama; do not bypass security controls.
 - Visibly test explicit menu-bar enable/hide/restore, app quit, responsive window and keyboard accessibility. Desktop WidgetKit is not shipped; any future extension requires provisioned shared group, signing and testing.
 - Only after approval and verified results publish a clean repository and stable release asset such as AI-Brain-Visualiser-macOS-arm64.zip, checksum, supported OS/architecture and release notes. Update README with a real verified latest-release URL.
+
+## Experimental Windows/Linux browser-preview source release
+
+Keep the preview on its own experimental branch, not stable Mac main/tag. Use a prerelease source tag only after the exact Windows, Linux and Apple Silicon Mac hosted CI matrix succeeds plus independent local fixture review. Publish only GitHub-generated source ZIP/tar.gz. No native installer, signing, paid identity, model or dependency downloads, physical-device certification or binary artifacts. Document manual existing Python/browser prerequisites, terminal Ctrl+C lifecycle, platform-specific metrics and unavailable native features.

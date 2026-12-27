@@ -1,4 +1,4 @@
-"""Low-rate, nonprivileged Mac resource metadata (not per-model metrics).
+"""Low-rate, nonprivileged platform resource metadata (not per-model metrics).
 
 CPU: interval delta of aggregate Mach host CPU tick counters.
 RAM: estimate active + wired + physical compressor pages; excludes inactive
@@ -9,6 +9,8 @@ be virtual or bridged. Counts include all traffic, not individual applications.
 No interface/address, command-line, packet or prompt data is retained.
 """
 import ctypes
+import importlib.util
+from pathlib import Path
 import math
 import re
 import subprocess
@@ -117,32 +119,77 @@ def read_command(args):
         return result.stdout if result.returncode==0 and len(result.stdout)<=256*1024 else None
     except (OSError,subprocess.SubprocessError,UnicodeError):return None
 
+class MacAdapter:
+    memory_convention=MEMORY_CONVENTION
+    network_scope=NETWORK_SCOPE
+    memory_label="RAM est."
+    network_label="Network"
+    cpu_scope="All cores"
+    def __init__(self,mach=None,command=read_command):
+        self.mach=mach if mach is not None else MachResources()
+        self.command=command
+    def cpu(self):return self.mach.cpu()
+    def memory(self):
+        total=self.mach.memory_total()
+        if not nonnegative_integer(total) or not total:return None
+        result=parse_vm_stat(self.command(("/usr/bin/vm_stat",)),total)
+        return result or {"used_bytes":None,"total_bytes":total}
+    def network(self):return parse_network_counters(self.command(("/usr/sbin/netstat","-ibn")))
+
+class UnknownAdapter:
+    memory_convention="Memory counters unavailable"
+    network_scope="Network counters unavailable"
+    memory_label="RAM"
+    network_label="Network unavailable"
+    cpu_scope="CPU counters unavailable"
+    def cpu(self):return None
+    def memory(self):return None
+    def network(self):return None
+
+def platform_name(value):
+    return "macos" if value=="darwin" else "windows" if value=="win32" else "linux" if value.startswith("linux") else "unknown"
+
+def platform_adapter(platform):
+    if platform=="macos":return MacAdapter()
+    options={"windows":("windows_resources","WindowsResources"),"linux":("linux_resources","LinuxResources")}
+    if platform not in options:return UnknownAdapter()
+    module,classname=options[platform]
+    try:
+        # Same bundle/source-owned path under isolated Python (-I).
+        spec=importlib.util.spec_from_file_location(module,Path(__file__).with_name(module+".py"))
+        adapter=importlib.util.module_from_spec(spec);spec.loader.exec_module(adapter)
+        return getattr(adapter,classname)()
+    except (OSError,ImportError,ValueError,TypeError,AttributeError):return UnknownAdapter()
+
 class DeviceResources:
-    def __init__(self,mach=None,command=read_command,clock=time.monotonic):
-        self._mach=mach;self.command=command;self.clock=clock;self.lock=threading.Lock()
+    def __init__(self,mach=None,command=read_command,clock=time.monotonic,*,adapter=None,platform=None):
+        # Preserve the existing injected Mach testing contract on any OS.
+        self.platform=platform_name(sys.platform if platform is None else platform)
+        if mach is not None:self.platform="macos"
+        self.adapter=adapter if adapter is not None else MacAdapter(mach,command) if mach is not None or self.platform=="macos" else platform_adapter(self.platform)
+        self.clock=clock;self.lock=threading.Lock()
         self.old_cpu=None;self.old_cpu_at=None;self.old_net=None;self.old_net_at=None
         self.sampled_at=None;self.values=self.empty()
-    @staticmethod
-    def empty():
-        return {"cpu_percent":None,"memory_used_bytes":None,"memory_total_bytes":None,"network_rx_bytes_s":None,"network_tx_bytes_s":None,"memory_convention":MEMORY_CONVENTION,"network_scope":NETWORK_SCOPE}
+    def empty(self):
+        return {"cpu_percent":None,"memory_used_bytes":None,"memory_total_bytes":None,"network_rx_bytes_s":None,"network_tx_bytes_s":None,
+                "platform":self.platform,"memory_convention":self.adapter.memory_convention,"network_scope":self.adapter.network_scope,
+                "memory_label":self.adapter.memory_label,"network_label":self.adapter.network_label,
+                "cpu_scope":getattr(self.adapter,"cpu_scope",getattr(self.adapter,"cpu_convention","System CPU" if self.platform!="windows" else "Single processor group only; unavailable otherwise"))}
     def sample(self):
-        # CPU ticks are read before two potentially slow subprocesses. Age the
-        # entire snapshot from the earliest acquisition, never completion.
-        # This conservative shared age can expire later-read RAM/network a bit
-        # early, but cannot make an older CPU observation look newer.
+        # Age entire snapshot from earliest acquisition, not slow completion.
         cycle_at=self.clock()
-        if self._mach is None:self._mach=MachResources()
         values=self.empty()
-        ticks=self._mach.cpu();cpu_at=self.clock()
+        ticks=self.adapter.cpu();cpu_at=self.clock()
         if ticks is not None and self.old_cpu_at is not None:
             values["cpu_percent"]=cpu_percent(self.old_cpu,ticks,cpu_at-self.old_cpu_at)
         self.old_cpu=ticks;self.old_cpu_at=cpu_at if ticks is not None else None
-        total=self._mach.memory_total()
-        if nonnegative_integer(total) and total>0:
-            values["memory_total_bytes"]=total
-            memory=parse_vm_stat(self.command(("/usr/bin/vm_stat",)),total)
-            if memory:values["memory_used_bytes"]=memory["used_bytes"]
-        net=parse_network_counters(self.command(("/usr/sbin/netstat","-ibn")));net_at=self.clock()
+        memory=self.adapter.memory()
+        if isinstance(memory,dict):
+            total=memory.get("total_bytes");used=memory.get("used_bytes")
+            if nonnegative_integer(total) and total>0:
+                values["memory_total_bytes"]=total
+                if nonnegative_integer(used) and used<=total:values["memory_used_bytes"]=used
+        net=self.adapter.network();net_at=self.clock()
         if net and self.old_net_at is not None:
             rates=network_rates(self.old_net,net,net_at-self.old_net_at)
             if rates:

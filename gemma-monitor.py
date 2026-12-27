@@ -12,10 +12,12 @@ import os
 import select
 import socket
 import statistics
+import sys
 import shlex
 import subprocess
 import threading
 import time
+import uuid
 from urllib.parse import urlsplit
 from pathlib import Path
 
@@ -154,9 +156,10 @@ class IncrementalPower:
         return result
 
 class Monitor:
-    def __init__(self,model=None,instance_id="",display_name="AI Brain Visualiser"):
+    def __init__(self,model=None,instance_id="",display_name="AI Brain Visualiser",portable=False):
         self.model=model;self.lock=threading.RLock()
-        self.instance_id=instance_id;self.display_name=display_name
+        self.instance_id=instance_id;self.display_name=display_name;self.portable=portable or sys.platform!="darwin"
+        self.host_platform="windows" if sys.platform=="win32" else "linux" if sys.platform.startswith("linux") else "macos" if sys.platform=="darwin" else "unknown"
         self.connected=False;self.health_sampled_at=None;self.bridge=False;self.provider="ollama";self.installed=[];self.loaded=[];self.all_loaded=[]
         self.discovery_available=False;self.loaded_available=False;self.running_inventory_complete=False;self.excluded_models=0;self.sessions={};self.selection_epoch=0
         self.model_digest=None;self.model_identity=("ollama:"+model+"@unverified-0") if model else None
@@ -468,7 +471,7 @@ class Monitor:
             health_age=None if self.health_sampled_at is None else max(0,now-self.health_sampled_at)
             runner=dict(self.runner)
             if (self.health_sampled_at is not None and not health_fresh) or self.runner_sampled_at is None or not 0<=now-self.runner_sampled_at<=5:runner.update(available=False,found=False,cpu=None,rss_bytes=None,active=False)
-            return dict(health_age=health_age,activity_revision=self.activity_revision,resources=self.device_resources.snapshot() if self.device_resources is not None else None,version="gemma-native-1",instance_id=self.instance_id,product_name=self.display_name,provider=self.provider,power=power,ai_power=self.ai_power.snapshot(now,self.isolated_active_model(now)),model=self.model,model_id="ollama:"+self.model if self.model else None,model_identity=self.model_identity,model_digest=self.model_digest,identity_verified=bool(self.model_digest),session_rollups=self.usage_rollups(),model_ready=self.model_ready(),selection_epoch=self.selection_epoch,installed_models=list(self.installed) if health_fresh else [],discovery_available=health_fresh and self.discovery_available,loaded_available=health_fresh and self.loaded_available,excluded_models=self.excluded_models if health_fresh else 0,connected=health_fresh and self.connected,loaded=self.loaded if health_fresh else [],bridge=health_fresh and self.bridge,active=active,
+            return dict(health_age=health_age,activity_revision=self.activity_revision,resources=self.device_resources.snapshot() if self.device_resources is not None else None,version="gemma-native-1",instance_id=self.instance_id,product_name=self.display_name,ui_mode="portable" if self.portable else "native",host_platform=self.host_platform,provider=self.provider,power=power,ai_power=self.ai_power.snapshot(now,self.isolated_active_model(now)),model=self.model,model_id="ollama:"+self.model if self.model else None,model_identity=self.model_identity,model_digest=self.model_digest,identity_verified=bool(self.model_digest),session_rollups=self.usage_rollups(),model_ready=self.model_ready(),selection_epoch=self.selection_epoch,installed_models=list(self.installed) if health_fresh else [],discovery_available=health_fresh and self.discovery_available,loaded_available=health_fresh and self.loaded_available,excluded_models=self.excluded_models if health_fresh else 0,connected=health_fresh and self.connected,loaded=self.loaded if health_fresh else [],bridge=health_fresh and self.bridge,active=active,
                         recent=list(self.recent),response_usage=dict(self.response_usage),requests=self.counter,finished=self.finished,failed=self.failed,runner=runner,
                         fragments=self.fragments,total_input=self.total_input,total_output=self.total_output,
                         counts_missing=self.counts_missing,input_reports=self.input_reports,output_reports=self.output_reports,cached_reports=self.cached_reports,total_cached=self.total_cached,uptime=now-self.started)
@@ -505,6 +508,7 @@ def parse_runner_resources_rows(text,model):
     return result
 
 def runner_snapshot(model):
+    if sys.platform!="darwin":return None
     try:
         p=subprocess.run(["/usr/bin/pgrep","-x","ollama"],capture_output=True,text=True,timeout=2)
         if p.returncode==1:return {}
@@ -587,6 +591,7 @@ def parse_power_snapshot(rows):
     return unavailable
 
 def power_snapshot():
+    if sys.platform!="darwin":return dict(watts=None,source="unavailable",charging=False)
     try:
         result=subprocess.run(["/usr/sbin/ioreg","-r","-c","AppleSmartBattery","-a"],capture_output=True,timeout=2)
         if result.returncode==0:return parse_power_snapshot(plistlib.loads(result.stdout))
@@ -596,6 +601,7 @@ def power_snapshot():
 def background_snapshot():
     """Best-effort local CPU gate, no command arguments/content or process list
     returned to the user. Unknown GPU-only activity cannot be proven absent."""
+    if sys.platform!="darwin":return None
     try:
         p=subprocess.run(["/bin/ps","-axo","pid=,ppid=,%cpu=,comm="],capture_output=True,text=True,timeout=2,env={**os.environ,"LC_ALL":"C"})
         if p.returncode:return None
@@ -757,17 +763,29 @@ def check_health(server):
 
 class Server(ThreadingHTTPServer):
     daemon_threads=True
-    allow_reuse_address=True
-    def __init__(self,port=11435,upstream=11434,model=None,health=True,instance_id="",display_name="AI Brain Visualiser",enrich_token_events=False):
+    # Windows SO_REUSEADDR may allow overlapping binds. Ownership is
+    # exclusive there; Unix/Mac retain normal TIME_WAIT reuse semantics.
+    allow_reuse_address=sys.platform!="win32"
+    def server_bind(self):
+        if sys.platform=="win32":
+            self.allow_reuse_address=False
+            if not hasattr(socket,"SO_EXCLUSIVEADDRUSE"):
+                raise OSError("Exclusive local socket ownership unavailable")
+            self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        super().server_bind()
+    def __init__(self,port=11435,upstream=11434,model=None,health=True,instance_id="",display_name="AI Brain Visualiser",enrich_token_events=False,portable=False):
         if port==upstream:raise ValueError("Proxy and Ollama must use different ports")
-        self.upstream=upstream;self.enrich_token_events=enrich_token_events;self.provider=OllamaProvider(upstream);self.monitor=Monitor(model,instance_id,display_name);self.stop_event=threading.Event();self.inventory_lock=threading.Lock();self.external_lock=threading.RLock();self.external_probe_lock=threading.Lock();self.external_target=None;self.external_model=None;self.external_identity=None;self.external_usage=_routed.SessionUsage()
+        self.upstream=upstream;self.enrich_token_events=enrich_token_events;self.provider=OllamaProvider(upstream);self.monitor=Monitor(model,instance_id,display_name,portable);self.stop_event=threading.Event();self.inventory_lock=threading.Lock();self.external_lock=threading.RLock();self.external_probe_lock=threading.Lock();self.external_target=None;self.external_model=None;self.external_identity=None;self.external_usage=_routed.SessionUsage()
         super().__init__(("127.0.0.1",port),Handler)
         if health:
             self.monitor.device_resources=_resources.DeviceResources()
             threading.Thread(target=self.monitor.device_resources.watch,args=(self.stop_event,),daemon=True).start()
             threading.Thread(target=check_health,args=(self,),daemon=True).start()
-            threading.Thread(target=watch_power,args=(self,),daemon=True).start()
-            if upstream==11434:threading.Thread(target=watch_runner,args=(self,),daemon=True).start()
+            # Do not run Darwin process and electrical sensor commands on
+            # other operating systems. Their metrics stay unavailable.
+            if sys.platform=="darwin":
+                threading.Thread(target=watch_power,args=(self,),daemon=True).start()
+                if upstream==11434:threading.Thread(target=watch_runner,args=(self,),daemon=True).start()
     def server_close(self):
         self.stop_event.set();super().server_close()
 
@@ -838,7 +856,18 @@ class Handler(BaseHTTPRequestHandler):
         path=p.path
         if self.command not in ("GET","HEAD","POST"):self.error(405,"Unsupported method");return
         if self.command=="GET" and path=="/observatory":
-            self.send_bytes(200,PAGE.read_bytes(),"text/html; charset=utf-8");return
+            page=PAGE.read_bytes()
+            if self.server.monitor.portable:
+                # Browser controls require the exact app-owned canonical
+                # origin; no native-only custom protocol/download links.
+                if self.headers.get("Host")!=f"127.0.0.1:{self.server.server_port}" or p.query:
+                    self.error(400,"Use the printed canonical local visualiser URL.");return
+                platform=self.server.monitor.host_platform.encode("ascii")
+                page=page.replace(b'<html lang="en" data-theme="jarvis">',b'<html lang="en" data-theme="jarvis" data-ui-mode="portable" data-host-platform="'+platform+b'">',1)
+                page=page.replace(b'<div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>',b'<div class="setupActions" id="setupActions" hidden></div>',1)
+                if b'data-ui-mode="portable"' not in page or b'observatory-action://' in page or b'ollama.com/download/mac' in page:
+                    self.error(500,"Portable preview template does not satisfy local browser guardrails.");return
+            self.send_bytes(200,page,"text/html; charset=utf-8");return
         if self.command=="GET" and path=="/monitor/state":
             state=self.server.monitor.state()
             with self.server.external_lock:
@@ -1202,7 +1231,7 @@ def main():
     # App sessions start fresh. Do not import or pass on arbitrary ambient
     # environment metadata; the internal handoff helper is not a startup API.
     os.environ.pop("OBSERVATORY_RESTORE_STATE",None)
-    with Server(args.port,args.upstream_port,args.model,instance_id=args.instance_id,display_name=args.display_name[:80],enrich_token_events=args.enrich_token_events) as server:
+    with Server(args.port,args.upstream_port,args.model,instance_id=args.instance_id or (uuid.uuid4().hex if sys.platform!="darwin" else ""),display_name=args.display_name[:80],enrich_token_events=args.enrich_token_events) as server:
         print(f"AI Brain Visualiser: http://127.0.0.1:{server.server_port}/observatory",flush=True)
         print(f"Configured clients -> 127.0.0.1:{server.server_port} -> Ollama 127.0.0.1:{server.upstream}",flush=True)
         print("Keep Terminal open. No text is logged; Ctrl+C to stop.",flush=True)

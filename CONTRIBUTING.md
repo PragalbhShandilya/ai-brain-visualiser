@@ -16,3 +16,5 @@ Use the repository's [issue templates](https://github.com/PragalbhShandilya/ai-b
 Preserve the distinction between reported token counts and activity-only observations, between device-wide resources and model-attributable estimates, and between illustrative graphics and actual model internals. Unavailable data stays unknown. Any new runtime integration must remain explicit, local-only and privacy-preserving.
 
 See the [MIT license](LICENSE) and [privacy policy](PRIVACY.md).
+
+For experimental Windows/Linux browser-preview issues, include preview tag, OS and architecture, Python/browser versions, and a minimal synthetic reproduction. No credentials, private paths, prompt text, conversation log or screenshots with sensitive details. State whether the issue occurs in the foreground launcher, browser UI or an explicitly configured local provider.
