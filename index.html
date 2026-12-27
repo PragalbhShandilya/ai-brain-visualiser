@@ -401,6 +401,14 @@ header[hidden]{display:none!important}
 .setupGuideSteps li[data-state="attention"] .stepNumber{color:#e9bc77;border-color:#78623d}
 #guidedSetup .setupGuideActions{display:grid;gap:5px}
 #guidedSetup .setupGuideActions button{min-height:29px;font-size:10px;text-align:left;padding:5px 8px}
+/* Compact, consistent telemetry rhythm. All readings and controls remain visible. */
+.telemetry{gap:10px}
+.telemetry .metric,.telemetry .mini .metric{padding:8px 10px;min-height:64px}
+.metric label{line-height:1.3}
+.metric strong{margin-top:3px}
+.metric small{margin-top:2px}
+.detailSection{gap:8px}
+@media(max-width:720px){.telemetry .metric,.telemetry .mini .metric{padding:7px 9px;min-height:60px}}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
@@ -411,13 +419,13 @@ header[hidden]{display:none!important}
 <div class="modelSetup">
  <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button></div>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
- <p id="modelSetupNote" class="smallNote" role="status">Looking for a local Ollama server; no inference is sent.</p>
+ <p id="modelSetupNote" class="smallNote" role="status">Looking for Ollama…</p>
  <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
  <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
  <p id="routeCoverage" class="smallNote">Connect a client for token counts.</p>
  <section id="guidedSetup" aria-labelledby="guidedSetupTitle" hidden>
-  <h3 id="guidedSetupTitle" class="setupGuideTitle">Connect your local AI</h3>
-  <p class="smallNote">Use a runtime you already have. Setup never launches, downloads or scans.</p>
+  <h3 id="guidedSetupTitle" class="setupGuideTitle">Local AI setup</h3>
+  <p class="smallNote">Existing runtime only · no launch/download/scan.</p>
   <p id="guidedPresenceNote" class="smallNote" hidden></p>
   <ol class="setupGuideSteps" aria-label="Setup steps" aria-live="polite" aria-atomic="true">
    <li id="guidedRuntimeStep" data-state="pending"><span class="stepNumber" aria-hidden="true">1</span><div><strong>Runtime</strong><span id="guidedRuntimeState" class="stepState">Checking local monitor…</span></div></li>
@@ -428,39 +436,39 @@ header[hidden]{display:none!important}
    <button id="guidedOtherRuntime" type="button">Check existing runtime</button>
    <button id="guidedOllamaSteps" type="button" hidden>Ollama connection steps</button>
   </div>
-  <p class="smallNote">Discovery alone is not proof of local inference. Exact counts require supported reports.</p>
+  <p class="smallNote">Discovery ≠ inference. Counts require supported API reports.</p>
  </section>
 </div>
 
 <div class="metrics"><div class="metric total"><label id="scopeTotalLabel">Reported tokens — session</label><strong id="total">—</strong><small><span id="liveSession">No live events</span></small></div>
 
-<div class="metric primary"><label>Input tokens</label><strong id="totalIn">—</strong></div><div class="metric primary"><label>Output tokens</label><strong id="totalOut">—</strong></div><div class="metric"><label id="rateLabel">Output tokens / s</label><strong id="rate">—</strong><small id="rateNote">Native eval rate if reported</small></div><div class="metric"><label>Cached input</label><strong id="totalCached">—</strong><small>Included in input count</small></div><div class="metric primary" id="aiPowerCard"><label>Est. Ollama power</label><strong id="aiPowerWatts">—</strong><small id="aiPowerNote">Waiting for an idle baseline.</small></div>
+<div class="metric primary"><label>Input tokens</label><strong id="totalIn">—</strong></div><div class="metric primary"><label>Output tokens</label><strong id="totalOut">—</strong></div><div class="metric"><label id="rateLabel">Output tokens / s</label><strong id="rate">—</strong><small id="rateNote">Native eval rate if reported</small></div><div class="metric" title="Provider-reported prompt tokens divided by prompt evaluation duration. Cache may affect this rate."><label>Last prompt · tok/s</label><strong id="promptRate">—</strong></div><div class="metric" title="Provider-reported generation rate, distinct from wall-clock and live events."><label>Last generation · tok/s</label><strong id="generationRate">—</strong></div><div class="metric"><label>Cached input</label><strong id="totalCached">—</strong><small>Included in input count</small></div><div class="metric primary" id="aiPowerCard"><label>Est. Ollama power</label><strong id="aiPowerWatts">—</strong><small id="aiPowerNote">Waiting for an idle baseline.</small></div>
 <div class="metric" id="devicePowerCard"><label id="powerLabel">Mac power</label><strong id="powerWatts">—</strong><small id="powerNote">Waiting for a supported sensor · not model-only</small></div>
 
 </div>
-<div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle" id="timelineSourceHeading">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream progress</span><span><i></i>Runner only</span><span>Not token counts</span></div></div>
+<div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle" id="timelineSourceHeading">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream</span><span><i></i>Runner</span><span>Not tokens</span></div></div>
 
 <button id="usageChartsToggle" type="button" aria-controls="sessionCharts" aria-expanded="false">Session charts</button>
 <section class="detailSection" id="sessionCharts" aria-label="Local usage charts" hidden>
-<h3 class="sectionTitle">Session charts</h3><p class="smallNote">Ollama and optional llama.cpp · up to 10 min · 5 s samples · gaps unavailable. Memory only.</p>
-<h4 class="sectionLabel">Ollama · selected model</h4><div class="sessionChart"><div class="chartHeading"><span>Reported token totals</span><span class="chartValue" id="historyTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyTokensPlot" aria-label="Reported token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyTokensLine" class="chartLine"/><path id="historyTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyTokensScale">—</span><div class="chartLegend"><i></i>Input <i class="alt"></i>Output · API reports only<span id="historyTokenCoverage"></span></div></div><div class="sessionChart"><div class="chartHeading"><span>Completion rates · tok/s</span><span class="chartValue" id="historySpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historySpeedPlot" aria-label="Completion rates · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historySpeedLine" class="chartLine"/><path id="historySpeedAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historySpeedScale">—</span><div class="chartLegend"><i></i>Native eval <i class="alt"></i>Wall average · includes queue and prompt</div></div><div class="sessionChart"><div class="chartHeading"><span>Mac RAM est. · GiB</span><span class="chartValue" id="historyRAMValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyRAMPlot" aria-label="Mac RAM est. · GiB: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyRAMLine" class="chartLine"/></svg><span class="chartScale" id="historyRAMScale">—</span><div class="chartLegend">Whole device · active + wired + compressor</div></div><div class="sessionChart"><div class="chartHeading"><span>Est. Ollama uplift · Wh</span><span class="chartValue" id="historyEnergyValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyEnergyPlot" aria-label="Est. Ollama uplift · Wh: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyEnergyLine" class="chartLine"/></svg><span class="chartScale" id="historyEnergyScale">—</span><div class="chartLegend">Incremental device draw above idle; other workloads may contribute.</div></div><p class="smallNote" id="historyCoverage">Energy unavailable · no valid covered interval.</p>
+<h3 class="sectionTitle">Session charts</h3><p class="smallNote">10 min · 5 s samples · gaps unavailable · memory only</p>
+<h4 class="sectionLabel">Ollama · selected model</h4><div class="sessionChart"><div class="chartHeading"><span>Reported token totals</span><span class="chartValue" id="historyTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyTokensPlot" aria-label="Reported token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyTokensLine" class="chartLine"/><path id="historyTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyTokensScale">—</span><div class="chartLegend"><i></i>Input <i class="alt"></i>Output · API reports only<span id="historyTokenCoverage"></span></div></div><div class="sessionChart"><div class="chartHeading"><span>Completion rates · tok/s</span><span class="chartValue" id="historySpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historySpeedPlot" aria-label="Completion rates · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historySpeedLine" class="chartLine"/><path id="historySpeedAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historySpeedScale">—</span><div class="chartLegend"><i></i>Native eval <i class="alt"></i>Wall average · includes queue and prompt</div></div><div class="sessionChart"><div class="chartHeading"><span>Mac RAM est. · GiB</span><span class="chartValue" id="historyRAMValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyRAMPlot" aria-label="Mac RAM est. · GiB: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyRAMLine" class="chartLine"/></svg><span class="chartScale" id="historyRAMScale">—</span><div class="chartLegend">Whole device · active + wired + compressor</div></div><div class="sessionChart"><div class="chartHeading"><span>Est. Ollama uplift · Wh</span><span class="chartValue" id="historyEnergyValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyEnergyPlot" aria-label="Est. Ollama uplift · Wh: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyEnergyLine" class="chartLine"/></svg><span class="chartScale" id="historyEnergyScale">—</span><div class="chartLegend">Above idle · other workloads possible.</div></div><p class="smallNote" id="historyCoverage">Energy unavailable · no valid covered interval.</p>
 <section id="llamaSessionCharts" hidden aria-label="llama.cpp server charts"><h4 class="sectionLabel">llama.cpp · server aggregate</h4><div class="sessionChart"><div class="chartHeading"><span>Processed token totals</span><span class="chartValue" id="historyLlamaTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaTokensPlot" aria-label="Processed token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaTokensLine" class="chartLine"/><path id="historyLlamaTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyLlamaTokensScale">—</span><div class="chartLegend"><i></i>Input excl. cached <i class="alt"></i>Output · since fresh baseline</div></div><div class="sessionChart"><div class="chartHeading"><span>Server avg · tok/s</span><span class="chartValue" id="historyLlamaSpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaSpeedPlot" aria-label="Server avg · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaSpeedLine" class="chartLine"/></svg><span class="chartScale" id="historyLlamaSpeedScale">—</span><div class="chartLegend">Server-reported aggregate, not per-model</div></div></section></section>
 <section class="detailSection" id="resourceDetails" aria-labelledby="resourceDetailsTitle"><h3 id="resourceDetailsTitle" class="sectionTitle">Mac resources</h3><div class="metrics mini">
 <div class="metric"><label>Mac CPU</label><strong id="deviceCPU">—</strong><small>All cores</small></div>
-<div class="metric"><label>Mac RAM est.</label><strong id="deviceRAM">—</strong><small>Active + wired + compressor</small></div>
+<div class="metric"><label>Mac RAM est.</label><strong id="deviceRAM">—</strong><small>Active + wired + compressed</small></div>
 <div class="metric"><label>Network ↓</label><strong id="deviceRX">—</strong><small>Device receive</small></div>
 <div class="metric"><label>Network ↑</label><strong id="deviceTX">—</strong><small>Device send</small></div>
-</div><p class="smallNote">Network: en interfaces only. Device totals, not model usage.</p></section>
+</div><p class="smallNote">Device totals · en interfaces</p></section>
 <section class="detailSection" id="usageDetails" aria-labelledby="usageDetailsTitle"><h3 id="usageDetailsTitle" class="sectionTitle">Usage details</h3><p id="aiPowerMethod" class="smallNote"></p><p id="allModelUsage" class="smallNote">All local sessions: no reported usage yet</p><div id="responsesSummary" class="responsesSummary">Responses API · all clients: awaiting usage</div><div id="responsesLive" class="small">No active Responses stream.</div><div class="sectionLabel">Latest observed request</div><div class="metrics mini">
 <div class="metric"><label id="inputLabel">Input tokens</label><strong id="inputTokens">—</strong><small id="inputNote"></small></div><div class="metric primary"><label id="outputLabel">Output tokens</label><strong id="outputTokens">—</strong><small id="outputNote"></small></div>
-<div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>Time to first output (s)</label><strong id="first">—</strong></div>
-<div class="metric"><label>Load time (s)</label><strong id="load">—</strong></div><div class="metric"><label>Stream events</label><strong id="fragments">0</strong></div>
-<div class="metric"><label>Active / completed</label><strong><span id="active">0</span> / <span id="finished">0</span></strong></div><div class="metric"><label>Requests without counts</label><strong id="missing">0</strong></div></div>
-<div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Selected model CPU activity</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Observed activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Matched runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">Final counts are reported by the API. Live events are not exact token counts; direct clients may show activity only.</div><p class="smallNote" id="visualPrivacyNote">Illustrative, not actual neurons. Idle glows decorative. Prompt and response text is not stored.</p>
-<section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
-<section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
+<div class="metric"><label>Duration (s)</label><strong id="elapsed">—</strong></div><div class="metric"><label>First output (s)</label><strong id="first">—</strong></div>
+<div class="metric"><label>Load time (s)</label><strong id="load">—</strong></div><div class="metric" title="Most recent native completion; not a measurement of the current request."><label>Last prompt eval (s)</label><strong id="promptEval">—</strong></div><div class="metric" title="Most recent native completion; not a measurement of the current request."><label>Last generation (s)</label><strong id="generationEval">—</strong></div><div class="metric"><label>Stream events</label><strong id="fragments">0</strong></div>
+<div class="metric"><label>Active / completed</label><strong><span id="active">0</span> / <span id="finished">0</span></strong></div><div class="metric"><label>Missing counts</label><strong id="missing">0</strong></div></div>
+<div class="sectionLabel">Ollama runner activity</div><div class="metrics mini"><div class="metric"><label>Runner CPU</label><strong id="runnerCPU">—</strong><small>Runner · % of one core</small></div><div class="metric"><label>Activity (s)</label><strong id="runnerSeconds">—</strong><small>Activity, not inference time</small></div><div class="metric"><label>Runner RSS</label><strong id="runnerRSS">—</strong><small>Sum; shared pages may overlap</small></div></div><p class="smallNote" id="runnerNote">Checking selected model runner.</p><p class="smallNote" id="statsNote">Waiting for a routed local request.</p><p class="smallNote" id="models">Selected model status: waiting.</p><div class="sourceNote">API counts on completion. Live events ≠ tokens.</div><p class="smallNote" id="visualPrivacyNote">Illustrative only. Idle glows decorative. Prompt/response not stored.</p>
+<section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">No requests yet.</p></section></section>
+<section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select an installed local model.</code><code id="codexCmd">Select a model for client setup.</code><p>Opt-in · no restart, global changes or prompts. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
- <p class="smallNote">Read-only discovery; optional llama.cpp server metrics and explicit LM Studio text-chat routing.</p>
+ <p class="smallNote">Read-only discovery · optional llama.cpp metrics / LM Studio chat route.</p>
  <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="mlx-lm">MLX-LM</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
  <label for="inventoryOrigin">Trusted loopback origin</label><input id="inventoryOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <button id="inventoryQuery">Discover models</button>
@@ -468,14 +476,14 @@ header[hidden]{display:none!important}
  <ul class="inventoryList" id="inventoryResults"></ul>
  <section id="externalRouting" aria-label="Optional LM Studio token routing">
  <div class="sectionLabel">LM Studio · opt-in token counts</div>
- <p class="smallNote">Use an already-running local-only server and preloaded model. Disable LM Link and JIT loading in LM Studio before enabling. The app never downloads or loads models. We cannot verify external server settings or prevent remote execution if you misconfigure it.</p>
+ <p class="smallNote">Use a running local-only server and preloaded model. Disable LM Link and JIT loading. No automatic downloads or model loads. Misconfigured remote execution cannot be prevented.</p>
  <label for="externalOrigin">Fixed trusted LM Studio origin</label><input id="externalOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <label for="externalModel">Exact loaded instance identifier</label><input id="externalModel" type="text" autocomplete="off" spellcheck="false">
  <label><input id="externalLocalOnly" type="checkbox"> I confirm this server is local-only, with LM Link and JIT loading disabled.</label>
  <button id="externalStart" type="button">Enable text-chat route</button> <button id="externalStop" type="button" disabled>Disable route</button>
  <p class="smallNote" id="externalStatus" role="status">Disabled · no forwarding.</p>
  <code id="externalBase">Enable to get the separate compatible API base.</code>
- <p class="smallNote">Use the exact model identifier in your compatible client, plain text chat only, no authentication or tools. For streaming, request include_usage explicitly. This is separate from Ollama, the brain, export and history.</p>
+ <p class="smallNote">Exact model ID · plain text only · no auth/tools. Streaming: include_usage. Separate from Ollama, visualiser, exports and history.</p>
  <div class="metrics mini">
  <div class="metric"><label>Reported input</label><strong id="externalIn">—</strong></div>
  <div class="metric"><label>Reported output</label><strong id="externalOut">—</strong></div>
@@ -489,7 +497,7 @@ header[hidden]{display:none!important}
  <div class="metric"><label>Processed output</label><strong id="llamaOut">—</strong></div>
  <div class="metric"><label>Active / queued</label><strong id="llamaRequests">—</strong></div>
  <div class="metric"><label>Server avg tok/s</label><strong id="llamaSpeed">—</strong></div>
- </div><p class="smallNote">Server aggregate · not per-model, per-request or billed counts. Requires an already enabled /metrics endpoint.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
+ </div><p class="smallNote">Server aggregate only · not model, request or billed counts. Requires /metrics.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
  </section>
 </section></aside></div></main>
 <script>
@@ -1766,10 +1774,10 @@ function liveCount(row){
 // prompt processing, generation and transport; never label it generation speed.
 function completedRate(row){
  const valid=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
- if(!row||row.status!=="complete")return {value:null,label:"Output tokens / s",note:"No completed usage"};
- if(valid(row.rate))return {value:row.rate,label:"Output tokens / s",note:"Native eval rate"};
- if(valid(row.output)&&valid(row.elapsed)&&row.elapsed>0)return {value:row.output/row.elapsed,label:"Wall avg tokens / s",note:"Includes queue, prompt and generation"};
- return {value:null,label:"Output tokens / s",note:"API did not report usage"};
+ if(!row||row.status!=="complete")return {value:null,label:"Output tokens / s",note:"No completion"};
+ if(valid(row.rate))return {value:row.rate,label:"Output tokens / s",note:"Native generation"};
+ if(valid(row.output)&&valid(row.elapsed)&&row.elapsed>0)return {value:row.output/row.elapsed,label:"Wall avg tokens / s",note:"Incl. queue + prompt"};
+ return {value:null,label:"Output tokens / s",note:"Not reported"};
 }
 function liveUsageLabel(active){
  const measured=active.map(liveCount).filter(n=>n!==null),unknown=active.filter(r=>liveCount(r)===null);
@@ -1784,7 +1792,7 @@ function resetActivity(){activityHistory.clear();if(visualSource==="ollama")rese
 function renderAIPower(power){
  const valid=power&&typeof power.watts==="number"&&Number.isFinite(power.watts)&&power.watts>0;
  set("aiPowerWatts",valid?"≈ "+fmt(power.watts,1)+" W":"—");
- set("aiPowerNote",valid?"Mac draw above idle; other workloads may contribute":(power?.reason||"No fresh reliable estimate")+" · not measured model watts");
+ set("aiPowerNote",valid?"Above idle · other workloads possible":(power?.reason||"No fresh reliable estimate")+" · estimate only");
  set("aiPowerMethod",valid?"Power estimate: "+power.baseline_samples+" idle / "+power.active_samples+" active samples.":"");
 }
 function resourceNumber(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;}
@@ -1981,7 +1989,7 @@ function historyObserveOllama(s,now){
  if(ok&&historyFinished!==null&&finished!==null&&finished>historyFinished){
   const completed=s.recent.find(row=>row.status==="complete"&&row.model_match===true);
   const rate=completedRate(completed);
-  if(rate.value!==null){if(rate.note==="Native eval rate")point.native=rate.value;else point.wall=rate.value;}
+  if(rate.value!==null){if(rate.note==="Native generation")point.native=rate.value;else point.wall=rate.value;}
  }
  if(ok&&finished!==null)historyFinished=finished;
  if(ok)historyCounts={input,output};
@@ -2496,7 +2504,7 @@ function render(s){
  knownFragments=s.fragments;knownRequests=s.requests;knownRunnerSamples=runner.samples;knownSelectionEpoch=s.selection_epoch??null;knownActivityRevision=activityRevision;liveTokenSnapshots=currentLive;
  set("runnerCPU",runner.cpu==null?"—":fmt(runner.cpu,1)+"%");
  set("runnerSeconds",runner.available?fmt(runner.observed_seconds,1):"—");
- set("runnerNote",!runner.available?"Automatic detection unavailable":!runner.found?"Runner attribution unavailable · exact model tag not visible":autoActive?"Selected model runner working · activity-only":"Selected model runner detected · idle");
+ set("runnerNote",!runner.available?"Automatic detection unavailable":!runner.found?"Runner unknown · model tag not visible":autoActive?"Runner active · activity only":"Runner idle");
  const runningRows=matchingActive;
  const streamingRows=runningRows.filter(r=>(r.fragments||r.live_packets)>0).sort((a,b)=>(a.progress_age??999999)-(b.progress_age??999999));
  const mismatched=s.active.filter(r=>r.model_match===false);
@@ -2509,29 +2517,35 @@ function render(s){
  const waiting=responses.filter(r=>!r.fragments&&!r.live_packets).length;
  set("responsesLive",responses.length?(count(responseFragments)+" live stream events"+(waiting?" · "+waiting+" awaiting output":"")+" · final tokens on completion"):"No active Responses stream.");
  const freshStreaming=streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5);
- status(freshStreaming?"Streaming":runningRows.length?"Waiting for output":mismatched.length?"Model mismatch":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",runningRows.length||autoActive&&!mismatched.length?"active":mismatched.length||!s.connected?"error":"done");
+ status(freshStreaming?"Streaming":streamingRows.length?"Waiting for progress":runningRows.length?"Waiting for first output":mismatched.length?"Model mismatch":autoActive?"Activity only":s.connected?(s.model_ready===false?"Select model":"No observed activity"):"Ollama offline",runningRows.length||autoActive&&!mismatched.length?"active":mismatched.length||!s.connected?"error":"done");
  if(mismatched.length&&!runningRows.length)set("routeCoverage","Model mismatch · counts excluded");
+ el("status").title=runningRows.length&&!streamingRows.length?"May include queueing, loading or prompt evaluation.":"Local activity status";
  set("origin",(s.model||"No model selected")+" · "+(s.connected?"Ollama connected":"waiting for Ollama"));
- set("bridgeNote",s.bridge?"An existing opt-in local bridge was detected. Only explicitly monitored requests provide exact counts.":"Choose a confirmed installed local model and use the optional endpoint below. Direct clients may bypass exact token reporting.");
- set("mode",streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5)?"Streaming":runningRows.length?"Waiting for output":mismatched.length?"Model mismatch":autoActive?"Activity only":"No observed activity");
+ set("bridgeNote",s.bridge?"Local route detected · routed counts only.":"Optional local route · direct clients may bypass counts.");
+ set("mode",streamingRows.some(r=>typeof r.progress_age==="number"&&r.progress_age<=5)?"Streaming":streamingRows.length?"Awaiting stream progress":runningRows.length?"Waiting for first output":mismatched.length?"Model mismatch":autoActive?"Activity only":"No observed activity");
  set("active",count(runningRows.length));set("fragments",count(s.fragments));set("elapsed",fmt(row?.elapsed,1));set("first",fmt(row?.first));
  const running=runningRows.length>0, live=running?liveCount(row):null;
  set("inputTokens",count(row?.input));set("inputNote",row?.input==null?(running?"Awaiting final API count":"Not reported"):"API reported");
  set("outputLabel",running?(live!==null?"Live token events":"Live stream events"):"Final output tokens");
  set("outputTokens",running?count(live!==null?live:row?.fragments):count(row?.output));
- set("outputNote",running?(live!==null?"Generated token events":(row?.fragments?"Not token counts · final usage pending":"Awaiting output · final usage pending")):row?.output==null?"Not reported":"API reported");
+ el("outputNote").title="Before first output, a request may be queued, loading or evaluating its prompt. Exact native phase timing arrives on completion.";
+ set("outputNote",running?(live!==null?"Generated token events":(row?.fragments?"Not tokens · final usage pending":"Waiting for first output")):row?.output==null?"Not reported":"API reported");
  set("liveSession",liveUsageLabel(runningRows));
  const liveRate=running&&row?.live_packets>1&&row.first!=null&&row.elapsed-row.first>.25?row.live_tokens/(row.elapsed-row.first):null;
  const fragmentRate=running&&live===null&&row?.fragments>1&&row.first!=null&&row.elapsed-row.first>.25?row.fragments/(row.elapsed-row.first):null;
  const finalRate=completedRate(row);
+ const lastNative=s.connected!==false&&s.model_ready!==false&&s.recent.find(r=>r.status==="complete"&&r.model_match!==false&&["/api/chat","/api/generate"].includes(r.endpoint));
+ const nativeMetric=(value,d)=>fmt(resourceNumber(value),d);
+ set("promptRate",nativeMetric(lastNative?.prompt_rate,1));set("generationRate",nativeMetric(lastNative?.rate,1));
+ set("promptEval",nativeMetric(lastNative?.prompt_eval,2));set("generationEval",nativeMetric(lastNative?.eval,2));
  set("rate",fmt(running?(row?.progress_age==null||row.progress_age>5?null:live===null?fragmentRate:liveRate):finalRate.value,1));
  set("rateLabel",running?(live===null?"Stream events/s":"Token events/s"):finalRate.label);
- set("rateNote",running?(live===null?"Not a token rate":"Observed token-event rate"):finalRate.note);
+ set("rateNote",running?(live===null?"Events, not tokens":"Observed events"):finalRate.note);
  set("load",fmt(row?.load));set("finished",count(s.finished));
  set("totalIn",s.input_reports?count(s.total_input):"—");set("totalOut",s.output_reports?count(s.total_output):"—");set("total",s.input_reports||s.output_reports?count(s.total_input+s.total_output):"—");set("totalCached",s.cached_reports?count(s.total_cached):"—");set("missing",count(s.counts_missing));
- set("statsNote",row?clientName(row)+" · "+row.endpoint+" · "+(row.model_match===false?"model mismatch":row.status||(row.fragments||row.live_packets?"streaming":"awaiting first output")):"No token-reporting local calls yet. Automatic selected-runner activity is monitored separately.");
+ set("statsNote",row?clientName(row)+" · "+row.endpoint+" · "+(row.model_match===false?"model mismatch":row.status||(row.fragments||row.live_packets?"streaming":"awaiting first output")):"No reported requests yet.");
  set("models",s.loaded_available===false?"Loaded model state unavailable.":s.loaded.length?"Loaded: "+s.loaded.map(m=>m.name+(m.vram!==null?" · "+(m.vram/1e9).toFixed(1)+" GB VRAM":"")).join(" | "):"Selected model not loaded.");
- set("summary",s.requests+" token-routed · "+s.failed+" incomplete/error · "+s.counts_missing+" with missing usage. Totals include reported counts only.");
+ set("summary",s.requests+" token-routed · "+s.failed+" incomplete/error · "+s.counts_missing+" missing counts · reported totals only.");
  // Reuse the visible rows. Most polls change only elapsed time and live counts.
  const body=el("history"),rows=[...s.active,...s.recent].slice(0,30);
  if(!rows.length){
@@ -2556,8 +2570,8 @@ function render(s){
   });
  }
  const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
- set("ollamaCmd",canRoute?"OLLAMA_HOST="+origin+" ollama run "+s.model:"Select a confirmed installed local model first.");
- set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
+ set("ollamaCmd",canRoute?"OLLAMA_HOST="+origin+" ollama run "+s.model:"Select an installed local model.");
+ set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Select a model for client setup.");
 }
 function monitorDisconnected(){
  refreshGuidedSetup(null);
@@ -2584,7 +2598,7 @@ function monitorDisconnected(){
  set("origin","Reconnecting to local monitor.");
  set("mode","LAST KNOWN VALUES");
  set("scopeTotalLabel","Last reported tokens — "+(secondaryWindow&&windowFocus?"request":"session"));
- for(const id of ["active","runnerCPU","rate","liveSession","responsesLive","runnerNote","bridgeNote"])set(id,"—");
+ for(const id of ["active","runnerCPU","rate","promptRate","generationRate","promptEval","generationEval","liveSession","responsesLive","runnerNote","bridgeNote"])set(id,"—");
  renderPower(null);renderAIPower(null);renderResources(null,null);
  set("statsNote","Showing the last received snapshot.");
  el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");

@@ -1,7 +1,7 @@
 import json,importlib.util,threading,time,urllib.request,urllib.error
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 spec=importlib.util.spec_from_file_location("monitor","gemma-monitor.py"); m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-native=b'{"response":"PRIVATE TEXT","done":false}\n{"done":true,"prompt_eval_count":9,"eval_count":3,"eval_duration":1000000000,"load_duration":200000000}\n'
+native=b'{"response":"PRIVATE TEXT","done":false}\n{"done":true,"prompt_eval_count":9,"prompt_eval_duration":2000000000,"eval_count":3,"eval_duration":1000000000,"load_duration":200000000}\n'
 sse=b'event: response.created\ndata: {"type":"response.created","response":{"id":"example"}}\n\nevent: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"PRIVATE TEXT"}\n\nevent: response.completed\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":12,"output_tokens":5}}}\n\n'
 failed_stream=b'data: {"error":{"message":"PRIVATE FAILURE"}}\n\ndata: [DONE]\n\n'
 failed_json=b'{"status":"failed","error":{"message":"PRIVATE FAILURE"},"usage":{"output_tokens":42}}'
@@ -66,7 +66,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Mock) as upstream:
   assert state["total_input"]==28 and state["total_output"]==10,state
   assert state["fragments"]==3,state
   assert state["recent"][2]["rate"] is None or state["recent"][2]["rate"]==3
-  r=next(x for x in state["recent"] if x["endpoint"]=="/api/generate");assert r["rate"]==3 and r["load"]==.2
+  r=next(x for x in state["recent"] if x["endpoint"]=="/api/generate");assert r["rate"]==3 and r["load"]==.2 and r["prompt_eval"]==2 and r["prompt_rate"]==4.5
   assert "PRIVATE TEXT" not in json.dumps(state) and "not logged" not in json.dumps(state)
   assert state["connected"] and state["loaded"][0]["vram"]==7000000000
   with req("/v1/completions") as response:assert response.read()==failed_stream
@@ -273,3 +273,29 @@ authoritative.inspect(r,{"choices":[{"delta":{"content":"later"}}]})
 authoritative.end(r,True)
 assert authoritative.state()["recent"][0]["output"] is None and authoritative.state()["total_output"]==2
 print("PASS: compatible trailer candidates remain hidden until terminal delivery; later stream content invalidates stale provisional counts.")
+
+
+# Native phase measurements are independent, completion-only and never inferred
+# from compatible usage fallback. No ongoing exact phase is exposed.
+phase=m.Monitor(model="fixture:1")
+fields=("prompt_eval","prompt_rate","eval","rate","load")
+def phase_case(endpoint,payload,ok=True):
+ rid=phase.begin("fixture:1",endpoint,"fixture")
+ phase.inspect(rid,payload,final=True)
+ assert all(phase.state()["active"][0][key] is None for key in fields)
+ phase.end(rid,ok)
+ return phase.state()["recent"][0]
+native={"done":True,"prompt_eval_count":300,"prompt_eval_duration":2_000_000_000,"eval_count":40,"eval_duration":1_000_000_000}
+r=phase_case("/api/chat",native)
+assert (r["prompt_eval"],r["prompt_rate"],r["eval"],r["rate"])==(2,150,1,40)
+r=phase_case("/api/generate",{**native,"prompt_eval_count":0,"eval_count":0})
+assert (r["prompt_rate"],r["rate"])==(0,0)
+for bad in (True,0,-1,1.25,10**18+1,float("inf")):
+ r=phase_case("/api/chat",{**native,"prompt_eval_duration":bad, "eval_duration":bad})
+ assert all(r[k] is None for k in fields)
+r=phase_case("/api/chat",{**native,"prompt_eval_count":None,"eval_count":None,"usage":{"prompt_tokens":300,"completion_tokens":40}})
+assert r["input"]==300 and r["output"]==40 and r["prompt_eval"]==2 and r["eval"]==1 and r["prompt_rate"] is None and r["rate"] is None
+for endpoint,payload,ok in [("/api/chat",native,False),("/api/chat",{**native,"model":"other"},True),("/api/chat",{**native,"done":False},True),("/v1/chat/completions",native,True)]:
+ r=phase_case(endpoint,payload,ok)
+ assert all(r[k] is None for k in fields)
+print("PASS native prompt and output phase data: authoritative, independent, private until completion, zero, invalid, mismatch, failure and compatible cases.")

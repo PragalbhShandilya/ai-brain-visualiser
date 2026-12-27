@@ -69,12 +69,14 @@ struct UsageWidgetContent: View {
     }
 
     private func details(_ data: UsageSummary) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(data.speed?.label ?? "Throughput").font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.68))
             Text(data.speed?.reading ?? "—")
                 .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 1)
+            metric("Prompt · tok/s", data.promptRate.map { String(format: "%.1f", $0) } ?? "—")
+            metric("Gen. · tok/s", data.generationRate.map { String(format: "%.1f", $0) } ?? "—")
             metric("Mac CPU", data.cpu)
             metric("RAM est.", data.ram)
             metric("Mac uplift est.", data.uplift).accessibilityHint("Estimated extra Mac power above idle")

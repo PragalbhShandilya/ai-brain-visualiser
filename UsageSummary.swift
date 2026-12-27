@@ -24,7 +24,7 @@ struct UsageSummary: Codable {
             switch self {
             case .streaming: return "Routed stream"
             case .stalled: return "Stream stalled"
-            case .waiting: return "Awaiting output"
+            case .waiting: return "Waiting for output"
             case .mismatch: return "Model mismatch"
             case .runner: return "Activity only"
             case .idle: return "No activity seen"
@@ -52,7 +52,7 @@ struct UsageSummary: Codable {
         var label: String {
             switch kind {
             case .events: return "Token stream"
-            case .native: return "Last native rate"
+            case .native: return "Last generation"
             case .wall: return "Last wall avg."
             }
         }
@@ -68,6 +68,8 @@ struct UsageSummary: Codable {
     var complete = 0
     var finished = 0
     var speed: Speed?
+    var promptRate: Double?
+    var generationRate: Double?
     var uplift: String = "—"
     var cpu: String = "—"
     var ram: String = "—"
@@ -106,6 +108,8 @@ struct UsageStatus: View {
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(activity.label)
+        .accessibilityHint(activity == .waiting ? "Queue, loading or prompt evaluation may precede the first output." : "")
+        .help(activity == .waiting ? "Queue, loading or prompt evaluation may precede the first output." : activity.label)
     }
 }
 

@@ -8,7 +8,7 @@ struct UsagePreview {
     static func sample(_ stream: Bool) throws -> MenuBarPresentation {
         let request: [String: Any] = ["model_match": true, "live_packets": 8, "live_tokens": 60,
                                       "elapsed": 4, "first": 1, "progress_age": 0.1]
-        let recent: [String: Any] = ["model_match": true, "status": "complete", "output": 152, "rate": 27.8]
+        let recent: [String: Any] = ["model_match": true, "status": "complete", "output": 152, "rate": 27.8, "prompt_rate": 167.2, "endpoint": "/api/chat"]
         let fixture: [String: Any] = [
             "version": "gemma-native-1", "instance_id": "preview", "provider": "ollama",
             "connected": true, "model_ready": true, "model": "qwen2.5:7b",
@@ -72,6 +72,17 @@ struct UsagePreview {
             return AIUsageEntry(date: captured.addingTimeInterval(age), snapshot: snapshot)
         }
         try save(sheet("Menu bar monitor") {
+            HStack(spacing: 16) {
+                ForEach([true,false], id: \.self) { dark in
+                    HStack(spacing: 8) {
+                        Image(nsImage: MenuBarMonitor.statusBrainIcon()).renderingMode(.template)
+                            .foregroundStyle(dark ? Color.white : Color.black)
+                        Text("12.0 events/s").font(.system(size: 13))
+                    }.padding(.horizontal, 10).frame(height: 26)
+                        .foregroundStyle(dark ? Color.white : Color.black)
+                        .background(dark ? Color(white: 0.14) : Color(white: 0.95))
+                }
+            }
             HStack(spacing: 16) {
                 card(MonitorPanel(value: active), dark: true)
                 card(MonitorPanel(value: idle), dark: false)

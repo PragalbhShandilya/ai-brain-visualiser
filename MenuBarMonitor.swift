@@ -22,6 +22,8 @@ struct MenuBarSnapshot: Decodable {
         let live_tokens: Int?
         let output: Int?
         let rate: Double?
+        let prompt_rate: Double?
+        let endpoint: String?
         let elapsed: Double?
         let first: Double?
         let progress_age: Double?
@@ -122,6 +124,11 @@ struct MenuBarPresentation {
         value.finished = max(0, s.finished)
         value.complete = max(0, value.finished - max(0, s.counts_missing))
 
+        // Last native phases remain separate from live events and wall throughput.
+        if let r = s.recent.first(where: { $0.status == "complete" && $0.model_match == true && ["/api/chat","/api/generate"].contains($0.endpoint ?? "") }) {
+            value.promptRate = valid(r.prompt_rate)
+            value.generationRate = valid(r.rate)
+        }
         var title = !routed.isEmpty || activity == .runner ? "Ollama •" : "Ollama"
         if !routed.isEmpty {
             if fresh, let r = streaming, let tokens = r.live_tokens, tokens >= 0, (r.live_packets ?? 0) > 1,
@@ -148,7 +155,7 @@ struct MenuBarPresentation {
 /// A single non-interactive menu item. The commands below remain native NSMenuItems.
 struct MonitorPanel: View {
     let value: MenuBarPresentation
-    static let size = CGSize(width: 352, height: 296)
+    static let size = CGSize(width: 352, height: 314)
 
     private func metric(_ label: String, _ reading: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -174,7 +181,7 @@ struct MonitorPanel: View {
             }
             Spacer()
             TokenReadings(summary: data, size: 24).frame(height: 57, alignment: .top)
-            Text(data.coverage).lineLimit(1).minimumScaleFactor(0.85).font(.system(size: 12)).foregroundStyle(Color.primary.opacity(0.68))
+            Text(data.compactCoverage).accessibilityLabel(data.coverage).lineLimit(1).minimumScaleFactor(0.85).font(.system(size: 12)).foregroundStyle(Color.primary.opacity(0.68))
                 .padding(.top, data.inputShare == nil ? 0 : 6)
             Spacer()
             HStack {
@@ -182,7 +189,14 @@ struct MonitorPanel: View {
                 Spacer()
                 Text(data.speed?.reading ?? "—").fontWeight(.medium).monospacedDigit()
             }.font(.system(size: 13)).accessibilityElement(children: .combine)
-            Divider().padding(.vertical, 12)
+            HStack(spacing: 14) {
+                metric("Last prompt · tok/s", data.promptRate.map { String(format: "%.1f", $0) } ?? "—")
+                    .help("Reported prompt count divided by prompt evaluation time; cache may affect this rate.")
+                Spacer(minLength: 4)
+                metric("Last generation · tok/s", data.generationRate.map { String(format: "%.1f", $0) } ?? "—")
+                    .help("Last reported native generation rate.")
+            }.padding(.top, 8)
+            Divider().padding(.vertical, 8)
             HStack(spacing: 10) {
                 metric("Mac CPU", data.cpu)
                 Spacer()
@@ -199,7 +213,7 @@ struct MonitorPanel: View {
                 Image(systemName: "arrow.up").padding(.leading, 6).accessibilityLabel("Upload")
                 Text(value.upload)
             }.font(.system(size: 12).monospacedDigit()).accessibilityElement(children: .combine)
-            Text("Uplift estimates extra Mac power above idle.")
+            Text("Uplift: estimated draw above idle.")
                 .font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.68)).padding(.top, 7)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -274,19 +288,83 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
     }
     var isEnabled: Bool { item != nil }
 
+    /// Same original mirrored brain geometry as MakeIcon.swift; use only its
+    /// transparent mark, enlarged and system tinted for the status bar.
+    static func statusBrainIcon() -> NSImage {
+        func pt(_ x: CGFloat, _ y: CGFloat, _ mirrored: Bool = false) -> NSPoint {
+            NSPoint(x: mirrored ? 1024-x : x, y: y)
+        }
+        func curve(_ path: NSBezierPath,_ mirrored: Bool,_ x: CGFloat,_ y: CGFloat,_ c1x: CGFloat,_ c1y: CGFloat,_ c2x: CGFloat,_ c2y: CGFloat) {
+            path.curve(to:pt(x,y,mirrored),controlPoint1:pt(c1x,c1y,mirrored),controlPoint2:pt(c2x,c2y,mirrored))
+        }
+        func stroke(_ path: NSBezierPath, _ width: CGFloat, _ color: NSColor) {
+            path.lineWidth=width
+            path.lineCapStyle = .round; path.lineJoinStyle = .round
+            color.setStroke();path.stroke()
+        }
+        func node(_ x:CGFloat,_ y:CGFloat,_ mirrored: Bool,_ radius: CGFloat=20){
+            let c=pt(x,y,mirrored)
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn:NSRect(x:c.x-radius,y:c.y-radius,width:radius*2,height:radius*2)).fill()
+        }
+        func drawBrain(_ mirrored: Bool) {
+            // Outline, central fissure, and deliberate lobe turns. Identical widths
+            // preserve visual balance and keep the mark legible at menu-icon scales.
+            let p=NSBezierPath()
+            p.move(to:pt(480,676,mirrored))
+            curve(p,mirrored,378,746,480,729,431,766)
+            curve(p,mirrored,315,682,339,733,317,704)
+            curve(p,mirrored,260,592,271,673,250,632)
+            curve(p,mirrored,232,492,232,567,214,532)
+            curve(p,mirrored,294,416,241,453,266,423)
+            curve(p,mirrored,356,306,285,358,309,322)
+            curve(p,mirrored,420,278,374,287,397,272)
+            curve(p,mirrored,480,335,454,286,480,304)
+            p.line(to:pt(480,676,mirrored))
+            stroke(p,35,.black)
+
+            // Long, connected circuit traces framed by the lobes; only a few strong nodes.
+            let circuit=NSBezierPath()
+            circuit.move(to:pt(480,617,mirrored))
+            curve(circuit,mirrored,398,587,447,617,420,607)
+            curve(circuit,mirrored,345,524,377,566,366,545)
+            circuit.move(to:pt(260,592,mirrored))
+            curve(circuit,mirrored,323,565,285,592,312,585)
+            circuit.line(to:pt(345,524,mirrored))
+            curve(circuit,mirrored,391,470,359,509,370,484)
+            circuit.line(to:pt(480,470,mirrored))
+            circuit.move(to:pt(391,470,mirrored))
+            curve(circuit,mirrored,374,394,391,440,374,419)
+            circuit.move(to:pt(294,416,mirrored))
+            curve(circuit,mirrored,341,394,317,416,329,406)
+            circuit.line(to:pt(374,394,mirrored))
+            stroke(circuit,30,.black)
+            node(345,524,mirrored,23)
+            node(391,470,mirrored,21)
+            node(374,394,mirrored,21)
+        }
+        let image = NSImage(size: NSSize(width: 22,height: 22), flipped: false) { rect in
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            let transform=NSAffineTransform()
+            transform.translateX(by: rect.midX,yBy: rect.midY)
+            transform.scale(by: 20.5 / 590.0)
+            transform.translateX(by: -512,yBy: -512)
+            transform.concat()
+            drawBrain(false); drawBrain(true)
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     func enable() {
         guard item == nil else { return }
         pollEpoch += 1
         let status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         self.item = status
-        // Reuse the exact app icon, with a compact 18-point presentation.
-        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "png"),
-           let brand = NSImage(contentsOf: url) {
-            brand.size = NSSize(width: 18, height: 18)
-            brand.isTemplate = false
-            status.button?.image = brand
-            status.button?.imagePosition = .imageLeft
-        }
+        status.button?.image = Self.statusBrainIcon()
+        status.button?.imagePosition = .imageLeft
         status.menu = makeMenu()
         present(.unavailable)
         let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }

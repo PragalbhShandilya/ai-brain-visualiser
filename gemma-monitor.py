@@ -87,8 +87,11 @@ def strict_json(raw):
 def token_count(x):
     return x if isinstance(x,int) and not isinstance(x,bool) and 0<=x<=10**12 else None
 def seconds(value):
-    n=number(value)
-    return None if n is None else n/1e9
+    # Ollama timing fields are positive integer nanoseconds.
+    return value/1e9 if type(value) is int and 0<value<=10**18 else None
+def phase_rate(count,duration):
+    value=count/duration if count is not None and duration else None
+    return value if value is not None and math.isfinite(value) else None
 
 class IncrementalPower:
     """Conservative whole-device uplift during confirmed routed inference.
@@ -216,13 +219,19 @@ class Monitor:
         # Explicit one-time upgrade handoff: no prompt / response content and no disk history.
         if not isinstance(snapshot,dict) or snapshot.get("model")!=self.model or snapshot.get("active"):return
         fields=["finished","failed","fragments","total_input","total_output","counts_missing","input_reports","output_reports","cached_reports","total_cached"]
-        row_fields=("id","model","endpoint","client","first","fragments","live_tokens","live_packets","expect_live","input","output","cached","rate","eval","load","model_match","elapsed","status")
+        row_fields=("id","model","endpoint","client","first","fragments","live_tokens","live_packets","expect_live","input","output","cached","rate","eval","load","prompt_eval","prompt_rate","model_match","elapsed","status")
         with self.lock:
             for key in fields:
                 val=number(snapshot.get(key))
                 if val is not None:setattr(self,key,val)
             self.counter=int(number(snapshot.get("requests")) or 0)
             self.recent=deque(({k:row.get(k) for k in row_fields} for row in snapshot.get("recent",[])[:30] if isinstance(row,dict)),maxlen=30)
+            # Never revive pre-phase-schema or compatible endpoint timings.
+            original=[row for row in snapshot.get("recent",[])[:30] if isinstance(row,dict)]
+            for row,source in zip(self.recent,original):
+                if (source.get("endpoint") not in ("/api/chat","/api/generate") or "prompt_eval" not in source
+                        or row.get("status")!="complete" or row.get("model_match") is not True):
+                    for key in ("rate","eval","load","prompt_eval","prompt_rate"):row[key]=None
             prior=snapshot.get("response_usage")
             if isinstance(prior,dict):
                 for k in ("input","output","input_reports","output_reports","completed","failed"):
@@ -245,7 +254,7 @@ class Monitor:
             self.ai_power.unavailable("request changed; collecting fresh active power samples")
             self.counter+=1; rid=self.counter
             self.active[rid]={"id":rid,"model":model,"endpoint":path,"client":client,"started":time.monotonic(),
-                              "first":None,"last_progress":None,"fragments":0,"live_tokens":0,"live_packets":0,"expect_live":expect_live,"input":None,"output":None,"cached":None,"rate":None,"eval":None,"load":None,"model_match":True}
+                              "first":None,"last_progress":None,"fragments":0,"live_tokens":0,"live_packets":0,"expect_live":expect_live,"input":None,"output":None,"cached":None,"rate":None,"eval":None,"load":None,"prompt_eval":None,"prompt_rate":None,"model_match":True}
             return rid
     def inspect(self,rid,payload,final=False):
         if not isinstance(payload,dict): return
@@ -270,7 +279,7 @@ class Monitor:
                     self.fragments=max(0,self.fragments-r["fragments"])
                     self.activity_revision+=1
                 r["model_match"]=False
-                r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=None
+                r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=r["prompt_eval"]=r["prompt_rate"]=None
                 r["fragments"]=r["live_tokens"]=r["live_packets"]=0
                 r["first"]=r["last_progress"]=None;r["expect_live"]=False
                 r.pop("_final_usage",None)
@@ -325,19 +334,22 @@ class Monitor:
                 if endpoint in ("/v1/chat/completions","/v1/completions"):
                     r.pop("_final_usage",None)
                 return
-            inp=token_count(payload.get("prompt_eval_count"))
-            out=token_count(payload.get("eval_count"))
+            raw_in=inp=token_count(payload.get("prompt_eval_count"))
+            raw_out=out=token_count(payload.get("eval_count"))
             if inp is None:inp=token_count(usage.get("input_tokens",usage.get("prompt_tokens")))
             if out is None:out=token_count(usage.get("output_tokens",usage.get("completion_tokens")))
             cache=token_count(payload.get("prompt_eval_cached_count"))
             detail=usage.get("input_tokens_details",usage.get("prompt_tokens_details",{}))
             if cache is None and isinstance(detail,dict):cache=token_count(detail.get("cached_tokens"))
             # Missing final usage must remain missing, even after provisional usage.
-            duration=seconds(payload.get("eval_duration"));load=seconds(payload.get("load_duration"))
+            native=endpoint in ("/api/chat","/api/generate") and payload.get("done") is True
+            duration=seconds(payload.get("eval_duration")) if native else None
+            prompt=seconds(payload.get("prompt_eval_duration")) if native else None
+            load=seconds(payload.get("load_duration")) if native else None
             # Keep candidate metadata private until successful delivery and
             # terminal stream validation. Do not expose it as exact mid-request.
             r["_final_usage"]=dict(input=inp,output=out,cached=cache,eval=duration,load=load,
-                                   rate=out/duration if duration and out is not None else None)
+                                   rate=phase_rate(raw_out,duration),prompt_eval=prompt,prompt_rate=phase_rate(raw_in,prompt))
     def end(self,rid,ok):
         with self.lock:
             r=self.active.pop(rid,None)
@@ -347,12 +359,12 @@ class Monitor:
             r["elapsed"]=time.monotonic()-r.pop("started")
             if r.pop("api_error",False):ok=False
             if not r["model_match"]:
-                ok=False; r["input"]=r["output"]=r["cached"]=r["rate"]=None
+                ok=False; r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=r["prompt_eval"]=r["prompt_rate"]=None
                 r["status"]="model mismatch"
             else:r["status"]="complete" if ok else "error / disconnected"
             candidate=r.pop("_final_usage",None)
             if ok and candidate:r.update(candidate)
-            if not ok:r["input"]=r["output"]=r["cached"]=r["rate"]=None
+            if not ok:r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=r["prompt_eval"]=r["prompt_rate"]=None
             # Only aggregate final available counts on successfully delivered requests.
             if ok:
                 self.finished+=1
