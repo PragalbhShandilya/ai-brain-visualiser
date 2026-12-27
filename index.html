@@ -409,6 +409,25 @@ header[hidden]{display:none!important}
 .metric small{margin-top:2px}
 .detailSection{gap:8px}
 @media(max-width:720px){.telemetry .metric,.telemetry .mini .metric{padding:7px 9px;min-height:60px}}
+/* First-run offer is optional; the four short steps live in a modal, not the dashboard. */
+.setupModelHeading .setupButtons{display:flex;align-items:center;flex:none;gap:4px}
+.modelSetup .setupButtons button{padding:3px 7px}
+#tourOffer[hidden],#tourHelp[hidden],#tourBack[hidden]{display:none!important}
+#tourOffer{display:flex;align-items:center;gap:5px;border:1px solid var(--ui-border);border-radius:var(--radius);padding:5px}
+#tourOffer button{min-height:27px;font-size:11px;padding:4px 7px}
+#tourOffer #tourStart{flex:1;width:auto;text-align:left;border:0;background:transparent;color:var(--accent)}
+#tourOffer #tourDismissOffer{width:auto;min-width:32px;flex:none;font-size:10px}
+#quickTour{box-sizing:border-box;max-width:min(390px,calc(100vw - 24px));width:390px;max-height:calc(100vh - 24px);overflow:auto;background:#0a1520;color:var(--ui-fg);border:1px solid var(--ui-border);border-radius:12px;padding:20px;box-shadow:0 16px 50px #0009}
+#quickTour:not([open]){display:none!important}
+#quickTour::backdrop{background:#0009}
+.tourHead{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font:600 11px/1.4 var(--ui-font)}
+#tourTitle{font:600 21px/1.25 var(--ui-font);margin:12px 0}
+#tourBody{font:400 14px/1.5 var(--ui-font);color:var(--ui-secondary);min-height:106px;margin:0 0 16px}
+.tourActions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.tourActions button{min-width:66px;min-height:34px;padding:6px 10px}
+.tourActions #tourSkip{margin-right:auto}
+.tourActions #tourNext{border-color:var(--accent);color:var(--accent)}
+@media(max-width:720px){.modelSetup .setupButtons button{padding:3px 5px}.setupModelHeading{gap:4px}}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
@@ -417,7 +436,8 @@ header[hidden]{display:none!important}
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
 <aside class="telemetry panel" id="telemetryPanel" aria-label="Usage statistics"><div class="heading"><div class="eyebrow" id="usageSourceHeading">Usage</div></div><div class="model visuallyHidden" id="origin">Waiting for Ollama</div>
 <div class="modelSetup">
- <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button></div>
+ <div class="setupModelHeading"><label for="modelSelect">Ollama model</label><div class="setupButtons"><button id="guidedSetupToggle" type="button" aria-controls="guidedSetup" aria-expanded="false">Setup</button><button id="tourHelp" type="button" aria-haspopup="dialog" aria-controls="quickTour" title="Replay quick tour">Help</button></div></div>
+ <div id="tourOffer" hidden><button id="tourStart" type="button" aria-haspopup="dialog" aria-controls="quickTour">Quick tour · 4 steps</button><button id="tourDismissOffer" type="button" aria-label="Skip quick tour and hide this offer">Skip</button></div>
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
  <p id="modelSetupNote" class="smallNote" role="status">Looking for Ollama…</p>
  <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
@@ -500,6 +520,9 @@ header[hidden]{display:none!important}
  </div><p class="smallNote">Server aggregate only · not model, request or billed counts. Requires /metrics.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
  </section>
 </section></aside></div></main>
+<dialog id="quickTour" aria-labelledby="tourTitle" aria-describedby="tourBody"><div class="tourHead"><span>Quick tour</span><span id="tourProgress" aria-live="polite">1 / 4</span></div>
+<h2 id="tourTitle" tabindex="-1"></h2><p id="tourBody"></p>
+<div class="tourActions"><button id="tourSkip" type="button" autofocus>Skip</button><button id="tourBack" type="button" hidden>Back</button><button id="tourNext" type="button">Next</button></div></dialog>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
@@ -1923,6 +1946,49 @@ el("guidedSetupToggle").addEventListener("click",()=>{
 el("guidedOtherRuntime").addEventListener("click",()=>{if(!secondaryWindow)focusSetupControl("inventoryKind");});
 el("guidedOllamaSteps").addEventListener("click",()=>{if(!secondaryWindow&&!el("guidedOllamaSteps").hidden)focusSetupControl("connectDetailsTitle");});
 el("connectDetailsTitle").setAttribute("tabindex","-1");
+// Local, optional tutorial. The offer is shown only on a first primary profile;
+// opening, dismissing or replaying it does not contact a runtime.
+const tourSteps=[
+ ["Explore the visualiser","The animation represents observed local AI activity, not actual neurons. Idle sparks are decorative. Switch Visualiser 1/2, drag to rotate, use + and − to zoom."],
+ ["Connect a model","Start your existing Ollama runtime, select an installed model, then follow Connect token tracking for exact counts. Direct clients may show activity only. Other runtimes: discover an existing local server. No automatic downloads."],
+ ["Read the numbers","Run a request in your routed client. Stream events show live progress; native prompt and generation rates arrive after completion. — means unavailable. Waiting for first output may include queueing, loading or prompt evaluation."],
+ ["Keep it nearby","Use Full Screen for a larger brain. In the Mac app menu, choose Show Menu Bar Monitor. Desktop widgets are currently source-only prototypes. Help replays this tour."]
+];
+const tourPreference="observatoryTourDismissed.v1";
+const tourDismissed=()=>{try{return localStorage.getItem(tourPreference)==="yes"}catch(e){return false}};
+let tourSkippedHere=false,tourStep=0;
+function updateTourOffer(){
+ el("tourOffer").hidden=secondaryWindow||tourSkippedHere||tourDismissed();
+ el("tourHelp").hidden=secondaryWindow;
+}
+function renderTourStep(){
+ const [title,body]=tourSteps[tourStep];
+ set("tourTitle",title);set("tourBody",body);set("tourProgress",(tourStep+1)+" / "+tourSteps.length);
+ el("tourBack").hidden=tourStep===0;
+ set("tourNext",tourStep===tourSteps.length-1?"Set up model":"Next");
+ el("tourTitle").focus?.({preventScroll:true});
+}
+function openTour(){
+ if(secondaryWindow)return;
+ const dialog=el("quickTour");
+ if(typeof dialog.showModal!=="function"||dialog.open)return;
+ tourStep=0;dialog.showModal();renderTourStep();
+}
+function dismissTour(setup=false){
+ if(secondaryWindow)return;
+ tourSkippedHere=true;try{localStorage.setItem(tourPreference,"yes")}catch(e){}
+ const dialog=el("quickTour");if(dialog.open)dialog.close();
+ updateTourOffer();
+ if(setup){guidedSetupChoice=true;showGuidedSetup(true);focusSetupControl(el("modelSelect").disabled?"guidedSetupToggle":"modelSelect");}
+ else focusSetupControl("tourHelp");
+}
+updateTourOffer();
+for(const id of ["tourHelp","tourStart"])el(id).addEventListener("click",openTour);
+for(const id of ["tourSkip","tourDismissOffer"])el(id).addEventListener("click",()=>dismissTour());
+el("tourBack").addEventListener("click",()=>{if(tourStep>0){tourStep--;renderTourStep();}});
+el("tourNext").addEventListener("click",()=>{if(tourStep<tourSteps.length-1){tourStep++;renderTourStep();}else dismissTour(true);});
+el("quickTour").addEventListener("cancel",event=>{event.preventDefault();dismissTour();});
+
 // Only bounded numeric observations are retained. No prompts, responses,
 // model names, request identifiers, endpoints, persistence or extra polls.
 const historyBucketMs=5000,historyLimit=120;

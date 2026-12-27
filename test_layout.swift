@@ -34,6 +34,15 @@ final class LayoutTest: NSObject, WKNavigationDelegate {
              check(el('inventoryOrigin').getClientRects().length>0&&el('history').getClientRects().length>0&&el('ollamaCmd').getClientRects().length>0,'expanded content missing');
              const uiFont=getComputedStyle(el('productName')).fontFamily;
              check(getComputedStyle(el('fullscreenToggle')).fontFamily===uiFont&&getComputedStyle(el('total')).fontFamily===uiFont,'inconsistent interface metric/control font');
+             check(!el('tourOffer').hidden&&!el('tourHelp').hidden&&!el('quickTour').open,'fresh profile tour offer missing or intrusive');
+             el('tourStart').click();check(el('quickTour').open&&el('tourProgress').textContent==='1 / 4'&&el('tourBody').textContent.includes('not actual neurons'),'tutorial first step');
+             el('tourNext').click();check(el('tourBody').textContent.includes('Connect token tracking')&&!el('tourBack').hidden,'tutorial setup not clear');
+             el('tourNext').click();check(el('tourBody').textContent.includes('prompt and generation')&&el('tourBody').textContent.includes('unavailable'),'tutorial metric semantics missing');
+             el('tourBack').click();check(el('tourProgress').textContent==='2 / 4','tutorial back unavailable');
+             el('tourNext').click();el('tourNext').click();check(el('tourBody').textContent.includes('Show Menu Bar Monitor')&&el('tourBody').textContent.includes('source-only'),'tutorial native menu or widget limits missing');
+             el('tourSkip').click();check(!el('quickTour').open&&el('tourOffer').hidden&&localStorage.getItem('observatoryTourDismissed.v1')==='yes','tutorial skip must persist');
+             el('tourHelp').click();check(el('quickTour').open&&el('tourProgress').textContent==='1 / 4','tutorial replay unavailable');
+             el('quickTour').dispatchEvent(new Event('cancel',{cancelable:true}));check(!el('quickTour').open&&document.activeElement===el('tourHelp'),'tutorial Escape failed to restore focus');
              window.defaultWords=el('telemetryPanel').innerText.trim().split(/\\s+/).filter(Boolean).length;
              const a=el('aiPowerCard').getBoundingClientRect(),b=el('devicePowerCard').getBoundingClientRect();
              check(Math.abs(a.top-b.top)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1,'wide power cards not aligned');

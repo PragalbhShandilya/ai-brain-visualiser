@@ -165,6 +165,8 @@ Unavailable or stale measurements are displayed as unknown, not invented values.
 
 ## Optional session charts and Mac windowless monitoring
 
+First time? **Quick tour** is an optional four-step introduction to the visualiser, local setup, phase metrics and menu. Skip dismisses the offer for this local app profile; **Help** replays it without changing routing or starting a model.
+
 Choose **Session charts** in the primary visualiser for up to 10 minutes of numeric observations at five-second resolution. The charts distinguish selected Ollama reported totals/count coverage, native eval and wall completion rates, whole-Mac estimated RAM, and estimated Ollama incremental energy only during valid covered adjacent sensor intervals. Optional llama.cpp charts remain separate server aggregates. Unavailable intervals are gaps, not zeros. The charts use existing live samples and bounded memory only; they add no polling or animation loops, and do not include LM Studio's separate route aggregate.
 
 On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly select **Keep Monitoring After Last Window Closes** in its menu to keep the same owned local monitor running without a visualiser window. OFF by default each launch. The menu remains Ollama-scoped (device resources remain whole Mac), and can reopen the app. Choose Quit, or turn off/hide the monitor while windowless, to stop it. No background daemon, login item, or hidden animated window is created.
