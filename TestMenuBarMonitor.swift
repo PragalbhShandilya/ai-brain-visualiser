@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SwiftUI
 
 @main
 struct TestMenuBarMonitor {
@@ -79,30 +80,82 @@ struct TestMenuBarMonitor {
         precondition(malformed == nil)
         precondition(MenuBarMonitor(origin:URL(string:"https://example.com")!,instanceID:"x",openApp:{},onDisable:{}) == nil)
         precondition(MenuBarMonitor(origin:URL(string:"http://127.0.0.1:54321")!,instanceID:"x",openApp:{},onDisable:{}) != nil)
-        // Construct the actual menu offscreen. Do not enable a status item or start polling.
+        // Construct the production transient popover offscreen. Do not add
+        // a status item, register real event monitors or start polling.
+        var opened = 0, hidden = 0, toggled = 0, quit = 0
         let monitor = MenuBarMonitor(origin: URL(string: "http://127.0.0.1:54321")!, instanceID: "x",
-                                     openApp: {}, onDisable: {})!
-        let menu = monitor.makeMenu()
-        let panel = menu.items[0].view as! NSHostingView<MonitorPanel>
-        precondition(!monitor.isEnabled && panel.frame.size == MonitorPanel.size)
-        let commands = menu.items.filter { $0.action != nil }
-        precondition(commands.count == 4 && commands.allSatisfy { $0.target === monitor && $0.isEnabled })
+                                     openApp: { opened += 1 }, onDisable: { hidden += 1 },
+                                     onToggleWindowless: { toggled += 1 }, onQuit: { quit += 1 })!
+        let popup = monitor.makePopover()
+        let panel = popup.contentViewController as! NSHostingController<MonitorPopoverContent>
+        precondition(!monitor.isEnabled && !popup.isShown && popup.behavior == .transient && popup.contentSize == MonitorPopoverContent.size)
+        precondition(panel.rootView.keepTitle == "Keep Monitoring After Last Window Closes" && panel.rootView.hideTitle == "Hide Menu Bar Monitor")
+        let willShow = Notification(name: NSPopover.willShowNotification, object: popup)
+        let didShow = Notification(name: NSPopover.didShowNotification, object: popup)
+        let willClose = Notification(name: NSPopover.willCloseNotification, object: popup)
+        let didClose = Notification(name: NSPopover.didCloseNotification, object: popup)
         monitor.present(current)
         precondition(panel.rootView.value.summary.activity == .unavailable)
-        monitor.menuWillOpen(menu)
-        precondition(panel.rootView.value.summary.activity == .streaming)
+        monitor.popoverWillShow(willShow); monitor.popoverDidShow(didShow)
+        precondition(monitor.popoverOpen && panel.rootView.value.summary.activity == .streaming)
         monitor.present(.unavailable)
         precondition(panel.rootView.value.summary.input == nil && panel.rootView.value.summary.speed == nil)
-        monitor.menuDidClose(menu)
+        monitor.popoverWillClose(willClose); monitor.popoverDidClose(didClose)
+        precondition(!monitor.popoverOpen)
         monitor.present(idle)
         precondition(panel.rootView.value.summary.activity == .unavailable)
-        monitor.menuWillOpen(menu)
-        precondition(panel.rootView.value.summary.activity == .idle && panel.frame.size == MonitorPanel.size)
+        monitor.popoverWillShow(willShow)
+        precondition(monitor.popoverOpen && panel.rootView.value.summary.activity == .idle)
         monitor.updateWindowless(keep: true, hasWindows: false)
-        precondition(commands[1].state == .on && commands[2].title == "Hide Monitor and Quit")
-        monitor.menuDidClose(menu)
-        monitor.disable()
-        print("PASS native menu host, visibility, refresh, four commands and windowless labels")
+        precondition(panel.rootView.keepMonitoring && panel.rootView.hideTitle == "Hide Monitor and Quit")
+        panel.rootView.onDismiss() // Escape command, dismiss without changing monitoring
+        precondition(!monitor.popoverOpen && opened == 0 && hidden == 0 && toggled == 0 && quit == 0)
+        monitor.popoverWillShow(willShow)
+        panel.rootView.onOpen()
+        precondition(opened == 1 && !monitor.popoverOpen)
+        monitor.popoverWillShow(willShow); panel.rootView.onKeep()
+        precondition(toggled == 1 && !monitor.popoverOpen)
+        monitor.popoverWillShow(willShow); panel.rootView.onQuit()
+        precondition(quit == 1 && !monitor.popoverOpen)
+        monitor.popoverWillShow(willShow); panel.rootView.onHide()
+        precondition(hidden == 1 && !monitor.popoverOpen)
+        // Real screen-coordinate policy: inside popover stays open, the icon
+        // toggles, and every other screen point dismisses without interception.
+        let menuRect = NSRect(x: 100, y: 200, width: 352, height: 450)
+        let iconRect = NSRect(x: 400, y: 650, width: 24, height: 26)
+        precondition(MonitorPopoverDismissal.classify(NSPoint(x: 150, y: 220), popover: menuRect, anchor: iconRect) == .inside)
+        precondition(MonitorPopoverDismissal.classify(NSPoint(x: 412, y: 660), popover: menuRect, anchor: iconRect) == .anchor)
+        precondition(MonitorPopoverDismissal.classify(NSPoint(x: 70, y: 220), popover: menuRect, anchor: iconRect) == .outside)
+        precondition(MonitorPopoverDismissal.classify(NSPoint(x: -300, y: 90), popover: menuRect, anchor: iconRect) == .outside)
+        precondition(MonitorPopoverDismissal.classify(NSPoint(x: 100, y: 200), popover: nil, anchor: nil) == .outside)
+        // Native NSEvent objects enter the actual production local handler.
+        // No synthetic events are posted to the system or another app.
+        func mouse(_ point: NSPoint, _ type: NSEvent.EventType = .leftMouseDown) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 12, windowNumber: 0,
+                               context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        }
+        func key(_ code: UInt16, _ characters: String) -> NSEvent {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 13, windowNumber: 0,
+                             context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                             isARepeat: false, keyCode: code)!
+        }
+        var dismissals: [Bool] = []
+        let inside = mouse(NSPoint(x: 150, y: 220))
+        precondition(MonitorPopoverDismissal.handleLocal(inside, popover: menuRect, anchor: iconRect) { anchor, _ in dismissals.append(anchor) } === inside)
+        precondition(dismissals.isEmpty)
+        let outside = mouse(NSPoint(x: 70, y: 220), .rightMouseDown)
+        precondition(MonitorPopoverDismissal.handleLocal(outside, popover: menuRect, anchor: iconRect) { anchor, _ in dismissals.append(anchor) } === outside)
+        precondition(dismissals == [false])
+        let anchorEvent = mouse(NSPoint(x: 412, y: 660))
+        precondition(MonitorPopoverDismissal.handleLocal(anchorEvent, popover: menuRect, anchor: iconRect) { anchor, timestamp in dismissals.append(anchor); precondition(timestamp == 12) } == nil)
+        precondition(dismissals == [false, true])
+        let unrelatedKey = key(0, "a")
+        precondition(MonitorPopoverDismissal.handleLocal(unrelatedKey, popover: menuRect, anchor: iconRect) { anchor, _ in dismissals.append(anchor) } === unrelatedKey)
+        precondition(dismissals == [false, true])
+        let escape = key(53, "\u{1B}")
+        precondition(MonitorPopoverDismissal.handleLocal(escape, popover: menuRect, anchor: iconRect) { anchor, timestamp in dismissals.append(anchor); precondition(timestamp == 13) } == nil)
+        precondition(dismissals == [false, true, false])
+        print("PASS native transient popover configuration, lifecycle, reopen, Escape action, four commands and actual NSEvent dispatch policy; inside passes, outside preserves click/focus, anchor and Escape close, unrelated keys pass; no system event posting")
         var policy=WindowlessMenuBarPolicy()
         precondition(!policy.shouldKeepAlive(monitorEnabled:true,monitorReady:true,childRunning:true))
         policy.toggle(monitorEnabled:false);precondition(!policy.optedIn)

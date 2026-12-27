@@ -178,7 +178,7 @@ On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly sele
 
 ### Menu bar and desktop widget
 
-**Native Mac menu (v3.0.2).** Choose **AI Brain Visualiser > Show Menu Bar Monitor** and click the transparent brain icon in the macOS menu bar. The icon adapts to light and dark appearances.
+**Native Mac menu (v3.0.2).** Choose **AI Brain Visualiser > Show Menu Bar Monitor** and click the transparent brain icon in the macOS menu bar. The icon adapts to light and dark appearances. Click outside the transient popover, press Escape or click the icon again to dismiss it; monitoring continues.
 
 ![Native menu panel with synthetic streaming and idle examples in dark and light appearance](docs/images/menu-bar-preview.png)
 

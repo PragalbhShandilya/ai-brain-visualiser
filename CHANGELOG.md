@@ -3,7 +3,7 @@
 ## 3.0.2 — separate prompt and generation metrics, guided setup
 
 - Separate last-reported native Ollama prompt-evaluation and output-generation duration/rate readings; authoritative successful completions only, raw native counts/timings only, unknown stays a dash. Compatible wall-clock averages and live token/stream events remain distinct. Waiting before first output may include queuing, model loading or prompt evaluation, not a diagnosis of a hang.
-- Cleaner aligned dashboard and native menu; all existing numerical readings and controls retained. A larger transparent template brain icon derived from the launcher artwork adapts to light or dark macOS menu bars.
+- Cleaner aligned dashboard and native menu; all existing numerical readings and controls retained. A larger transparent template brain icon derived from the launcher artwork adapts to light or dark macOS menu bars. Native transient status panel dismisses on outside clicks, Escape or a second icon click without stopping monitoring.
 - Optional five-step guided quick tour highlights the actual controls for setup, installed model selection, client connection, metrics and visual controls. Explicit Copy buttons, manually run commands, genuine usage-report confirmation, Skip/Done and replayable Help. No automatic launches, installs, scans or inference; no in-app runtime-install links.
 - Small and medium WidgetKit source prototypes share the panel’s display fields, with separate native rates in the medium layout. Added synthetic source previews and tests for stale snapshots, missing reports and native menu updates. Widget installation remains unavailable.
 

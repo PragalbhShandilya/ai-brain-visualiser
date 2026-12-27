@@ -152,7 +152,7 @@ struct MenuBarPresentation {
     }
 }
 
-/// A single non-interactive menu item. The commands below remain native NSMenuItems.
+/// The same non-interactive usage panel used by the native status popover and previews.
 struct MonitorPanel: View {
     let value: MenuBarPresentation
     static let size = CGSize(width: 352, height: 314)
@@ -242,9 +242,101 @@ struct WindowlessMenuBarPolicy {
     }
 }
 
+/// The same four commands as the original menu. SwiftUI buttons remain native
+/// accessible controls, with a small aligned row for each command.
+struct MonitorPopoverContent: View {
+    let value: MenuBarPresentation
+    let keepMonitoring: Bool
+    let hasWindows: Bool
+    let onOpen: () -> Void
+    let onKeep: () -> Void
+    let onHide: () -> Void
+    let onQuit: () -> Void
+    let onDismiss: () -> Void
+    static let size = CGSize(width: MonitorPanel.size.width, height: MonitorPanel.size.height + 120)
+
+    var keepTitle: String { hasWindows ? "Keep Monitoring After Last Window Closes" : "Keep Monitoring Without Windows (Off Quits)" }
+    var hideTitle: String { hasWindows ? "Hide Menu Bar Monitor" : "Hide Monitor and Quit" }
+
+    private func command(_ title: String, checked: Bool? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let checked {
+                    Image(systemName: "checkmark").opacity(checked ? 1 : 0).frame(width: 12)
+                } else {
+                    Color.clear.frame(width: 12, height: 1).accessibilityHidden(true)
+                }
+                Text(title).lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .frame(height: 25)
+            .padding(.horizontal, 8)
+            .contentShape(Rectangle())
+            .foregroundStyle(Color.primary)
+        }
+        .buttonStyle(.borderless)
+        .font(.system(size: 13))
+        .accessibilityValue(checked.map { $0 ? "On" : "Off" } ?? "")
+    }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            MonitorPanel(value: value)
+            Divider().padding(.horizontal, 12)
+            VStack(spacing: 0) {
+                command("Open AI Brain Visualiser", action: onOpen)
+                command(keepTitle, checked: keepMonitoring, action: onKeep)
+                command(hideTitle, action: onHide)
+                Divider().padding(.horizontal, 8)
+                command("Quit AI Brain Visualiser", action: onQuit)
+            }.padding(.horizontal, 10).padding(.bottom, 6)
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
+        .onExitCommand(perform: onDismiss)
+    }
+}
+
+/// Screen-coordinate policy, independent of input dispatch. Only mouse-down
+/// position is used, only while the popover is shown; no event is retained.
+enum MonitorPopoverDismissal: Equatable {
+    case inside, anchor, outside
+    static func classify(_ point: NSPoint, popover: NSRect?, anchor: NSRect?) -> Self {
+        if let anchor, anchor.contains(point) { return .anchor }
+        if let popover, popover.contains(point) { return .inside }
+        return .outside
+    }
+
+    static func classify(_ event: NSEvent, popover: NSRect?, anchor: NSRect?) -> Self {
+        let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
+            ?? event.locationInWindow
+        return classify(point, popover: popover, anchor: anchor)
+    }
+
+    /// Local NSEvent handling uses the same path in the native fixture. An
+    /// unrelated click is always returned unchanged; only Escape and the
+    /// deliberate status-icon toggle click are consumed.
+    static func handleLocal(_ event: NSEvent, popover: NSRect?, anchor: NSRect?,
+                            dismiss: (Bool, TimeInterval) -> Void) -> NSEvent? {
+        if event.type == .keyDown {
+            guard event.keyCode == 53 else { return event }
+            dismiss(false, event.timestamp)
+            return nil
+        }
+        switch classify(event, popover: popover, anchor: anchor) {
+        case .inside: return event
+        case .anchor:
+            dismiss(true, event.timestamp)
+            return nil
+        case .outside:
+            dismiss(false, event.timestamp)
+            return event
+        }
+    }
+}
+
 /// App-owned status item. Initializer does not show UI or start any polling.
 /// Invoke all public methods on the main thread.
-final class MenuBarMonitor: NSObject, NSMenuDelegate {
+final class MenuBarMonitor: NSObject, NSPopoverDelegate {
     static let preferenceKey = "ShowUsageMenuBarMonitor.v1"
     private let stateURL: URL
     private let instanceID: String
@@ -264,14 +356,19 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
         return URLSession(configuration:configuration, delegate:noRedirects, delegateQueue:nil)
     }()
     private var item: NSStatusItem?
-    private var windowlessItem: NSMenuItem?
-    private var hideItem: NSMenuItem?
+    private var keepMonitoring = false
+    private var hasWindows = true
     private var timer: Timer?
     private var inFlight: URLSessionDataTask?
     private var pollEpoch = 0
-    private var panel: NSHostingView<MonitorPanel>?
+    private var popover: NSPopover?
+    private var panel: NSHostingController<MonitorPopoverContent>?
     private var latest = MenuBarPresentation.unavailable
-    private var menuOpen = false
+    private(set) var popoverOpen = false
+    private var localMonitor: Any?
+    private var globalMonitor: Any?
+    private var resignObserver: NSObjectProtocol?
+    private var anchorDismissalTimestamp: TimeInterval?
 
     init?(origin: URL, instanceID: String, openApp: @escaping () -> Void, onDisable: @escaping () -> Void,
           onToggleWindowless: @escaping () -> Void = {}, onQuit: @escaping () -> Void = {}) {
@@ -365,7 +462,11 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
         self.item = status
         status.button?.image = Self.statusBrainIcon()
         status.button?.imagePosition = .imageLeft
-        status.menu = makeMenu()
+        // A transient popover, rather than a nested menu tracking loop, lets
+        // AppKit close on normal outside clicks. Do not activate the app.
+        status.button?.target = self
+        status.button?.action = #selector(togglePopover)
+        status.button?.sendAction(on: [.leftMouseDown])
         present(.unavailable)
         let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }
         timer.tolerance = 0.5
@@ -374,52 +475,144 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
         poll()
     }
 
-    /// Kept separate from the status item and timer for offscreen verification.
-    func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-        let details = NSMenuItem()
-        let host = NSHostingView(rootView: MonitorPanel(value: .unavailable))
-        host.sizingOptions = []
-        host.setFrameSize(MonitorPanel.size)
-        details.view = host
-        details.isEnabled = false
-        details.setAccessibilityLabel("Ollama usage details")
+    private func content(_ value: MenuBarPresentation) -> MonitorPopoverContent {
+        MonitorPopoverContent(value: value, keepMonitoring: keepMonitoring, hasWindows: hasWindows,
+            onOpen: { [weak self] in self?.dismissPopover(); self?.openApp() },
+            onKeep: { [weak self] in self?.dismissPopover(); self?.onToggleWindowless() },
+            onHide: { [weak self] in self?.dismissPopover(); self?.disable(); self?.onDisable() },
+            onQuit: { [weak self] in self?.dismissPopover(); self?.onQuit() },
+            onDismiss: { [weak self] in self?.dismissPopover() })
+    }
+
+    /// The production controller can also be constructed offscreen for tests.
+    func makePopover() -> NSPopover {
+        let popup = NSPopover()
+        popup.behavior = .transient
+        popup.animates = false
+        popup.delegate = self
+        let host = NSHostingController(rootView: content(.unavailable))
+        host.view.frame = NSRect(origin: .zero, size: MonitorPopoverContent.size)
+        popup.contentViewController = host
+        popup.contentSize = MonitorPopoverContent.size
         panel = host
-        menu.addItem(details)
-        menu.addItem(.separator())
-        let open = NSMenuItem(title:"Open AI Brain Visualiser", action:#selector(openWindow), keyEquivalent:"")
-        open.target = self; open.isEnabled = true
-        menu.addItem(open)
-        let keep = NSMenuItem(title:"Keep Monitoring After Last Window Closes", action:#selector(toggleWindowless), keyEquivalent:"")
-        keep.target=self;keep.isEnabled=true;keep.state = .off
-        menu.addItem(keep);windowlessItem=keep
-        let hide = NSMenuItem(title:"Hide Menu Bar Monitor", action:#selector(hideSelf), keyEquivalent:"")
-        hide.target = self; hide.isEnabled = true
-        menu.addItem(hide);hideItem=hide
-        menu.addItem(.separator())
-        let quit=NSMenuItem(title:"Quit AI Brain Visualiser", action:#selector(quitApp), keyEquivalent:"")
-        quit.target=self;quit.isEnabled=true;menu.addItem(quit)
-        return menu
+        popover = popup
+        return popup
+    }
+
+    private var anchorFrame: NSRect? {
+        guard let button = item?.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+    private var popupFrame: NSRect? { panel?.view.window?.frame }
+
+    private func decision(_ event: NSEvent) -> MonitorPopoverDismissal {
+        return MonitorPopoverDismissal.classify(event, popover: popupFrame, anchor: anchorFrame)
+    }
+
+    @objc private func togglePopover() {
+        guard let button = item?.button else { return }
+        // If transient dismissal consumed this very anchor click, do not
+        // immediately reopen. A subsequent intentional click is unaffected.
+        if let event = NSApp.currentEvent, event.timestamp == anchorDismissalTimestamp {
+            anchorDismissalTimestamp = nil
+            return
+        }
+        anchorDismissalTimestamp = nil
+        if popoverOpen || popover?.isShown == true {
+            dismissPopover()
+            return
+        }
+        let popup = popover ?? makePopover()
+        popup.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    private func stopDismissalMonitoring() {
+        if let monitor = localMonitor { NSEvent.removeMonitor(monitor); localMonitor = nil }
+        if let monitor = globalMonitor { NSEvent.removeMonitor(monitor); globalMonitor = nil }
+        if let observer = resignObserver { NotificationCenter.default.removeObserver(observer); resignObserver = nil }
+    }
+
+    private func startDismissalMonitoring() {
+        stopDismissalMonitoring()
+        guard item != nil, popoverOpen else { return }
+        let mouse: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        // The global fallback receives only mouse-down events from other apps.
+        // It neither intercepts clicks nor requests global keyboard access.
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouse) { [weak self] event in
+            guard let self, self.popoverOpen else { return }
+            switch self.decision(event) {
+            case .inside: break
+            case .anchor: self.anchorDismissalTimestamp = event.timestamp; self.dismissPopover()
+            case .outside: self.dismissPopover()
+            }
+        }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mouse.union(.keyDown)) { [weak self] event in
+            guard let self, self.popoverOpen else { return event }
+            return MonitorPopoverDismissal.handleLocal(event, popover: self.popupFrame, anchor: self.anchorFrame) { anchor, timestamp in
+                if anchor { self.anchorDismissalTimestamp = timestamp }
+                self.dismissPopover()
+            }
+        }
+        resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
+                                                                 object: nil, queue: .main) { [weak self] _ in
+            self?.dismissPopover()
+        }
+    }
+
+    func dismissPopover() {
+        popoverOpen = false
+        stopDismissalMonitoring()
+        if popover?.isShown == true { popover?.close() }
+        item?.button?.highlight(false)
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        guard let popup = notification.object as? NSPopover, popup === popover else { return }
+        popoverOpen = true
+        panel?.rootView = content(latest)
+        item?.button?.highlight(true)
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        guard let popup = notification.object as? NSPopover, popup === popover else { return }
+        startDismissalMonitoring()
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        guard let popup = notification.object as? NSPopover, popup === popover else { return }
+        // AppKit can transiently close before dispatching the icon click.
+        if let event = NSApp?.currentEvent, event.type == .leftMouseDown, decision(event) == .anchor {
+            anchorDismissalTimestamp = event.timestamp
+        }
+        popoverOpen = false
+        stopDismissalMonitoring()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        guard let popup = notification.object as? NSPopover, popup === popover else { return }
+        popoverOpen = false
+        stopDismissalMonitoring()
+        item?.button?.highlight(false)
     }
 
     func disable() {
         pollEpoch += 1
+        dismissPopover()
         timer?.invalidate(); timer = nil
         inFlight?.cancel(); inFlight = nil
         if let item { NSStatusBar.system.removeStatusItem(item) }
-        item = nil;windowlessItem=nil;hideItem=nil
-        panel = nil; menuOpen = false; latest = .unavailable
+        item = nil
+        popover?.delegate = nil
+        popover = nil; panel = nil; latest = .unavailable
+        keepMonitoring = false; hasWindows = true; anchorDismissalTimestamp = nil
     }
 
     func shutdown() { disable(); session.invalidateAndCancel() }
 
     func updateWindowless(keep:Bool,hasWindows:Bool) {
-        windowlessItem?.state=keep ? .on:.off
-        // Remove the final way back to a closed app only with an accurate label.
-        hideItem?.title=hasWindows ? "Hide Menu Bar Monitor":"Hide Monitor and Quit"
-        windowlessItem?.title=hasWindows ? "Keep Monitoring After Last Window Closes":"Keep Monitoring Without Windows (Off Quits)"
+        keepMonitoring = keep
+        self.hasWindows = hasWindows
+        if popoverOpen { panel?.rootView = content(latest) }
     }
 
     private func poll() {
@@ -443,24 +636,12 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
         inFlight?.resume()
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
-        menuOpen = true
-        panel?.rootView = MonitorPanel(value: latest)
-        panel?.layoutSubtreeIfNeeded()
-    }
-
-    func menuDidClose(_ menu: NSMenu) { menuOpen = false }
-
     func present(_ value: MenuBarPresentation) {
         latest = value
-        if menuOpen { panel?.rootView = MonitorPanel(value: value) }
+        if popoverOpen { panel?.rootView = content(value) }
         item?.button?.title = value.statusItemTitle(hasIcon: item?.button?.image != nil)
         item?.button?.toolTip = "\(value.status) · \(value.summary.model)"
         item?.button?.setAccessibilityLabel("Ollama usage monitor")
         item?.button?.setAccessibilityValue("\(value.summary.model), \(value.status), \(value.summary.speed?.reading ?? "Speed unknown")")
     }
-    @objc private func openWindow() { openApp() }
-    @objc private func hideSelf() { disable(); onDisable() }
-    @objc private func toggleWindowless() { onToggleWindowless() }
-    @objc private func quitApp() { onQuit() }
 }
