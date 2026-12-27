@@ -6,7 +6,7 @@ import os, pathlib, shutil, subprocess, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 RAW = (ROOT/"Open Observatory.command").read_text()
-REQUIRED = ("Observatory.swift","MenuBarMonitor.swift","gemma-monitor.py","local_inventory.py","routed_usage.py","device_resources.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")
+REQUIRED = ("Observatory.swift","MenuBarMonitor.swift","UsageSummary.swift","gemma-monitor.py","local_inventory.py","routed_usage.py","device_resources.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")
 APP = "AI Brain Visualiser Developer.app"
 TOOLS = {
     "uname":'''case "$1" in -s) echo Darwin;; -m) echo arm64;; *) exit 2;; esac''',

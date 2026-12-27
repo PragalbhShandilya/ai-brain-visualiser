@@ -14,7 +14,7 @@ Use the repository's [issue templates](https://github.com/PragalbhShandilya/ai-b
 | `local_inventory.py` | Explicit read-only runtime discovery and server metrics |
 | `device_resources.py` | Mac device resource sampling |
 | `index.html` | Visualisation, telemetry panels, browser rendering and interaction |
-| `Observatory.swift`, `MenuBarMonitor.swift` | Native Mac app shell, lifecycle and menu |
+| `Observatory.swift`, `MenuBarMonitor.swift`, `UsageSummary.swift` | Native Mac app shell, lifecycle and menu |
 | `Open Observatory.command`, `ci/check-source.sh` | Local source build and deterministic tests |
 
 The [experimental preview branch](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/experimental/windows-linux) also contains `portable_app.py`, `windows_resources.py`, `linux_resources.py` and `ci/check-portable.py`. Start from the branch matching your target platform.

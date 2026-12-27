@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 
 /// Metadata-only presentation. Unknown metrics are deliberately not zero.
@@ -52,91 +53,149 @@ struct MenuBarSnapshot: Decodable {
 }
 
 struct MenuBarPresentation {
-    let status: String
+    var summary: UsageSummary
     let title: String
-    let model: String
-    let coverage: String
-    let tokens: String
-    let throughput: String
-    let power: String
-    let resources: String
+    var download = "—"
+    var upload = "—"
+    var status: String { summary.activity.label }
 
-    static func count(_ value: Int?, reports: Int) -> String {
-        guard reports > 0, let value, value >= 0 else { return "—" }
-        return value.formatted(.number)
-    }
+    static let unavailable = Self(summary: UsageSummary(activity: .unavailable, model: "No fresh data"), title: "Ollama —")
+
     static func valid(_ x: Double?) -> Double? {
         guard let x, x.isFinite, x >= 0 else { return nil }
         return x
     }
-    static func format(_ value: Double, suffix: String) -> String { String(format: "%.1f %@", value, suffix) }
-
-    static func resourceLine(_ values: MenuBarSnapshot.Resources?) -> String {
-        guard let r=values,let age=valid(r.age),age<=9 else {return "Mac CPU — · RAM — · Net ↓— ↑—"}
-        let cpu = valid(r.cpu_percent).flatMap {$0<=100 ? String(format:"%.0f%%",$0):nil} ?? "—"
-        let memory:String
-        if let used=valid(r.memory_used_bytes),let total=valid(r.memory_total_bytes),total>0,used<=total {
-            memory=String(format:"%.1f/%.0f GiB",used/1073741824,total/1073741824)
-        }else {memory="—"}
-        func net(_ n:Double?) -> String {
-            guard let x=valid(n),x<=1e11 else{return "—"}
-            return x>=1e6 ? String(format:"%.1f MB/s",x/1e6):String(format:"%.1f KB/s",x/1e3)
-        }
-        return "Mac CPU \(cpu) · RAM est. \(memory) · Net ↓\(net(r.network_rx_bytes_s)) ↑\(net(r.network_tx_bytes_s))"
-    }
-
-    static let unavailable = Self(status: "Monitor unavailable • data not current", title: "Ollama —", model: "No fresh data",
-                                  coverage: "Coverage unknown", tokens: "Input — · Output —", throughput: "Speed —", power: "Est. Ollama uplift —", resources: resourceLine(nil))
 
     static func make(_ s: MenuBarSnapshot) -> Self {
-        let safeModel = s.model.map { String(String.UnicodeScalarView($0.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.prefix(45))) } ?? "No model selected"
+        var result = selectedModel(s)
+        // Device telemetry has its own freshness window, independent of Ollama.
+        guard let r = s.resources, let age = valid(r.age), age <= 9 else { return result }
+        if let cpu = valid(r.cpu_percent), cpu <= 100 {
+            result.summary.cpu = String(format: "%.0f%%", cpu)
+        }
+        if let used = valid(r.memory_used_bytes), let total = valid(r.memory_total_bytes), total > 0, used <= total {
+            result.summary.ram = String(format: "%.1f/%.0f GiB", used / 1073741824, total / 1073741824)
+        }
+        func net(_ n: Double?) -> String {
+            guard let x = valid(n), x <= 1e11 else { return "—" }
+            return x >= 1e6 ? String(format: "%.1f MB/s", x / 1e6) : String(format: "%.1f KB/s", x / 1e3)
+        }
+        result.download = net(r.network_rx_bytes_s)
+        result.upload = net(r.network_tx_bytes_s)
+        return result
+    }
+
+    private static func selectedModel(_ s: MenuBarSnapshot) -> Self {
+        guard s.provider == "ollama" else { return .unavailable }
+        let name = String(String.UnicodeScalarView((s.model ?? "").unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) && !CharacterSet.newlines.contains($0)
+        }.prefix(80)))
+        let model = name.isEmpty ? "No model selected" : name
         guard s.connected, s.model_ready else {
-            return Self(status: s.connected ? "Select a verified local model" : "Ollama offline",
-                        title: "Ollama —", model: safeModel, coverage: "No current local source", tokens: "Input — · Output —",
-                        throughput: "Speed —", power: "Est. Ollama uplift —", resources: resourceLine(s.resources))
+            return Self(summary: UsageSummary(activity: s.connected ? .selectModel : .offline, model: model), title: "Ollama —")
         }
         let routed = s.active.filter { $0.model_match == true }
-        // Prefer the newest reported routed progress across concurrent
-        // requests; a stalled earlier row must not mask another live stream.
-        let streaming = routed.filter { r in
-            (r.fragments ?? 0) > 0 || (r.live_packets ?? 0) > 0
-        }.min { (valid($0.progress_age) ?? .infinity) < (valid($1.progress_age) ?? .infinity) }
-        let freshStreaming = streaming.flatMap { row in
-            (valid(row.progress_age) ?? 999) <= 5 ? row : nil
-        }
-        let status = freshStreaming != nil ? "Observed routed stream" :
-            streaming != nil ? "Awaiting further stream progress" :
-            !routed.isEmpty ? "Awaiting model output" : s.active.contains(where:{$0.model_match==false}) ? "Model mismatch • counts excluded" : s.runner.active ? "Runner active • activity only" : s.runner.available ? "No observed activity" : "Activity attribution unavailable"
-        let model = safeModel + " · " + (s.provider ?? "local")
-        let coverage = s.finished > 0
-            ? "Final counts: \(max(0, s.finished - s.counts_missing))/\(max(0, s.finished)) routed completions"
-            : "No completed routed usage; direct calls may bypass counts"
-        let tokens = "Input \(count(s.total_input, reports: s.input_reports)) · Output \(count(s.total_output, reports: s.output_reports))"
-        var rate: Double?
-        var speed = "Speed —"
+        // The newest observed progress wins across concurrent streams.
+        let streaming = routed.filter { ($0.fragments ?? 0) > 0 || ($0.live_packets ?? 0) > 0 }
+            .min { (valid($0.progress_age) ?? .infinity) < (valid($1.progress_age) ?? .infinity) }
+        let fresh = (valid(streaming?.progress_age) ?? .infinity) <= 5
+        let mismatch = s.active.contains { $0.model_match == false }
+        let activity: UsageSummary.Activity
+        if fresh { activity = .streaming }
+        else if streaming != nil { activity = .stalled }
+        else if !routed.isEmpty { activity = .waiting }
+        else if mismatch { activity = .mismatch }
+        else if s.runner.active { activity = .runner }
+        else { activity = s.runner.available ? .idle : .unknown }
+
+        var value = UsageSummary(activity: activity, model: model)
+        if s.input_reports > 0, let n = s.total_input, n >= 0 { value.input = n }
+        if s.output_reports > 0, let n = s.total_output, n >= 0 { value.output = n }
+        value.finished = max(0, s.finished)
+        value.complete = max(0, value.finished - max(0, s.counts_missing))
+
+        var title = !routed.isEmpty || activity == .runner ? "Ollama •" : "Ollama"
         if !routed.isEmpty {
-            if let r = streaming, let tokens = r.live_tokens, tokens >= 0, (r.live_packets ?? 0) > 1,
-               let elapsed = valid(r.elapsed), let first = valid(r.first), elapsed-first > 0.25,
-               let progressAge = valid(r.progress_age), progressAge <= 5 {
-                rate = Double(tokens)/(elapsed-first)
-                if let rate { speed = "Live " + format(rate, suffix:"token events/s") }
+            if fresh, let r = streaming, let tokens = r.live_tokens, tokens >= 0, (r.live_packets ?? 0) > 1,
+               let elapsed = valid(r.elapsed), let first = valid(r.first), elapsed - first > 0.25 {
+                let speed = UsageSummary.Speed(kind: .events, value: Double(tokens) / (elapsed - first))
+                value.speed = speed
+                title = "Ollama " + speed.reading
             }
-        } else if let r = s.recent.first(where: { $0.status == "complete" && $0.model_match == true }), let output = r.output, output >= 0 {
+        } else if let r = s.recent.first(where: { $0.status == "complete" && $0.model_match == true }),
+                  let output = r.output, output >= 0 {
             if let native = valid(r.rate) {
-                speed = "Last " + format(native, suffix:"tokens/s (native)")
-            } else if let elapsed = valid(r.elapsed), elapsed > 0 {
-                speed = "Last " + format(Double(output)/elapsed, suffix:"tokens/s (wall avg.)")
+                value.speed = .init(kind: .native, value: native)
+            } else if let elapsed = valid(r.elapsed), elapsed > 0, let rate = valid(Double(output) / elapsed) {
+                value.speed = .init(kind: .wall, value: rate)
             }
         }
-        let power: String
-        if freshStreaming != nil, let w = valid(s.ai_power?.watts), w > 0 {
-            power = "Est. Ollama uplift " + format(w,suffix:"W")
-        } else { power = "Est. Ollama uplift —" }
-        let title: String
-        if !routed.isEmpty {
-            title = rate.map { "Ollama " + format($0, suffix:"events/s") } ?? "Ollama •"
-        } else { title = s.runner.active && !s.active.contains(where:{$0.model_match==false}) ? "Ollama •" : "Ollama" }
-        return Self(status:status,title:title,model:model,coverage:coverage,tokens:tokens,throughput:speed,power:power,resources:resourceLine(s.resources))
+        if fresh, let watts = valid(s.ai_power?.watts), watts > 0 {
+            value.uplift = String(format: "%.1f W", watts)
+        }
+        return Self(summary: value, title: title)
+    }
+}
+
+/// A single non-interactive menu item. The commands below remain native NSMenuItems.
+struct MonitorPanel: View {
+    let value: MenuBarPresentation
+    static let size = CGSize(width: 352, height: 296)
+
+    private func metric(_ label: String, _ reading: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary.opacity(0.68))
+            Text(reading).font(.system(size: 14, weight: .semibold).monospacedDigit()).minimumScaleFactor(0.8)
+        }
+        .lineLimit(1).accessibilityElement(children: .combine)
+    }
+
+    var body: some View {
+        let data = value.summary
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "brain")
+                    .font(.system(size: 24, weight: .medium)).foregroundStyle(Color.usageTeal)
+                    .frame(width: 42, height: 42)
+                    .background(Color.usageTeal.opacity(0.10), in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(data.model).font(.system(size: 19, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                    UsageStatus(activity: data.activity)
+                }
+            }
+            Spacer()
+            TokenReadings(summary: data, size: 24).frame(height: 57, alignment: .top)
+            Text(data.coverage).lineLimit(1).minimumScaleFactor(0.85).font(.system(size: 12)).foregroundStyle(Color.primary.opacity(0.68))
+                .padding(.top, data.inputShare == nil ? 0 : 6)
+            Spacer()
+            HStack {
+                Text(data.speed?.label ?? "Throughput").foregroundStyle(Color.primary.opacity(0.68))
+                Spacer()
+                Text(data.speed?.reading ?? "—").fontWeight(.medium).monospacedDigit()
+            }.font(.system(size: 13)).accessibilityElement(children: .combine)
+            Divider().padding(.vertical, 12)
+            HStack(spacing: 10) {
+                metric("Mac CPU", data.cpu)
+                Spacer()
+                metric("Mac RAM est.", data.ram)
+                Spacer()
+                metric("Ollama uplift est.", data.uplift)
+            }
+            Spacer()
+            HStack(spacing: 5) {
+                Text("Mac network")
+                Spacer()
+                Image(systemName: "arrow.down").accessibilityLabel("Download")
+                Text(value.download)
+                Image(systemName: "arrow.up").padding(.leading, 6).accessibilityLabel("Upload")
+                Text(value.upload)
+            }.font(.system(size: 12).monospacedDigit()).accessibilityElement(children: .combine)
+            Text("Uplift estimates extra Mac power above idle.")
+                .font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.68)).padding(.top, 7)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .leading)
     }
 }
 
@@ -163,7 +222,7 @@ struct WindowlessMenuBarPolicy {
 
 /// App-owned status item. Initializer does not show UI or start any polling.
 /// Invoke all public methods on the main thread.
-final class MenuBarMonitor: NSObject {
+final class MenuBarMonitor: NSObject, NSMenuDelegate {
     static let preferenceKey = "ShowUsageMenuBarMonitor.v1"
     private let stateURL: URL
     private let instanceID: String
@@ -188,11 +247,9 @@ final class MenuBarMonitor: NSObject {
     private var timer: Timer?
     private var inFlight: URLSessionDataTask?
     private var pollEpoch = 0
-    private let details: [NSMenuItem] = (0..<8).map { _ in
-        let item = NSMenuItem(title:"—", action:nil, keyEquivalent:"")
-        item.isEnabled = false
-        return item
-    }
+    private var panel: NSHostingView<MonitorPanel>?
+    private var latest = MenuBarPresentation.unavailable
+    private var menuOpen = false
 
     init?(origin: URL, instanceID: String, openApp: @escaping () -> Void, onDisable: @escaping () -> Void,
           onToggleWindowless: @escaping () -> Void = {}, onQuit: @escaping () -> Void = {}) {
@@ -214,9 +271,29 @@ final class MenuBarMonitor: NSObject {
         pollEpoch += 1
         let status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         self.item = status
+        status.menu = makeMenu()
+        present(.unavailable)
+        let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }
+        timer.tolerance = 0.5
+        self.timer = timer
+        RunLoop.main.add(timer, forMode:.common)
+        poll()
+    }
+
+    /// Kept separate from the status item and timer for offscreen verification.
+    func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        details.forEach(menu.addItem)
+        menu.delegate = self
+        let details = NSMenuItem()
+        let host = NSHostingView(rootView: MonitorPanel(value: .unavailable))
+        host.sizingOptions = []
+        host.setFrameSize(MonitorPanel.size)
+        details.view = host
+        details.isEnabled = false
+        details.setAccessibilityLabel("Ollama usage details")
+        panel = host
+        menu.addItem(details)
         menu.addItem(.separator())
         let open = NSMenuItem(title:"Open AI Brain Visualiser", action:#selector(openWindow), keyEquivalent:"")
         open.target = self; open.isEnabled = true
@@ -230,13 +307,7 @@ final class MenuBarMonitor: NSObject {
         menu.addItem(.separator())
         let quit=NSMenuItem(title:"Quit AI Brain Visualiser", action:#selector(quitApp), keyEquivalent:"")
         quit.target=self;quit.isEnabled=true;menu.addItem(quit)
-        status.menu = menu
-        present(.unavailable)
-        let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }
-        timer.tolerance = 0.5
-        self.timer = timer
-        RunLoop.main.add(timer, forMode:.common)
-        poll()
+        return menu
     }
 
     func disable() {
@@ -245,6 +316,7 @@ final class MenuBarMonitor: NSObject {
         inFlight?.cancel(); inFlight = nil
         if let item { NSStatusBar.system.removeStatusItem(item) }
         item = nil;windowlessItem=nil;hideItem=nil
+        panel = nil; menuOpen = false; latest = .unavailable
     }
 
     func shutdown() { disable(); session.invalidateAndCancel() }
@@ -277,13 +349,21 @@ final class MenuBarMonitor: NSObject {
         inFlight?.resume()
     }
 
-    private func present(_ value: MenuBarPresentation) {
-        let fields = [value.status, value.model, value.coverage, value.tokens, value.throughput, value.power, value.resources,
-                      "Ollama uplift is estimated Mac draw above idle, not measured model watts."]
-        for (menu, text) in zip(details,fields) { menu.title = text }
+    func menuWillOpen(_ menu: NSMenu) {
+        menuOpen = true
+        panel?.rootView = MonitorPanel(value: latest)
+        panel?.layoutSubtreeIfNeeded()
+    }
+
+    func menuDidClose(_ menu: NSMenu) { menuOpen = false }
+
+    func present(_ value: MenuBarPresentation) {
+        latest = value
+        if menuOpen { panel?.rootView = MonitorPanel(value: value) }
         item?.button?.title = value.title
-        item?.button?.toolTip = "\(value.status) · \(value.model)"
-        item?.button?.setAccessibilityLabel("Ollama usage monitor: \(value.status)")
+        item?.button?.toolTip = "\(value.status) · \(value.summary.model)"
+        item?.button?.setAccessibilityLabel("Ollama usage monitor")
+        item?.button?.setAccessibilityValue("\(value.summary.model), \(value.status), \(value.summary.speed?.reading ?? "Speed unknown")")
     }
     @objc private func openWindow() { openApp() }
     @objc private func hideSelf() { disable(); onDisable() }

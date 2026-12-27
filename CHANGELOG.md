@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- The native Ollama menu groups reported tokens, coverage, throughput and whole-Mac resources in one panel with accessible values and light and dark appearances.
+- Small and medium WidgetKit source prototypes share the panel’s display fields. Added offscreen sample renders and tests for stale snapshots, missing reports and native menu updates. Widget installation remains unavailable.
+
 ## 3.0.1 — intricate maps and directional graph firing
 
 - Visualiser 1 uses direct straight graph edges between concentric levels, with denser real branching junctions and cross-level routing. Visualiser 2 adds intricate organic connections without isolated decorative tracks.

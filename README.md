@@ -171,17 +171,17 @@ On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly sele
 
 ### Menu bar and desktop widget
 
-**Menu bar monitor — available now on native Mac.** Choose **AI Brain Visualiser > Show Menu Bar Monitor** to view a compact Ollama status and open its menu for reported counts, coverage, speed, estimated power and Mac resources. It can keep monitoring after the final window closes only with explicit opt-in.
+**Native Mac menu.** Build from [main](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/main) for the redesigned panel. Choose **AI Brain Visualiser > Show Menu Bar Monitor** and click **Ollama** in the menu bar. The previous stable tag retains the earlier layout.
 
-![Menu bar monitor illustrative preview showing the actual menu presentation fields and synthetic sample metrics](docs/images/menu-bar-preview.png)
+![Native menu panel with synthetic streaming and idle examples in dark and light appearance](docs/images/menu-bar-preview.png)
 
-*Illustrative menu preview rendered from the native presentation values with synthetic sample data; not a live desktop screenshot.*
+The two totals count reported input and output tokens for the selected model. The bar shows their proportions only when every routed completion reported both counts and both totals are positive. A dash means unknown. Stream events per second describe ongoing progress. The last completed rate uses native timing when available and otherwise shows a wall-clock average. CPU, RAM and network cover the entire Mac. Estimated uplift is extra device power above idle during eligible Ollama activity. Other workloads can contribute.
 
-**Desktop WidgetKit — source prototype only, not installable yet.** The small and medium widget views show a recent timestamped usage snapshot rather than live streaming. [Prototype and packaging requirements](prototypes/WidgetKit/README.md).
+**Desktop widgets are source prototypes only.** Both sizes show a timestamped Ollama snapshot. The medium layout adds throughput and Mac resources. The app does not install a widget or write snapshots.
 
-![Small and expanded medium previews rendered from the experimental desktop WidgetKit prototype with synthetic sample metrics](docs/images/desktop-widget-prototype.png)
+![Small and medium WidgetKit source previews showing the same sample data at matching heights](docs/images/desktop-widget-prototype.png)
 
-*Rendered source prototype, synthetic data. The medium layout is enlarged in this preview for readability; final WidgetKit layout and signed extension are not yet shipped.*
+*Both previews use synthetic data rendered from the SwiftUI views. The surrounding menu commands and system desktop are omitted.* [Render the previews and review packaging requirements](prototypes/WidgetKit/README.md).
 
 ## Experimental LM Studio text-chat token tracking
 
@@ -283,7 +283,7 @@ python3 -B test_faults.py
 python3 -B test_restore_disabled.py
 python3 -B test_launcher_rollback.py
 python3 -B test-native-ui.py
-swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o /tmp/ai-brain-menu-test
+swiftc MenuBarMonitor.swift UsageSummary.swift TestMenuBarMonitor.swift -framework AppKit -o /tmp/ai-brain-menu-test
 /tmp/ai-brain-menu-test
 ```
 

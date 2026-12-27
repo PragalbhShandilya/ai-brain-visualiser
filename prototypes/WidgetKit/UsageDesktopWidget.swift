@@ -29,51 +29,106 @@ struct AIUsageWidgetView: View {
     @Environment(\.widgetFamily) var family
     let entry: AIUsageEntry
     var body: some View {
-        VStack(alignment:.leading,spacing:7) {
-            HStack {
-                Image(systemName:"waveform.path.ecg")
-                Text("LOCAL AI USAGE").font(.caption2.bold())
-            }.foregroundStyle(.secondary)
-            if let value = entry.snapshot, value.isFresh(at:entry.date) {
-                Text(value.modelLabel).font(.headline).lineLimit(1)
-                Text(value.tokenLabel).font(.subheadline.monospacedDigit()).lineLimit(2)
-                Text(value.status).font(.caption).lineLimit(2)
-                if family == .systemMedium {
-                    Text(value.throughputLabel).font(.caption.monospacedDigit())
-                    Text(value.estimateLabel).font(.caption.monospacedDigit())
-                    Text(value.coverageLabel).font(.caption2).lineLimit(1)
-                    if let device=value.deviceResourceLabel {Text(device).font(.caption2).lineLimit(2)}
-                }
-                HStack(spacing:4) {
-                    Text("Snapshot:")
-                    Text(value.capturedAt,style:.relative)
-                }.font(.caption2).foregroundStyle(.secondary)
-            } else {
-                Text("Open AI Brain Visualiser").font(.headline)
-                Text("No current usage snapshot").font(.caption).foregroundStyle(.secondary)
-                if let value = entry.snapshot {
-                    HStack(spacing:4) {
-                        Text("Last updated:")
-                        Text(value.capturedAt,style:.relative)
-                    }.font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-        .containerBackground(.fill.tertiary,for:.widget)
-        // Host must register this exact scheme and handle only its open action.
-        .widgetURL(URL(string:"aibrainvisualiser://open"))
+        UsageWidgetContent(entry: entry, medium: family == .systemMedium)
+            .containerBackground(.fill.tertiary, for: .widget)
+            .widgetURL(URL(string: "aibrainvisualiser://open"))
     }
 }
 
+/// WidgetKit supplies the background and deep link. The offline renderer
+/// exercises this same content at both families' content bounds.
+struct UsageWidgetContent: View {
+    let entry: AIUsageEntry
+    let medium: Bool
+
+    private func header(_ captured: Date?) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "brain").foregroundStyle(Color.usageTeal).accessibilityHidden(true)
+            Text("Ollama").fontWeight(.semibold)
+            Spacer(minLength: 2)
+            if let captured {
+                HStack(spacing: 3) {
+                    Image(systemName: "clock").accessibilityHidden(true)
+                    Text(captured, style: .time).monospacedDigit()
+                }
+                .foregroundStyle(Color.primary.opacity(0.68))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Snapshot taken at \(captured.formatted())")
+            }
+        }.font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.85)
+    }
+
+    private func metric(_ label: String, _ reading: String) -> some View {
+        HStack(spacing: 3) {
+            Text(label).foregroundStyle(Color.primary.opacity(0.68))
+            Spacer(minLength: 0)
+            Text(reading).fontWeight(.medium).monospacedDigit()
+        }
+        .font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.85)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func details(_ data: UsageSummary) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(data.speed?.label ?? "Throughput").font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.68))
+            Text(data.speed?.reading ?? "—")
+                .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 1)
+            metric("Mac CPU", data.cpu)
+            metric("RAM est.", data.ram)
+            metric("Mac uplift est.", data.uplift).accessibilityHint("Estimated extra Mac power above idle")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let snapshot = entry.snapshot, snapshot.isFresh(at: entry.date) {
+                let data = snapshot.summary
+                header(snapshot.capturedAt)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(data.model).font(.system(size: 16, weight: .semibold))
+                            .lineLimit(1).truncationMode(.middle)
+                        UsageStatus(activity: data.activity, compact: true)
+                        Spacer(minLength: 2)
+                        TokenReadings(summary: data, size: 18)
+                        Spacer(minLength: 2)
+                        Text(data.compactCoverage)
+                            .accessibilityLabel(data.coverage)
+                            .font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.68))
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    if medium {
+                        Divider()
+                        details(data).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            } else {
+                header(nil)
+                Spacer(minLength: 0)
+                Text("No current snapshot").font(.system(size: 16, weight: .semibold))
+                Text("Open AI Brain Visualiser").font(.system(size: 12)).foregroundStyle(Color.primary.opacity(0.68))
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .privacySensitive()
+    }
+}
+
+#if !USAGE_PREVIEW
 @main
 struct AIUsageDesktopWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind:"AIUsageDesktopWidget.v1",provider:AIUsageProvider()) { entry in
             AIUsageWidgetView(entry:entry)
         }
+        .contentMarginsDisabled()
         .configurationDisplayName("Local AI usage")
         .description("A recent local usage snapshot. Open the app for live monitoring.")
         .supportedFamilies([.systemSmall,.systemMedium])
     }
 }
+#endif

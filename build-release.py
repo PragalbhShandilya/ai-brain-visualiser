@@ -31,7 +31,10 @@ RUNTIME_ASSETS=[
      "6ad47cac88184b0b23167ac7554c3a11f73f455c0df8420f4c32ec18a992759a",53332445),
 ]
 BASE="https://github.com/astral-sh/python-build-standalone/releases/download/20261215/"
-SOURCE_FILES=("Observatory.swift","MenuBarMonitor.swift","gemma-monitor.py","local_inventory.py","routed_usage.py","device_resources.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")
+SWIFT_HELPERS=("MenuBarMonitor.swift","UsageSummary.swift")
+RESOURCE_FILES=("gemma-monitor.py","local_inventory.py","routed_usage.py","device_resources.py","index.html","AppIcon.icns","AppIcon.png","LICENSE")
+SOURCE_FILES=("Observatory.swift",)+SWIFT_HELPERS+RESOURCE_FILES
+
 def sha(path):
     digest=hashlib.sha256()
     with path.open("rb") as fp:
@@ -107,8 +110,8 @@ def main():
         macos=app/"Contents/MacOS";res=app/"Contents/Resources";macos.mkdir(parents=True);res.mkdir()
         env={**os.environ,"MACOSX_DEPLOYMENT_TARGET":"14.0"}
         shutil.copy2(ROOT/"Observatory.swift",stage/"main.swift")
-        run("/usr/bin/xcrun","swiftc","-target","arm64-apple-macos14.0","-O",str(stage/"main.swift"),str(ROOT/"MenuBarMonitor.swift"),"-framework","AppKit","-framework","WebKit","-o",str(macos/"Observatory"),env=env)
-        for name in SOURCE_FILES[2:]:shutil.copy2(ROOT/name,res/name)
+        run("/usr/bin/xcrun","swiftc","-target","arm64-apple-macos14.0","-O",str(stage/"main.swift"),*(str(ROOT/name) for name in SWIFT_HELPERS),"-framework","AppKit","-framework","WebKit","-o",str(macos/"Observatory"),env=env)
+        for name in RESOURCE_FILES:shutil.copy2(ROOT/name,res/name)
         runtime_root=res/"runtime";runtime_root.mkdir()
         with tarfile.open(runtime,"r:gz") as archive:archive.extractall(runtime_root,filter="data")
         python=runtime_root/"python/bin/python3"

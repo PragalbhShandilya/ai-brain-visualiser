@@ -53,10 +53,13 @@ swift test_four_views.swift
 "$PYTHON" -B test_private_builder_cache.py
 D="$(mktemp -d)"
 trap 'rm -rf -- "$D"' EXIT
-swiftc MenuBarMonitor.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"
+swiftc MenuBarMonitor.swift UsageSummary.swift TestMenuBarMonitor.swift -framework AppKit -o "$D/menu-test"
 "$D/menu-test"
-swiftc MenuBarMonitor.swift test_accuracy_menu.swift -framework AppKit -o "$D/menu-accuracy"
+swiftc MenuBarMonitor.swift UsageSummary.swift test_accuracy_menu.swift -framework AppKit -o "$D/menu-accuracy"
 "$D/menu-accuracy"
-swiftc MenuBarMonitor.swift test_redirect.swift -framework AppKit -o "$D/redirect-test"
+swiftc MenuBarMonitor.swift UsageSummary.swift test_redirect.swift -framework AppKit -o "$D/redirect-test"
 "$PYTHON" -B test_redirect.py "$D/redirect-test"
-swiftc -typecheck prototypes/WidgetKit/UsageWidgetShared.swift prototypes/WidgetKit/UsageDesktopWidget.swift
+swiftc -application-extension -typecheck UsageSummary.swift prototypes/WidgetKit/UsageWidgetShared.swift prototypes/WidgetKit/UsageDesktopWidget.swift
+swiftc UsageSummary.swift prototypes/WidgetKit/UsageWidgetShared.swift ci/TestUsageWidget.swift -o "$D/widget-test"
+"$D/widget-test"
+bash ci/render-usage.sh "$D/previews"
