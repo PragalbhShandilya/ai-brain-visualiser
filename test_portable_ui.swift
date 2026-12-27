@@ -21,7 +21,21 @@ final class Gate:NSObject,WKNavigationDelegate {
         const check=(v,m)=>{if(!v)throw Error(m)};
         const win=portableHost==='windows',mac=portableHost==='macos';
         check(portableUI&&el('portableNotice').hidden===false&&el('portablePause').hidden===false,'preview controls missing');
-        if(mac){check(new URLSearchParams(location.search).get('view')==='compact'&&compactMode&&visualPaused&&frameHandle===null,'direct compact URL failed');setCompact(false,false);}
+        check(!el('portableHelp').hidden&&el('setupActions').hidden,'Help missing or native links visible before provider state');
+        check(mac?!el('portableTutorial').open:el('portableTutorial').open,'first-run tutorial or direct compact opt-out');
+        if(!mac){check(document.activeElement===el('tutorialSetup'),'tutorial initial focus');el('tutorialDone').click();check(!el('portableTutorial').open&&localStorage.getItem(tutorialPreferenceKey)==='yes','dismiss preference not saved');}
+        if(mac){check(new URLSearchParams(location.search).get('view')==='compact'&&compactMode&&visualPaused&&frameHandle===null,'direct compact URL failed');}
+        else setCompact(true,false);
+        el('portableHelp').click();check(el('portableTutorial').open,'Help replay unavailable in compact');
+        window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+        check(!el('portableTutorial').open&&compactMode,'Escape exited compact unexpectedly');
+        const beforeHelp=visualPaused;el('portableHelp').click();el('tutorialSetup').click();
+        check(!compactMode&&!el('portableTutorial').open&&!el('guidedSetup').hidden&&guidedSetupChoice===true,'Setup shortcut did not restore full dashboard');
+        check(beforeHelp===true&&!visualPaused,'Help shortcut left renderer paused');
+        el('guidedSetupToggle').click();
+        check(el('guidedSetup').hidden,'setup dismiss failed');
+        initPortableTutorial();check(!el('portableTutorial').open,'dismissal should survive initialization');
+        check(el('portableTutorial').textContent.includes('Live events are not tokens')&&el('portableTutorial').textContent.includes('not a desktop widget'),'tutorial scope missing');
         window.fetch=()=>new Promise(()=>{}); // no provider/network calls
         Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));
         const resource={age:1,cpu_percent:25,memory_total_bytes:8*1073741824,memory_used_bytes:win?3*1073741824:null,network_rx_bytes_s:win?null:1000,network_tx_bytes_s:win?null:2000};

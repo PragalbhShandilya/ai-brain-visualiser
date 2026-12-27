@@ -456,9 +456,29 @@ header[hidden]{display:none!important}
 #compactResourceScope,.compactFoot{font:400 10px/1.3 var(--compact-font);color:var(--compact-muted);margin:0;overflow-wrap:anywhere}
 .compactFoot{padding:0 5px}
 @media(max-width:320px){.compactPanel{padding:10px;gap:7px}.compactIcon{width:34px;height:34px;flex-basis:34px}.compactResources{gap:4px}.compactResource strong{font-size:12px}}
+
+/* Optional, browser-local onboarding; never used by the native desktop app. */
+#portableHelp[hidden],#portableTutorial:not([open]){display:none!important}
+#portableTutorial{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:20px;border:1px solid #45474b;border-radius:16px;background:#1d1f23;color:#f0f0f0;font:13px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 12px 48px #0008}
+#portableTutorial::backdrop{background:#0009}
+#portableTutorial h2{font:650 19px/1.25 system-ui,sans-serif;margin:0 0 4px;letter-spacing:0}
+#portableTutorial ol{padding-left:23px;margin:12px 0;display:grid;gap:10px}
+#portableTutorial li strong{display:block;color:#92bdff}
+#portableTutorial p{margin:0;color:#bfc3c8}
+#portableTutorial .tutorialActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+#portableTutorial button{font:600 12px/1.3 system-ui,sans-serif;padding:7px 12px;border:1px solid #52565b;border-radius:7px;min-height:32px;background:#303238;color:#f0f0f0}
+#portableTutorial #tutorialSetup{color:#111;background:#5ee3cc;border-color:#5ee3cc}
+#portableTutorial button:focus-visible,#portableHelp:focus-visible{outline:2px solid #92bdff;outline-offset:2px}
+:root[data-ui-mode=portable][data-compact=on] #portableHelp{font:600 11px/1.3 var(--compact-font);color:var(--compact-fg);border:1px solid var(--compact-border);background:var(--compact-surface);border-radius:7px;padding:4px 8px;min-height:25px}
+@media(prefers-color-scheme:light){
+ #portableTutorial{background:#f9fafb;color:#222;border-color:#d6d9dc}
+ #portableTutorial p{color:#52565a}#portableTutorial li strong{color:#2454ad}
+ #portableTutorial button{background:#fff;color:#222;border-color:#bcc2c8}
+ #portableTutorial #tutorialSetup{background:#00665c;color:white;border-color:#00665c}
+}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
-<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
+<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableHelp" type="button" hidden aria-haspopup="dialog" aria-controls="portableTutorial">Help</button><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
@@ -578,6 +598,17 @@ header[hidden]{display:none!important}
  <p class="compactFoot">— unavailable · Browser view, not a widget. Full dashboard: setup &amp; other runtimes.</p>
 </section>
 </main>
+<dialog id="portableTutorial" aria-labelledby="tutorialTitle">
+ <h2 id="tutorialTitle">Getting started</h2>
+ <p>Three steps to monitor an existing local model.</p>
+ <ol>
+  <li><strong>Connect</strong> Start your local runtime, choose a model in Setup, then use the optional client connection command. Send a normal prompt in that client.</li>
+  <li><strong>Read usage</strong> Live events are not tokens. Final reports provide input/output totals and last native prompt/output speeds. Waiting may include queue, loading and prompt evaluation. A dash means unavailable.</li>
+  <li><strong>Choose a view</strong> Drag or zoom the illustrative brain (not neural activations). Compact view shows numbers without animation; it is a browser view, not a desktop widget.</li>
+ </ol>
+ <p>No automatic downloads or prompt storage. Keep the launcher terminal open; Ctrl+C stops it.</p>
+ <div class="tutorialActions"><button id="tutorialDone" type="button">Skip</button><button id="tutorialSetup" type="button" autofocus>Open setup</button></div>
+</dialog>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
@@ -2841,10 +2872,45 @@ function trimPortableCopy(){
  };
  for(const [id,value] of Object.entries(copy))set(id,value);
 }
+const tutorialPreferenceKey="visualiserPortableTutorialDismissedV1";
+let tutorialInvoker=null,tutorialInitialized=false;
+function openPortableTutorial(){
+ if(!portableUI||secondaryWindow)return;
+ const dialog=el("portableTutorial");
+ if(dialog.open||typeof dialog.showModal!=="function")return;
+ tutorialInvoker=document.activeElement;
+ dialog.showModal();el("tutorialSetup").focus();
+}
+function closePortableTutorial(openSetup=false){
+ const dialog=el("portableTutorial");if(!dialog.open)return;
+ try{localStorage.setItem(tutorialPreferenceKey,"yes")}catch(e){}
+ dialog.close();
+ if(openSetup){
+  setCompact(false);setFullScreen(false,false);guidedSetupChoice=true;showGuidedSetup(true);focusSetupControl("guidedSetupToggle");
+ }else if(tutorialInvoker&&tutorialInvoker!==document.body){tutorialInvoker.focus?.();}
+ else el("portableHelp").focus();
+ tutorialInvoker=null;
+}
+function initPortableTutorial(){
+ if(!portableUI||secondaryWindow||tutorialInitialized||typeof el("portableTutorial").showModal!=="function")return;
+ tutorialInitialized=true;
+ const dialog=el("portableTutorial");
+ el("portableHelp").hidden=false;
+ el("portableHelp").addEventListener("click",openPortableTutorial);
+ el("tutorialDone").addEventListener("click",()=>closePortableTutorial(false));
+ el("tutorialSetup").addEventListener("click",()=>closePortableTutorial(true));
+ dialog.addEventListener("cancel",event=>{event.preventDefault();closePortableTutorial(false);});
+ // Consume Escape before existing visualiser/compact shortcuts.
+ window.addEventListener("keydown",event=>{
+  if(dialog.open&&event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();closePortableTutorial(false);}
+ },true);
+ let dismissed=false;try{dismissed=localStorage.getItem(tutorialPreferenceKey)==="yes"}catch(e){}
+ if(!dismissed&&!compactMode)openPortableTutorial();
+}
 if(portableUI){
  trimPortableCopy();
  // Browser visibility/focus, separate from native WKWebView callbacks.
- el("portableNotice").hidden=false;
+ el("portableNotice").hidden=false;el("setupActions").hidden=true;
  const browserPause=document.createElement("button");
  browserPause.id="portablePause";browserPause.type="button";browserPause.textContent="Pause";
  browserPause.setAttribute("aria-pressed","false");browserPause.setAttribute("aria-label","Pause or resume visualisation");
@@ -2862,6 +2928,7 @@ if(portableUI){
  compactToggle.addEventListener("click",()=>setCompact(!compactMode));
  window.addEventListener("keydown",event=>{if(event.key==="Escape"&&compactMode){event.preventDefault();setCompact(false);compactToggle.focus();}});
  if(new URLSearchParams(location.search).get("view")==="compact")setCompact(true,false);
+ initPortableTutorial();
 }
 tick();
 </script></body></html>
