@@ -3,6 +3,8 @@ import http.client
 import importlib.util
 import json
 import threading
+import socket
+import time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 spec=importlib.util.spec_from_file_location("monitor","gemma-monitor.py")
@@ -41,6 +43,7 @@ for items in [
     assert observed(True,items)==(False,None,None),items
 assert observed(True,[packet(finish),packet(None,usage),b"[DONE]"],False)==(False,None,None)
 
+entered=threading.Event();released=threading.Event()
 calls=[];mode="buffered";loaded=True;remote=False;native_key="local/model";native_format="gguf"
 class Fixture(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
@@ -68,6 +71,11 @@ class Fixture(BaseHTTPRequestHandler):
         elif mode=="late":self.send(sse(packet(finish),packet(None,usage),b"[DONE]",packet(interim)),"text/event-stream")
         elif mode=="short-body":
             data=raw(packet(buffered,usage));self.send(data,claimed_length=len(data)+10)
+        elif mode=="blocked":
+            entered.set();self.connection.settimeout(3)
+            try:
+                if self.connection.recv(1)==b"":released.set()
+            except OSError:pass
         elif mode=="redirect":
             self.send_response(302);self.send_header("Location","http://127.0.0.1:1/remote");self.send_header("Content-Length","0");self.end_headers()
 
@@ -112,9 +120,21 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as fixture,m.Server(0,65534,he
         mode=failure
         code,_=chat(stream_data if failure in ("truncated","late","sse-error") else data)
         assert code==(302 if failure=="redirect" else 200)
+    # Real downstream close while the upstream waits for a response: no
+    # final usage may be committed; stop/change cannot race an active route.
+    mode="blocked"
+    client=http.client.HTTPConnection("127.0.0.1",monitor.server_port,timeout=5)
+    client.request("POST","/lmstudio/v1/chat/completions",body=raw(data),headers={"Content-Type":"application/json"})
+    assert entered.wait(2)
+    assert state()["external_route"]["usage"]["active"]==1
+    assert control({"enabled":False})[0]==409
+    client.sock.shutdown(socket.SHUT_RDWR);client.close()
+    assert released.wait(2),"blocked local upstream did not release on disconnect"
+    deadline=time.monotonic()+2
+    while state()["external_route"]["usage"]["active"] and time.monotonic()<deadline:time.sleep(.025)
     result=state()
     ext=result["external_route"]
-    assert ext["enabled"] and ext["usage"]==dict(started=8,active=0,completed=3,failed=5,missing=1,input=0,output=14,input_reports=2,output_reports=2),ext
+    assert ext["enabled"] and ext["usage"]==dict(started=9,active=0,completed=3,failed=6,missing=1,input=0,output=14,input_reports=2,output_reports=2),ext
     assert result["requests"]==0 and result["total_input"]==result["total_output"]==0
     assert "SYNTHETIC_" not in json.dumps(result) and MODEL not in json.dumps(ext["usage"]) and upstream not in json.dumps(ext["usage"])
     assert ext["target"]=={"origin":upstream,"model":MODEL}

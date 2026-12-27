@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.28 — explicit runtime usage, session charts and windowless menu monitoring
+
+- Experimental LM Studio compatible single-choice text-chat route, explicitly configured by the user for a trusted local-only server with LM Link and JIT loading disabled. Exact loaded instance, native model key/format and compatible inventory rechecked before every request; no automatic startup/loading, settings edits, credentials, tools or redirects. Valid terminal API reports only, with unknown/zero/failed coverage, separate aggregate. External locality cannot be independently verified; MLX-LM remains discovery-only because advertised cached IDs do not guarantee preloaded/offline execution.
+- Optional primary-window memory-only session charts for selected Ollama report totals/coverage, completion rates, whole-Mac RAM, estimated Ollama energy over valid covered adjacent intervals; optional llama.cpp server charts separate. Bounded 120 five-second samples, gaps for unavailable metrics, no extra polling, animation loops or disk history. LM Studio aggregate is separate, not charted.
+- Optional menu-bar monitor setting to keep the app-owned monitor alive after closing the last window, disabled by default and session-only; no hidden visualiser window, separate daemon or login item. Reopen creates a primary window; disabling monitoring or choosing Quit when windowless stops the app-owned child. Menu stats remain Ollama-scoped; device figures remain whole Mac.
+
 ## 3.0.0 beta.27 — runtime inventory and rendering efficiency
 
 - Dedicated read-only MLX-LM advertised model discovery and allowlisted LM Studio native model format/type, reported size, maximum context and loaded configured-context range/coverage. Generation, exact usage and execution locality stay unknown; no external model routing, startup, scan or log access.

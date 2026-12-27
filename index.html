@@ -371,6 +371,21 @@ header[hidden]{display:none!important}
 :root[data-brain-source="llamacpp"] .coreTop{justify-content:space-between}
 #llamaVisualSource{margin-top:7px;width:100%}
 #llamaVisualSource[aria-pressed=true]{border-color:var(--accent)}
+/* Optional, local-only numeric session charts. No polling or animation of their own. */
+#usageChartsToggle{width:100%;min-height:var(--control-height);margin:0}
+#sessionCharts[hidden],#llamaSessionCharts[hidden],#usageChartsToggle[hidden]{display:none!important}
+.sessionChart{min-width:0;border:1px solid var(--ui-border);padding:7px;background:#07121d}
+.sessionChart .chartHeading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;color:#81a9bf;font:600 10px/1.35 var(--ui-font)}
+.sessionChart .chartValue{color:#d9f5ff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sessionChart svg{display:block;width:100%;height:53px;margin:4px 0;overflow:hidden}
+.sessionChart .chartGrid{stroke:#1e3b4d;stroke-width:.7;fill:none}
+.sessionChart .chartLine{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sessionChart .chartLine2{stroke:#a2c9ee;stroke-dasharray:3 2}
+.sessionChart .chartLegend{font:10px/1.25 var(--ui-font);color:#81a9bf;overflow-wrap:anywhere}
+.sessionChart .chartScale{display:block;text-align:right;color:#81a9bf;font:9px/1.2 var(--ui-font)}
+.sessionChart .chartLegend i{display:inline-block;width:9px;border-top:2px solid var(--accent);vertical-align:middle;margin-right:3px}
+.sessionChart .chartLegend i.alt{border-top:2px dashed #a2c9ee;margin-left:7px}
+#llamaSessionCharts{display:flex;flex-direction:column;gap:8px}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
 <div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
@@ -395,6 +410,11 @@ header[hidden]{display:none!important}
 </div>
 <div class="activityTimeline" style="grid-column:1/-1"><div class="timelineTitle" id="timelineSourceHeading">Observed activity · 8 s</div><div id="activityStrip" role="img" aria-label="No recent observed activity"></div><div class="timelineLegend"><span><i class="streamKey"></i>Stream progress</span><span><i></i>Runner only</span><span>Not token counts</span></div></div>
 
+<button id="usageChartsToggle" type="button" aria-controls="sessionCharts" aria-expanded="false">Session charts</button>
+<section class="detailSection" id="sessionCharts" aria-label="Local usage charts" hidden>
+<h3 class="sectionTitle">Session charts</h3><p class="smallNote">Ollama and optional llama.cpp · up to 10 min · 5 s samples · gaps unavailable. Memory only.</p>
+<h4 class="sectionLabel">Ollama · selected model</h4><div class="sessionChart"><div class="chartHeading"><span>Reported token totals</span><span class="chartValue" id="historyTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyTokensPlot" aria-label="Reported token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyTokensLine" class="chartLine"/><path id="historyTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyTokensScale">—</span><div class="chartLegend"><i></i>Input <i class="alt"></i>Output · API reports only<span id="historyTokenCoverage"></span></div></div><div class="sessionChart"><div class="chartHeading"><span>Completion rates · tok/s</span><span class="chartValue" id="historySpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historySpeedPlot" aria-label="Completion rates · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historySpeedLine" class="chartLine"/><path id="historySpeedAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historySpeedScale">—</span><div class="chartLegend"><i></i>Native eval <i class="alt"></i>Wall average · includes queue and prompt</div></div><div class="sessionChart"><div class="chartHeading"><span>Mac RAM est. · GiB</span><span class="chartValue" id="historyRAMValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyRAMPlot" aria-label="Mac RAM est. · GiB: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyRAMLine" class="chartLine"/></svg><span class="chartScale" id="historyRAMScale">—</span><div class="chartLegend">Whole device · active + wired + compressor</div></div><div class="sessionChart"><div class="chartHeading"><span>Est. Ollama uplift · Wh</span><span class="chartValue" id="historyEnergyValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyEnergyPlot" aria-label="Est. Ollama uplift · Wh: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyEnergyLine" class="chartLine"/></svg><span class="chartScale" id="historyEnergyScale">—</span><div class="chartLegend">Incremental device draw above idle; other workloads may contribute.</div></div><p class="smallNote" id="historyCoverage">Energy unavailable · no valid covered interval.</p>
+<section id="llamaSessionCharts" hidden aria-label="llama.cpp server charts"><h4 class="sectionLabel">llama.cpp · server aggregate</h4><div class="sessionChart"><div class="chartHeading"><span>Processed token totals</span><span class="chartValue" id="historyLlamaTokensValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaTokensPlot" aria-label="Processed token totals: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaTokensLine" class="chartLine"/><path id="historyLlamaTokensAlt" class="chartLine chartLine2"/></svg><span class="chartScale" id="historyLlamaTokensScale">—</span><div class="chartLegend"><i></i>Input excl. cached <i class="alt"></i>Output · since fresh baseline</div></div><div class="sessionChart"><div class="chartHeading"><span>Server avg · tok/s</span><span class="chartValue" id="historyLlamaSpeedValue">—</span></div><svg viewBox="0 0 260 54" preserveAspectRatio="none" role="img" id="historyLlamaSpeedPlot" aria-label="Server avg · tok/s: no observations"><path class="chartGrid" d="M2 2H258 M2 27H258 M2 52H258"/><path id="historyLlamaSpeedLine" class="chartLine"/></svg><span class="chartScale" id="historyLlamaSpeedScale">—</span><div class="chartLegend">Server-reported aggregate, not per-model</div></div></section></section>
 <section class="detailSection" id="resourceDetails" aria-labelledby="resourceDetailsTitle"><h3 id="resourceDetailsTitle" class="sectionTitle">Mac resources</h3><div class="metrics mini">
 <div class="metric"><label>Mac CPU</label><strong id="deviceCPU">—</strong><small>All cores</small></div>
 <div class="metric"><label>Mac RAM est.</label><strong id="deviceRAM">—</strong><small>Active + wired + compressor</small></div>
@@ -418,7 +438,7 @@ header[hidden]{display:none!important}
  <ul class="inventoryList" id="inventoryResults"></ul>
  <section id="externalRouting" aria-label="Optional LM Studio token routing">
  <div class="sectionLabel">LM Studio · opt-in token counts</div>
- <p class="smallNote">Configure a trusted local-only server yourself. Disable LM Link and JIT loading in LM Studio before enabling. We cannot verify external server settings or prevent remote execution if you misconfigure it.</p>
+ <p class="smallNote">Use an already-running local-only server and preloaded model. Disable LM Link and JIT loading in LM Studio before enabling. The app never downloads or loads models. We cannot verify external server settings or prevent remote execution if you misconfigure it.</p>
  <label for="externalOrigin">Fixed trusted LM Studio origin</label><input id="externalOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <label for="externalModel">Exact loaded instance identifier</label><input id="externalModel" type="text" autocomplete="off" spellcheck="false">
  <label><input id="externalLocalOnly" type="checkbox"> I confirm this server is local-only, with LM Link and JIT loading disabled.</label>
@@ -571,7 +591,7 @@ function setRenderPaused(paused){
 }
 function setRenderVisibility(visible){
  visible=!!visible;if(visible===renderVisible)return;
- renderVisible=visible;lastFrame=0;lastVSync=0;vsyncHistory=[];framesSinceRate=0;nativeRefresh=60;renderCost=0;heavyFrames=0;refreshBackoff=0;
+ renderVisible=visible;historyBreak();lastFrame=0;lastVSync=0;vsyncHistory=[];framesSinceRate=0;nativeRefresh=60;renderCost=0;heavyFrames=0;refreshBackoff=0;
  if(!visible){
    clearAmbient();
    if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
@@ -1722,6 +1742,142 @@ function renderPower(power){
  }
 }
 const secondaryWindow=/(?:^|[?&])view=secondary(?:&|$)/.test(String(location.search||""));
+// Only bounded numeric observations are retained. No prompts, responses,
+// model names, request identifiers, endpoints, persistence or extra polls.
+const historyBucketMs=5000,historyLimit=120;
+const historyOllama=[],historyLlama=[];
+let historyEpoch=null,historyInstance=null,historyFinished=null,historyCounts=null;
+let historyEnergyWh=0,historyEnergyMs=0,historyPowerPrevious=null;
+let historyGap=true,historyLlamaGap=true,historyPaintBucket=-Infinity,historyLlamaPaintBucket=-Infinity;
+const historyNumber=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x:null;
+function historyResetOllama(){
+ historyOllama.length=0;historyFinished=null;historyCounts=null;
+ historyEnergyWh=historyEnergyMs=0;historyPowerPrevious=null;historyGap=true;historyPaintBucket=-Infinity;
+}
+function historyResetLlama(){historyLlama.length=0;historyLlamaGap=true;historyPaintBucket=historyLlamaPaintBucket=-Infinity;}
+function historyBreak(){
+ historyGap=historyLlamaGap=true;historyPowerPrevious=null;
+ historyPaintBucket=-Infinity;
+}
+function historyPoint(points,now,gap){
+ const bucket=Math.floor(now/historyBucketMs);
+ let row=points[points.length-1];
+ if(!row||bucket!==row.bucket){
+  row={bucket,gap:!!gap};points.push(row);
+  while(points.length>historyLimit||points[0].bucket<bucket-historyLimit+1)points.shift();
+ }else if(gap)row.gap=true;
+ return row;
+}
+// Each estimate comes from the same verified isolated-inference power sample
+// and device sensor. Integrate only adjacent distinct fresh samples, never
+// through a gap, hidden interval, changed request or power source.
+function historyObserveEnergy(s,now){
+ const a=s.ai_power,p=s.power,watts=historyNumber(a?.watts),age=historyNumber(p?.age);
+ const valid=s.connected===true&&s.model_ready===true&&s.identity_verified===true&&s.active.length===1&&
+  s.active[0]?.model_match===true&&historyNumber(s.active[0]?.progress_age)!==null&&s.active[0].progress_age<=5&&
+  watts!==null&&watts>0&&age!==null&&age<=4.5&&p?.charging===false&&a?.source===p?.source&&
+  (p.source==="adapter_input"||p.source==="battery_draw")&&historyNumber(p.watts)!==null&&p.watts>0&&
+  historyNumber(a.baseline_watts)!==null&&a.baseline_watts>0&&historyNumber(a.baseline_samples)>=6&&historyNumber(a.active_samples)>=3&&
+  Number.isSafeInteger(s.requests)&&Number.isSafeInteger(s.finished)&&Number.isSafeInteger(s.failed);
+ if(!valid){historyPowerPrevious=null;return null;}
+ const stamp=now-age*1000,prev=historyPowerPrevious;
+ const same=prev&&prev.source===a.source&&prev.requests===s.requests&&prev.finished===s.finished&&prev.failed===s.failed&&
+  prev.baseline===a.baseline_watts&&now>=prev.seen&&now-prev.seen<=2000;
+ if(!same){historyPowerPrevious={stamp,seen:now,watts,source:a.source,requests:s.requests,finished:s.finished,failed:s.failed,baseline:a.baseline_watts};return null;}
+ const dt=stamp-prev.stamp;
+ // Repeated observations of the same 3s backend sample are not new readings.
+ if(Math.abs(dt)<1000){prev.seen=now;return prev.covered?historyEnergyWh:null;}
+ historyPowerPrevious={stamp,seen:now,watts,source:a.source,requests:s.requests,finished:s.finished,failed:s.failed,baseline:a.baseline_watts};
+ if(dt<1000||dt>4500)return null;
+ historyEnergyWh+=(prev.watts+watts)*.5*dt/3600000;
+ historyEnergyMs+=dt;historyPowerPrevious.covered=true;return historyEnergyWh;
+}
+function historyObserveOllama(s,now){
+ if(secondaryWindow||!renderVisible)return;
+ if(selectionChanging||s.version!=="gemma-native-1"||s.provider!=="ollama"||!s.instance_id||!Number.isSafeInteger(s.selection_epoch)){historyBreak();return;}
+ if(historyInstance!==s.instance_id||historyEpoch!==s.selection_epoch){historyResetOllama();historyInstance=s.instance_id;historyEpoch=s.selection_epoch;}
+ const ok=s.connected===true&&s.model_ready===true&&s.identity_verified===true;
+ const finished=requestCount(s.finished);
+ const input=ok&&requestCount(s.input_reports)>0?requestCount(s.total_input):null;
+ const output=ok&&requestCount(s.output_reports)>0?requestCount(s.total_output):null;
+ if(historyCounts&&((input!==null&&historyCounts.input!==null&&input<historyCounts.input)||(output!==null&&historyCounts.output!==null&&output<historyCounts.output)||(finished!==null&&historyFinished!==null&&finished<historyFinished)))historyResetOllama();
+ const point=historyPoint(historyOllama,now,historyGap||!ok);historyGap=!ok;
+ point.input=input;point.output=output;point.finished=ok?finished:null;
+ point.inputReports=ok?requestCount(s.input_reports):null;point.outputReports=ok?requestCount(s.output_reports):null;
+ if(!ok){point.native=null;point.wall=null;}
+ if(ok&&historyFinished!==null&&finished!==null&&finished>historyFinished){
+  const completed=s.recent.find(row=>row.status==="complete"&&row.model_match===true);
+  const rate=completedRate(completed);
+  if(rate.value!==null){if(rate.note==="Native eval rate")point.native=rate.value;else point.wall=rate.value;}
+ }
+ if(ok&&finished!==null)historyFinished=finished;
+ if(ok)historyCounts={input,output};
+ const resources=s.resources,age=historyNumber(resources?.age),used=historyNumber(resources?.memory_used_bytes),total=historyNumber(resources?.memory_total_bytes);
+ point.ram=age!==null&&age<=9&&used!==null&&total!==null&&total>0&&used<=total?used/1073741824:null;
+ point.energy=historyObserveEnergy(s,now);
+ historyPaint(now);
+}
+function historyObserveLlama(row,now,baselineOnly){
+ if(secondaryWindow||!renderVisible)return;
+ if(baselineOnly)historyResetLlama();
+ const point=historyPoint(historyLlama,now,historyLlamaGap||baselineOnly);historyLlamaGap=false;
+ point.input=baselineOnly?null:requestCount(row.processed_input-llamaBaseline.input);
+ point.output=baselineOnly?null:requestCount(row.processed_output-llamaBaseline.output);
+ point.speed=historyNumber(row.output_tokens_per_second);
+ if(point.bucket!==historyLlamaPaintBucket){historyLlamaPaintBucket=point.bucket;historyPaint(now,true);}
+}
+function historyPath(points,key,start,end,max){
+ let d="",previous=null;
+ for(const point of points){
+  if(point.bucket<start||point.bucket>end)continue;
+  const v=historyNumber(point[key]);
+  if(v===null){previous=null;continue;}
+  const x=2+256*(point.bucket-start)/Math.max(1,end-start),y=52-50*v/max;
+  const xy=x.toFixed(2)+" "+y.toFixed(2);
+  // A point after a gap starts a new stroke, with a tiny visible cap.
+  if(previous!==null&&point.bucket===previous+1&&!point.gap)d+="L"+xy;
+  else d+="M"+xy+"l.1 0";
+  previous=point.bucket;
+ }
+ return d;
+}
+function historyChart(id,points,keys,end,formatter,labels,minScale=1){
+ const eligible=points.filter(p=>p.bucket>=end-historyLimit+1&&p.bucket<=end);
+ const start=Math.max(end-historyLimit+1,Math.min(end-5,eligible[0]?.bucket??end));
+ let max=minScale;for(const point of eligible)for(const key of keys){const v=historyNumber(point[key]);if(v!==null)max=Math.max(max,v);}
+ el(id+"Line").setAttribute("d",historyPath(eligible,keys[0],start,end,max));
+ if(keys.length>1)el(id+"Alt").setAttribute("d",historyPath(eligible,keys[1],start,end,max));
+ const last=eligible[eligible.length-1],values=keys.map(key=>last?.bucket===end?historyNumber(last[key]):null);
+ const value=values.map(v=>v===null?"—":formatter(v)).join(" / ");
+ set(id+"Value",value);set(id+"Scale","0–"+formatter(max));
+ el(id+"Plot").setAttribute("aria-label",labels.map((label,i)=>label+": "+(values[i]===null?"unavailable":formatter(values[i]))).join(", ")+". Scale 0 to "+formatter(max)+".");
+}
+function historyPaint(now,force=false){
+ if(secondaryWindow||!renderVisible||fullScreen||el("sessionCharts").hidden)return;
+ const end=Math.floor(now/historyBucketMs);
+ if(!force&&end===historyPaintBucket)return;
+ historyPaintBucket=end;
+ const int=v=>v.toLocaleString(),dec=v=>v.toFixed(1),energy=v=>v.toFixed(4);
+ historyChart("historyTokens",historyOllama,["input","output"],end,int,["Reported input tokens","Reported output tokens"]);
+ const tokenRow=historyOllama[historyOllama.length-1];
+ set("historyTokenCoverage",tokenRow?.bucket===end&&tokenRow.finished!==null&&tokenRow.inputReports!==null&&tokenRow.outputReports!==null?" · "+tokenRow.inputReports+"/"+tokenRow.finished+" in, "+tokenRow.outputReports+"/"+tokenRow.finished+" out reports":"");
+ historyChart("historySpeed",historyOllama,["native","wall"],end,dec,["Native evaluation tokens per second","Wall average tokens per second"]);
+ historyChart("historyRAM",historyOllama,["ram"],end,dec,["Mac estimated used RAM GiB"]);
+ historyChart("historyEnergy",historyOllama,["energy"],end,energy,["Estimated covered incremental energy Wh"],.001);
+ set("historyCoverage",historyEnergyMs>0?"≈ "+energy(historyEnergyWh)+" Wh since chart start · "+(historyEnergyMs/1000).toFixed(1)+" s covered.":"Energy unavailable · no valid covered interval.");
+ el("llamaSessionCharts").hidden=!llamaTracking;
+ if(llamaTracking){
+  historyChart("historyLlamaTokens",historyLlama,["input","output"],end,int,["llama.cpp processed input excluding cached","llama.cpp processed output"]);
+  historyChart("historyLlamaSpeed",historyLlama,["speed"],end,dec,["llama.cpp server average tokens per second"]);
+ }
+}
+el("usageChartsToggle").hidden=secondaryWindow;
+el("usageChartsToggle").addEventListener("click",()=>{
+ if(secondaryWindow)return;
+ const panel=el("sessionCharts"),open=panel.hidden;panel.hidden=!open;
+ el("usageChartsToggle").setAttribute("aria-expanded",String(open));set("usageChartsToggle",open?"Hide session charts":"Session charts");
+ if(open)historyPaint(performance.now(),true);
+});
 let windowFocus="",focusRevision=0,focusOptionsSignature="";
 if(secondaryWindow){el("windowFocusSection").hidden=false;el("connectDetails").hidden=true;el("otherDiscovery").hidden=true;}
 el("requestFocus").addEventListener("change",event=>{
@@ -1909,11 +2065,13 @@ function setVisualSource(source){
  adjust();
 }
 el("llamaVisualSource").addEventListener("click",()=>setVisualSource(visualSource==="llamacpp"?"ollama":"llamacpp"));
-function resetLlamaValues(){clearLlamaVisual(renderVisible?"Unavailable":"Paused");llamaBaseline=null;llamaLast=null;for(const id of ["llamaIn","llamaOut","llamaRequests","llamaSpeed"])set(id,"—");}
+function resetLlamaValues(){clearLlamaVisual(renderVisible?"Unavailable":"Paused");llamaBaseline=null;llamaLast=null;historyLlamaGap=true;historyPaintBucket=historyLlamaPaintBucket=-Infinity;
+ if(!secondaryWindow&&renderVisible&&llamaTracking){const now=performance.now(),point=historyPoint(historyLlama,now,true);Object.assign(point,{input:null,output:null,speed:null});historyPaint(now,true);}
+ for(const id of ["llamaIn","llamaOut","llamaRequests","llamaSpeed"])set(id,"—");}
 function stopLlamaMetrics(){
  if(visualSource==="llamacpp")setVisualSource("ollama");
  llamaTracking=false;llamaOrigin="";clearTimeout(llamaTimer);llamaTimer=null;if(llamaController)llamaController.abort();llamaController=null;
- resetLlamaValues();el("llamaMetrics").hidden=true;
+ resetLlamaValues();historyResetLlama();el("llamaMetrics").hidden=true;el("llamaSessionCharts").hidden=true;
  el("inventoryQuery").textContent=el("inventoryKind").value==="llamacpp"?"Start metrics":"Discover models";
 }
 function projectLlamaMetrics(row,now){
@@ -1925,6 +2083,7 @@ function projectLlamaMetrics(row,now){
  set("llamaIn",baselineOnly?"—":(row.processed_input-llamaBaseline.input).toLocaleString());set("llamaOut",baselineOnly?"—":(row.processed_output-llamaBaseline.output).toLocaleString());
  set("llamaRequests",row.active_requests+" / "+row.queued_requests);
  set("llamaSpeed",Number.isFinite(row.output_tokens_per_second)&&row.output_tokens_per_second>=0?row.output_tokens_per_second.toFixed(1):"—");
+ historyObserveLlama(row,now,baselineOnly);
  observeLlamaVisual(row,now);
  return true;
 }
@@ -2090,6 +2249,7 @@ function render(s){
  const exportNow=performance.now();
  sessionExportOwnedAt=!secondaryWindow&&s.version==="gemma-native-1"&&s.provider==="ollama"&&typeof s.instance_id==="string"&&s.instance_id===ownInstance&&!!ownInstance?exportNow:-Infinity;
  sessionExportOllama=secondaryWindow||selectionChanging?null:projectSessionExportOllama(s,exportNow);
+ historyObserveOllama(s,exportNow);
  s=projectWindowFocus(s);
  set("scopeTotalLabel",(s.connected?"Reported tokens":"Last reported tokens")+" — "+(secondaryWindow&&windowFocus?"request":"session"));
  const runner=s.runner||{},autoActive=!!runner.active,matchingActive=s.active.filter(r=>r.model_match!==false);
@@ -2180,6 +2340,10 @@ function render(s){
  set("codexCmd",canRoute?"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model:"Optional per-client connection instructions appear here.");
 }
 function monitorDisconnected(){
+ historyBreak();
+ if(!secondaryWindow&&renderVisible){const now=performance.now(),point=historyPoint(historyOllama,now,true);
+  Object.assign(point,{input:null,output:null,finished:null,inputReports:null,outputReports:null,native:null,wall:null,ram:null,energy:null});historyPaint(now,true);}
+
  if(!secondaryWindow){externalConnected=false;
  for(const id of ["externalStart","externalStop","externalOrigin","externalModel","externalLocalOnly"])el(id).disabled=true;
  set("externalStatus","Monitor unavailable; route status unknown.");set("externalBase","Monitor unavailable · do not route.");

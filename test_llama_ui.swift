@@ -10,6 +10,10 @@ const values={};function set(k,v){values[k]=v}
 let otherDiscoveryEpoch=0,ownInstance='test',renderVisible=true,visualSource='ollama',llamaVisualSnapshot=null,llamaVisualPhase='Unavailable';
 function el(k){return {value:'llamacpp',addEventListener(){}}}
 function clearTimeout(t){};function pollLlamaMetrics(o,e){}
+// This extracted unit isolates counter projection; full chart hooks tested
+// independently in test_session_charts.swift and native WebKit.
+let secondaryWindow=true,historyLlamaGap=false,historyPaintBucket=0,historyLlamaPaintBucket=0;
+function historyObserveLlama(){};function historyResetLlama(){}
 """)
 js.evaluateScript(String(source[start..<end]))
 js.evaluateScript("""

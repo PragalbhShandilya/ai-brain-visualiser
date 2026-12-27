@@ -148,6 +148,19 @@ final class NoWidgetRedirects: NSObject, URLSessionTaskDelegate {
     }
 }
 
+/// Session-only opt-in; showing a status item alone never changes close-to-quit.
+struct WindowlessMenuBarPolicy {
+    private(set) var optedIn = false
+    mutating func toggle(monitorEnabled:Bool) {
+        guard monitorEnabled else {optedIn=false;return}
+        optedIn.toggle()
+    }
+    mutating func monitorDisabled() {optedIn=false}
+    func shouldKeepAlive(monitorEnabled:Bool,monitorReady:Bool,childRunning:Bool) -> Bool {
+        optedIn && monitorEnabled && monitorReady && childRunning
+    }
+}
+
 /// App-owned status item. Initializer does not show UI or start any polling.
 /// Invoke all public methods on the main thread.
 final class MenuBarMonitor: NSObject {
@@ -156,6 +169,8 @@ final class MenuBarMonitor: NSObject {
     private let instanceID: String
     private let openApp: () -> Void
     private let onDisable: () -> Void
+    private let onToggleWindowless: () -> Void
+    private let onQuit: () -> Void
     private let noRedirects = NoWidgetRedirects()
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -168,6 +183,8 @@ final class MenuBarMonitor: NSObject {
         return URLSession(configuration:configuration, delegate:noRedirects, delegateQueue:nil)
     }()
     private var item: NSStatusItem?
+    private var windowlessItem: NSMenuItem?
+    private var hideItem: NSMenuItem?
     private var timer: Timer?
     private var inFlight: URLSessionDataTask?
     private var pollEpoch = 0
@@ -177,7 +194,8 @@ final class MenuBarMonitor: NSObject {
         return item
     }
 
-    init?(origin: URL, instanceID: String, openApp: @escaping () -> Void, onDisable: @escaping () -> Void) {
+    init?(origin: URL, instanceID: String, openApp: @escaping () -> Void, onDisable: @escaping () -> Void,
+          onToggleWindowless: @escaping () -> Void = {}, onQuit: @escaping () -> Void = {}) {
         guard origin.scheme == "http", origin.host == "127.0.0.1", origin.port != nil,
               origin.user == nil, origin.password == nil, origin.query == nil, origin.fragment == nil,
               origin.path.isEmpty || origin.path == "/", !instanceID.isEmpty else { return nil }
@@ -185,6 +203,8 @@ final class MenuBarMonitor: NSObject {
         self.instanceID = instanceID
         self.openApp = openApp
         self.onDisable = onDisable
+        self.onToggleWindowless = onToggleWindowless
+        self.onQuit = onQuit
         super.init()
     }
     var isEnabled: Bool { item != nil }
@@ -201,9 +221,15 @@ final class MenuBarMonitor: NSObject {
         let open = NSMenuItem(title:"Open AI Brain Visualiser", action:#selector(openWindow), keyEquivalent:"")
         open.target = self; open.isEnabled = true
         menu.addItem(open)
+        let keep = NSMenuItem(title:"Keep Monitoring After Last Window Closes", action:#selector(toggleWindowless), keyEquivalent:"")
+        keep.target=self;keep.isEnabled=true;keep.state = .off
+        menu.addItem(keep);windowlessItem=keep
         let hide = NSMenuItem(title:"Hide Menu Bar Monitor", action:#selector(hideSelf), keyEquivalent:"")
         hide.target = self; hide.isEnabled = true
-        menu.addItem(hide)
+        menu.addItem(hide);hideItem=hide
+        menu.addItem(.separator())
+        let quit=NSMenuItem(title:"Quit AI Brain Visualiser", action:#selector(quitApp), keyEquivalent:"")
+        quit.target=self;quit.isEnabled=true;menu.addItem(quit)
         status.menu = menu
         present(.unavailable)
         let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }
@@ -218,10 +244,17 @@ final class MenuBarMonitor: NSObject {
         timer?.invalidate(); timer = nil
         inFlight?.cancel(); inFlight = nil
         if let item { NSStatusBar.system.removeStatusItem(item) }
-        item = nil
+        item = nil;windowlessItem=nil;hideItem=nil
     }
 
     func shutdown() { disable(); session.invalidateAndCancel() }
+
+    func updateWindowless(keep:Bool,hasWindows:Bool) {
+        windowlessItem?.state=keep ? .on:.off
+        // Remove the final way back to a closed app only with an accurate label.
+        hideItem?.title=hasWindows ? "Hide Menu Bar Monitor":"Hide Monitor and Quit"
+        windowlessItem?.title=hasWindows ? "Keep Monitoring After Last Window Closes":"Keep Monitoring Without Windows (Off Quits)"
+    }
 
     private func poll() {
         guard item != nil, inFlight == nil else { return }
@@ -254,4 +287,6 @@ final class MenuBarMonitor: NSObject {
     }
     @objc private func openWindow() { openApp() }
     @objc private func hideSelf() { disable(); onDisable() }
+    @objc private func toggleWindowless() { onToggleWindowless() }
+    @objc private func quitApp() { onQuit() }
 }

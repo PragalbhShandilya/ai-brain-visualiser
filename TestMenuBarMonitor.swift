@@ -59,6 +59,17 @@ struct TestMenuBarMonitor {
         precondition(malformed == nil)
         precondition(MenuBarMonitor(origin:URL(string:"https://example.com")!,instanceID:"x",openApp:{},onDisable:{}) == nil)
         precondition(MenuBarMonitor(origin:URL(string:"http://127.0.0.1:54321")!,instanceID:"x",openApp:{},onDisable:{}) != nil)
+        var policy=WindowlessMenuBarPolicy()
+        precondition(!policy.shouldKeepAlive(monitorEnabled:true,monitorReady:true,childRunning:true))
+        policy.toggle(monitorEnabled:false);precondition(!policy.optedIn)
+        policy.toggle(monitorEnabled:true);precondition(policy.optedIn)
+        precondition(policy.shouldKeepAlive(monitorEnabled:true,monitorReady:true,childRunning:true))
+        for flags in [(false,true,true),(true,false,true),(true,true,false)] {
+            precondition(!policy.shouldKeepAlive(monitorEnabled:flags.0,monitorReady:flags.1,childRunning:flags.2))
+        }
+        policy.monitorDisabled();precondition(!policy.optedIn)
+        policy.toggle(monitorEnabled:true);policy.toggle(monitorEnabled:true);precondition(!policy.optedIn)
+        print("PASS windowless policy: default quit, explicit session opt-in, alive owned monitor only, disable/opt-out terminates.")
         print("PASS: menu’s Ollama-only labels, concurrent fresh-stream selection, external aggregate isolation, metadata and safety cases; no UI shown or polling started")
     }
 }

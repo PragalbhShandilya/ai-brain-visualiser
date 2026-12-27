@@ -137,6 +137,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var stopping = false
     private var menuBarMonitor: MenuBarMonitor?
     private var menuBarToggle: NSMenuItem?
+    private var windowlessPolicy=WindowlessMenuBarPolicy()
     private let port:Int
     private let upstreamPort:Int
     private let smokeMode:Bool
@@ -302,8 +303,12 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             guard let self, !self.stopping else { return }
             self.focusExistingWindow()
         }, onDisable:{ [weak self] in
-            UserDefaults.standard.set(false, forKey:MenuBarMonitor.preferenceKey)
-            self?.syncMenuBarToggle()
+            self?.menuBarDisabled()
+        }, onToggleWindowless:{ [weak self] in
+            self?.toggleWindowlessMonitoring()
+        }, onQuit:{ [weak self] in
+            guard let self,!self.stopping else{return}
+            NSApp.terminate(nil)
         })
         menuBarToggle?.isEnabled = menuBarMonitor != nil
         if UserDefaults.standard.bool(forKey:MenuBarMonitor.preferenceKey) { menuBarMonitor?.enable() }
@@ -313,18 +318,48 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func syncMenuBarToggle() {
         let enabled = menuBarMonitor?.isEnabled == true
         menuBarToggle?.state = enabled ? .on : .off
-        menuBarToggle?.title = enabled ? "Hide Menu Bar Monitor" : "Show Menu Bar Monitor"
+        menuBarToggle?.title = enabled ? (windows.isEmpty ? "Hide Monitor and Quit":"Hide Menu Bar Monitor") : "Show Menu Bar Monitor"
+        menuBarMonitor?.updateWindowless(keep:windowlessPolicy.optedIn,hasWindows:!windows.isEmpty)
+    }
+
+    private func shouldKeepMonitorWithoutWindows() -> Bool {
+        !smokeMode && !stopping && windowlessPolicy.shouldKeepAlive(monitorEnabled:menuBarMonitor?.isEnabled == true,
+                                     monitorReady:monitorReady,childRunning:server?.isRunning == true)
+    }
+    private func terminateIfWindowless() {
+        guard windows.isEmpty,!stopping,!shouldKeepMonitorWithoutWindows() else{return}
+        DispatchQueue.main.async { [weak self] in
+            guard let self,self.windows.isEmpty,!self.stopping,!self.shouldKeepMonitorWithoutWindows() else{return}
+            NSApp.terminate(nil)
+        }
+    }
+    private func menuBarDisabled() {
+        windowlessPolicy.monitorDisabled()
+        UserDefaults.standard.set(false,forKey:MenuBarMonitor.preferenceKey)
+        syncMenuBarToggle()
+        terminateIfWindowless()
+    }
+    private func toggleWindowlessMonitoring() {
+        guard !stopping,!smokeMode,menuBarMonitor?.isEnabled == true else{return}
+        windowlessPolicy.toggle(monitorEnabled:true)
+        syncMenuBarToggle()
+        terminateIfWindowless()
     }
 
     @objc private func toggleMenuBarMonitor() {
         guard !stopping, !smokeMode, let monitor = menuBarMonitor else { return }
-        if monitor.isEnabled { monitor.disable() } else { monitor.enable() }
-        UserDefaults.standard.set(monitor.isEnabled, forKey:MenuBarMonitor.preferenceKey)
-        syncMenuBarToggle()
+        if monitor.isEnabled {
+            monitor.disable();menuBarDisabled()
+        } else {
+            monitor.enable()
+            UserDefaults.standard.set(true,forKey:MenuBarMonitor.preferenceKey)
+            syncMenuBarToggle()
+        }
     }
 
     private func stopMenuBarMonitor() {
         menuBarMonitor?.shutdown()
+        windowlessPolicy.monitorDisabled()
         menuBarMonitor = nil
         menuBarToggle?.isEnabled = false
         syncMenuBarToggle()
@@ -430,6 +465,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let key=ObjectIdentifier(window)
         windows[key]=record
         lastActiveWindow=key
+        syncMenuBarToggle()
         if monitorReady {loadMonitor(record)}
         else {view.loadHTMLString("<html><body style='background:#06101c;color:#aeefff;font:18px system-ui;padding:30px'>Starting local AI monitor…</body></html>",baseURL:nil)}
         if show {window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)}
@@ -451,10 +487,18 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         NSApp.unhide(nil)
         let key=NSApp.keyWindow.map(ObjectIdentifier.init)
         let target=key.flatMap{windows[$0]} ?? lastActiveWindow.flatMap{windows[$0]} ?? windows.values.first
-        guard let target else {return}
+        guard let target else {
+            if shouldKeepMonitorWithoutWindows() {_ = makeMonitorWindow(primary:true,show:true)}
+            return
+        }
         if target.window.isMiniaturized {target.window.deminiaturize(nil)}
         target.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
+    }
+
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool {
+        if !hasVisibleWindows && monitorReady && !stopping {focusExistingWindow()}
+        return true
     }
 
     func windowDidBecomeKey(_ notification:Notification) {
@@ -474,18 +518,16 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             record.view.evaluateJavaScript("if(typeof setRenderVisibility==='function')setRenderVisibility(false)",completionHandler:nil)
             record.view.stopLoading()
             record.view.navigationDelegate=nil
+            // Explicitly detach the content even if AppKit retains a closed
+            // NSWindow; the windowless monitor must own no idle WKWebView.
+            window.contentView=nil
         }
         if lastActiveWindow==key {lastActiveWindow=windows.keys.first}
-        updateExportItem();updatePauseItem()
-        // Explicitly enforce the same last-window quit behavior, including
-        // windows that are not currently ordered on screen. A remaining view
-        // keeps the process alive; only the last close ends the monitor.
-        if windows.isEmpty && !stopping {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.windows.isEmpty, !self.stopping else{return}
-                NSApp.terminate(nil)
-            }
-        }
+        updateExportItem();updatePauseItem();syncMenuBarToggle()
+        // Default close-to-quit is unchanged. Only a deliberate session
+        // opt-in with a visible status item keeps the same child alive.
+        // Every closed WKWebView is destroyed, even in windowless mode.
+        terminateIfWindowless()
     }
 
     private func probe(attempts:Int) {
@@ -664,7 +706,7 @@ final class Observatory: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         decisionHandler(.cancel)
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool { !shouldKeepMonitorWithoutWindows() }
     func applicationWillTerminate(_ notification:Notification) {
         stopping=true
         newWindowItem?.isEnabled=false
