@@ -1,20 +1,19 @@
-# AI Brain Visualiser — Local AI Usage Tracker for Mac
+# AI Brain Visualiser — Local AI & Ollama Usage Monitor
 
-**Know how your local AI is being used.**
+AI Brain Visualiser is a free, open-source **Ollama token monitor and local LLM activity visualizer**. Track API-reported input/output tokens, generation speed, device CPU/RAM and supported resource metrics while using your existing compatible AI client. Exact token counts require explicit routing; the visualiser does not store conversation text or monitor cloud quotas.
 
-AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental LM Studio discovery and explicit text-chat token routing, MLX-LM discovery and optional llama.cpp server metrics are available separately.
+| Platform | Source release | Requirements |
+|---|---|---|
+| macOS (native, stable) | [Latest stable Mac release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/latest) | Apple Silicon, macOS 14+, existing Python 3.9+, Apple Command Line Tools |
+| Windows / Linux (experimental local browser preview) | [Source preview](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1) | Existing Python 3.9+ and browser |
 
-Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
+Choose **Source code (zip)**; there is no prebuilt installer, paid signing requirement or automatic dependency/model download. Windows reports CPU and RAM where supported; Linux also supports aggregate non-loopback network rates where available. Native Mac menus, export and power/model-process estimates are not included in the browser preview. Hosted Windows/Linux/Mac fixture checks passed; no physical Windows/Linux or actual browser certification.
 
-**[Download the latest stable Mac source release (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/latest)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
+[Build on your Mac](#build-and-open-on-your-mac) · [Windows/Linux quick start](#windows-and-linux-quick-start) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
-Choose **Source code (zip)** on the release page. Free MIT-licensed source code for Apple Silicon, macOS 14+. Build locally; no signed prebuilt application is published. The `main` branch may contain newer development changes.
+![AI Brain Visualiser v3.0.1 showing animated amber and blue local LLM activity graphs and sample Ollama token usage metrics](docs/images/visualiser-demo-animated.gif)
 
-**Windows and Linux (experimental):** [Try the local browser preview — source only](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1). Requires an existing Python 3.9+ installation and browser; no paid signing or automatic downloads. Windows reports device CPU and RAM where supported; Linux also includes aggregate network rates where available. Native Mac menus, export and power/model-process estimates are not included. This is not a native Windows/Linux app.
-
-![Animated amber activity visualizer and Ollama usage dashboard on macOS with simulated metrics](docs/images/visualiser-demo-animated.gif)
-
-*Actual beta.20 renderer with simulated sample data; the brain is illustrative and idle glows are decorative.* [Still screenshot](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
+*Actual v3.0.1 Mac renderer, simulated sample telemetry only; activity paths are illustrative, not model internals. Idle flashes are decorative.* [Visualiser 1](docs/images/visualiser-demo.png) · [Visualiser 2](docs/images/visualiser-2-demo.png).
 
 ## Getting started — source release
 
@@ -56,6 +55,15 @@ The first model load or your first model download is handled by your own runtime
 
 Use the compact **Setup** guide in Usage for runtime, model and usage steps. The native app may indicate that Ollama or LM Studio's GUI is registered/running at window open; that is not API availability or model execution. An absent hint is unknown, including CLI-only installations. Choose an existing runtime and enter its trusted loopback origin to perform a single explicit provider check, or deliberately start llama.cpp server metrics on an already enabled endpoint. Connection diagnostics distinguish unavailable, authentication/redirect/timeout, malformed inventory, reported loading and observed activity without testing inference.
 
+### Windows and Linux quick start
+
+Download and extract the [experimental browser preview source ZIP](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1), not the Mac source. With existing Python 3.9+ installed:
+
+- Windows: double-click **Start Visualiser.cmd** or run `& '.\Start Visualiser.cmd'` in PowerShell. The guarded launcher lists already-installed Python runtimes and rejects Store aliases; it will not install Python.
+- Linux: run `sh ./start-visualiser.sh` from the extracted folder.
+
+Keep the terminal open and paste the printed literal loopback URL (normally `http://127.0.0.1:11435/observatory`) into your existing browser. To stop, restore the client endpoint, then press Ctrl+C in the monitor terminal. Closing the browser tab does not stop the monitor. [Full preview instructions and platform limits](https://github.com/PragalbhShandilya/ai-brain-visualiser/blob/v3.1.0-portable-preview.1/README.md#windows-and-linux--experimental-browser-preview).
+
 ### Upgrade an existing source build
 
 Quit AI Brain Visualiser and Observatory viewers before an upgrade, so they do not compete for the same loopback monitor port. In your cloned repository:
@@ -84,11 +92,40 @@ The app never automatically starts a runtime, downloads model weights or compone
 | MLX-LM (experimental) | Advertised model identifiers only; loading, execution and usage unverified |
 | llama.cpp (experimental) | Read-only server-level processed counters, active/queued requests and reported average throughput from an explicitly enabled metrics endpoint |
 
-Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
+### Resource coverage
 
-Drag, rotate and zoom either visualiser. Directional path firing and material motion continue while you rotate. Signals travel from the selected source node to destination along true shortest graph paths, with a brief local afterglow. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with direct graph connections between its independently rotating concentric levels; Visualiser 2 uses an intricate connected organic curved map. Both animate directionally along actual edges. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing. Large-zoom Visualiser 1 avoids drawing geometry completely outside the viewport, while preserving the graph and appearance. Fresh selected llama.cpp processing can also trigger measured whole-Mac CPU-pressure pacing; it is not server-specific CPU attribution. This is not a model-speed or device-power benchmark.
+| Device metric | Native Mac | Experimental Windows | Experimental Linux |
+|---|---|---|---|
+| CPU / RAM | Device-wide, RAM estimated | Device-wide on single-group systems; otherwise CPU unavailable / total minus available physical RAM | Kernel-visible aggregate / MemAvailable estimate |
+| Network | en* interfaces (virtual interfaces possible) | Unavailable | Non-loopback aggregate; virtual/VPN overlap possible |
+| Model runner CPU / RSS | Where attribution is verified | Unavailable | Unavailable |
+| Device / Ollama-related power | Conditional readings / isolated incremental estimate | Unavailable | Unavailable |
+| GPU utilisation / hardware VRAM | Unavailable | Unavailable | Unavailable |
+
+Ollama may separately report loaded-model `size_vram`; this is provider metadata, not measured hardware GPU allocation or utilisation. Unknown values are not zero. [Stable Mac release CI](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/runs/52073949774) · [Experimental three-platform release CI](https://github.com/PragalbhShandilya/ai-brain-visualiser/actions/runs/52081345887).
+
+On the native Mac app, use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
+
+Drag, rotate and zoom either visualiser. Directional path firing and material motion continue while you rotate. Signals travel from the selected source node to destination along true shortest graph paths, with a brief local afterglow. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with direct graph connections between its independently rotating concentric levels; Visualiser 2 uses an intricate connected organic curved map. Both animate directionally along actual edges. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Native Mac windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing. Large-zoom Visualiser 1 avoids drawing geometry completely outside the viewport, while preserving the graph and appearance. Fresh selected llama.cpp processing can also trigger measured whole-Mac CPU-pressure pacing; it is not server-specific CPU attribution. In an isolated synthetic six-second renderer fixture, explicit pause/hidden state eliminated recurring draws (versus 180 idle or 360 active draws before pausing), while visible paused telemetry continued. This is a draw-count measurement, not a whole-app CPU, power or model-speed benchmark.
 
 ## Connect token tracking
+
+| Client or runtime | What can be monitored |
+|---|---|
+| Ollama, explicit local token route | Final reported usage for successful compatible requests |
+| Ollama direct / existing Codex Desktop chat | Attributable runner activity on Mac where available; no automatic rerouting or exact counts |
+| Codex CLI | Experimental explicit local base URL, separate CLI session |
+| Other compatible clients | Explicit custom local base URL and supported request/response format |
+| LM Studio | Experimental loaded-instance discovery; separate opt-in trusted local text-chat counts (no automatic GUI brain/activity tracking) |
+| llama.cpp | [Opt-in /metrics](#experimental-llamacpp-server-metrics): server processed input (excluding cached), output, active/queued and average throughput; per-request/model and billed usage unknown |
+| MLX-LM | Read-only advertised model inventory; no token routing |
+
+```text
+Direct: client → Ollama (11434)
+Routed: client → local monitor (11435) → Ollama (11434)
+```
+
+**Privacy:** The optional route relays request/response bytes transiently and retains only session metadata in memory. Keep both endpoints trusted and local; the app cannot verify the upstream runtime’s offline settings. [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Released source tests](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/v3.0.1).
 
 Select a confirmed installed Ollama model and open **Connect token tracking** in the Usage panel. Copy the command for your client and keep the visualiser open. For example, if `qwen2.5:7b` is already installed and selected:
 
@@ -96,13 +133,22 @@ Select a confirmed installed Ollama model and open **Connect token tracking** in
 OLLAMA_HOST=http://127.0.0.1:11435 ollama run qwen2.5:7b
 ```
 
+On Windows PowerShell, open a separate terminal for the client and use the same already-installed selected tag:
+
+```powershell
+$env:OLLAMA_HOST = "http://127.0.0.1:11435"
+ollama run qwen2.5:7b
+```
+
+Close that separate terminal after use to discard the scoped environment variable.
+
 For a compatible Codex CLI version, the app also shows an experimental base-URL override:
 
 ```sh
 CODEX_OSS_BASE_URL=http://127.0.0.1:11435/v1 codex --oss --local-provider ollama -m qwen2.5:7b
 ```
 
-Replace the example model tag with your selected model. This starts a separate local CLI chat, not an existing Codex desktop conversation. The Codex override is experimental and may change; if your CLI version documents `--no-daemon`, you can add it to this command to avoid reusing a managed daemon environment. Only clients with explicit base-URL configuration can use this connection. An existing ChatGPT/Codex desktop chat is not automatically rerouted; direct desktop activity may be observed, but exact counts are available only through compatible explicit routes. Ollama's default upstream port is 11434; the visualiser's opt-in local route is 11435, with `/v1` for compatible clients. The inline environment variables apply to the launched command only. Quit that client and reopen it normally to stop routing. Never expose the loopback endpoint to another network.
+Replace the example model tag with your selected model. This starts a separate local CLI chat, not an existing Codex desktop conversation. The Codex override is experimental and may change; if your CLI version documents `--no-daemon`, you can add it to this command to avoid reusing a managed daemon environment. Only clients with explicit base-URL configuration can use this connection. An existing ChatGPT/Codex desktop chat is not automatically rerouted; direct desktop activity may be observed, but exact counts are available only through compatible explicit routes. Ollama's default upstream port is 11434; the visualiser's opt-in local route is 11435, with `/v1` for compatible clients. On macOS/Linux the inline environment variables apply only to the launched command. On Windows they apply to the dedicated terminal. Quit the routed client, restore any manually changed client base URL to its original value, and close the dedicated Windows terminal before stopping the visualiser. No global settings need changing. Never expose the loopback endpoint to another network.
 
 After a successful, compatible routed request finishes, the API-reported input/output counts appear. Direct clients may show observed activity but no counts, and live stream events are not exact tokens. A dash means unknown, never zero. Earlier requests aren't imported retroactively; the app's memory-only session totals reset when it quits.
 
@@ -117,11 +163,11 @@ After a successful, compatible routed request finishes, the API-reported input/o
 
 Unavailable or stale measurements are displayed as unknown, not invented values.
 
-## Optional session charts and windowless monitoring
+## Optional session charts and Mac windowless monitoring
 
 Choose **Session charts** in the primary visualiser for up to 10 minutes of numeric observations at five-second resolution. The charts distinguish selected Ollama reported totals/count coverage, native eval and wall completion rates, whole-Mac estimated RAM, and estimated Ollama incremental energy only during valid covered adjacent sensor intervals. Optional llama.cpp charts remain separate server aggregates. Unavailable intervals are gaps, not zeros. The charts use existing live samples and bounded memory only; they add no polling or animation loops, and do not include LM Studio's separate route aggregate.
 
-After enabling **Show Menu Bar Monitor**, explicitly select **Keep Monitoring After Last Window Closes** in its menu to keep the same owned local monitor running without a visualiser window. OFF by default each launch. The menu remains Ollama-scoped (device resources remain whole Mac), and can reopen the app. Choose Quit, or turn off/hide the monitor while windowless, to stop it. No background daemon, login item, or hidden animated window is created.
+On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly select **Keep Monitoring After Last Window Closes** in its menu to keep the same owned local monitor running without a visualiser window. OFF by default each launch. The menu remains Ollama-scoped (device resources remain whole Mac), and can reopen the app. Choose Quit, or turn off/hide the monitor while windowless, to stop it. No background daemon, login item, or hidden animated window is created.
 
 ## Experimental LM Studio text-chat token tracking
 
@@ -148,13 +194,13 @@ Use **Visualise server** after starting metrics to explicitly switch the primary
 
 The panel shows server processed input (excluding cached input) and output since a fresh baseline, active/queued requests and reported server-average generation speed. It is not per-model, per-request, billed or full prompt-token usage. The first sample, a counter reset, a sampling gap or reconnect establishes a fresh baseline; differences are unavailable until the next valid adjacent sample. A genuine unchanged counter then appears as zero. The app does not enable metrics, start a server, load models, send inference, scan ports or query request slots. Authenticated, router configurations requiring a model query, and unavailable metrics are not supported. Use only a trusted loopback endpoint; the server's model execution locality is not independently verified.
 
-## Export a session summary
+## Export a session summary (native Mac only)
 
 In the primary window, **File > Export Session Summary…** captures current reported aggregate usage and coverage in a JSON file only when you choose a destination and confirm Save. The Ollama section is the selected model's observed session, without its identity; it includes only successful routed final counts and reporting coverage (null = unknown; zero = reported zero), request totals and connection status. An explicitly monitored fresh llama.cpp source appears separately as server-level processed counts since baseline, never combined with Ollama tokens. No model names, request IDs/history, raw text, endpoint or credentials are exported. Nothing is automatically saved.
 
 ## Privacy
 
-Monitoring uses local loopback connections. The app retains session metadata in memory such as counts, timings, model and endpoint, but does not store prompts, responses, reasoning text or packet contents. It does not send activity data to a cloud service.
+Monitoring uses local loopback connections. The app retains session metadata in memory such as counts, timings, model and endpoint. An explicitly routed request relays its payload to your chosen existing local provider, without retaining prompts, responses, reasoning text or packet contents. It does not send activity data to a cloud service; a provider’s execution locality is not independently verified. [Privacy details](PRIVACY.md).
 
 ## Troubleshooting
 
