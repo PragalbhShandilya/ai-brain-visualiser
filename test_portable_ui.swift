@@ -21,22 +21,29 @@ final class Gate:NSObject,WKNavigationDelegate {
         const check=(v,m)=>{if(!v)throw Error(m)};
         const win=portableHost==='windows',mac=portableHost==='macos';
         check(portableUI&&el('portableNotice').hidden===false&&el('portablePause').hidden===false,'preview controls missing');
-        check(!el('portableHelp').hidden&&el('setupActions').hidden,'Help missing or native links visible before provider state');
-        check(mac?!el('portableTutorial').open:el('portableTutorial').open,'first-run tutorial or direct compact opt-out');
-        if(!mac){check(document.activeElement===el('tutorialSetup'),'tutorial initial focus');el('tutorialDone').click();check(!el('portableTutorial').open&&localStorage.getItem(tutorialPreferenceKey)==='yes','dismiss preference not saved');}
+        check(!el('portableHelp').hidden&&el('setupActions').hidden&&!document.querySelector('a[href*="download"]'),'Help missing or native links visible before provider state');
+        const highlighted=(id)=>el(id).getAttribute('data-tour-spotlight')==='yes';
+        check(mac?el('portableTutorial').hidden:!el('portableTutorial').hidden,'first-run tutorial or direct compact opt-out');
+        if(!mac){
+         check(tutorialIndex===0&&highlighted('guidedSetupToggle')&&document.activeElement===el('tutorialTitle'),'tutorial initial target/focus');
+         el('tutorialDone').click();check(el('portableTutorial').hidden&&localStorage.getItem(tutorialPreferenceKey)==='yes','dismiss preference not saved');
+        }
         if(mac){check(new URLSearchParams(location.search).get('view')==='compact'&&compactMode&&visualPaused&&frameHandle===null,'direct compact URL failed');}
         else setCompact(true,false);
-        el('portableHelp').click();check(el('portableTutorial').open,'Help replay unavailable in compact');
+        el('portableHelp').click();check(!el('portableTutorial').hidden&&!compactMode&&highlighted('guidedSetupToggle'),'Help replay from compact failed');
         window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-        check(!el('portableTutorial').open&&compactMode,'Escape exited compact unexpectedly');
-        const beforeHelp=visualPaused;el('portableHelp').click();el('tutorialSetup').click();
-        check(!compactMode&&!el('portableTutorial').open&&!el('guidedSetup').hidden&&guidedSetupChoice===true,'Setup shortcut did not restore full dashboard');
-        check(beforeHelp===true&&!visualPaused,'Help shortcut left renderer paused');
+        check(el('portableTutorial').hidden&&compactMode&&!highlighted('guidedSetupToggle'),'Escape exited compact unexpectedly');
+        setCompact(false,false);
+        let tutorialCalls=0;window.fetch=()=>{tutorialCalls++;return new Promise(()=>{});};
+        el('portableHelp').click();
+        check(el('modelSelect').disabled,'cold start should not invent models');
         el('guidedSetupToggle').click();
-        check(el('guidedSetup').hidden,'setup dismiss failed');
-        initPortableTutorial();check(!el('portableTutorial').open,'dismissal should survive initialization');
-        check(el('portableTutorial').textContent.includes('Live events are not tokens')&&el('portableTutorial').textContent.includes('not a desktop widget'),'tutorial scope missing');
-        window.fetch=()=>new Promise(()=>{}); // no provider/network calls
+        check(tutorialIndex===1&&highlighted('modelSelect')&&!el('guidedSetup').hidden,'actual Setup click did not progress');
+        el('tutorialOther').click();check(highlighted('inventoryKind')&&document.activeElement===el('inventoryKind')&&tutorialCalls===0,'other runtime action auto-probed');
+        el('tutorialNext').click();check(tutorialIndex===2&&highlighted('inventoryOrigin')&&highlighted('inventoryQuery')&&!highlighted('ollamaCmd')&&tutorialCalls===0,'Other runtime walkthrough triggered or misdirected');
+        el('tutorialBack').click();
+        el('tutorialBack').click();check(tutorialIndex===0&&highlighted('guidedSetupToggle')&&!highlighted('inventoryKind'),'Back did not clear previous highlight');
+        el('tutorialNext').click();check(tutorialIndex===1&&highlighted('modelSelect'),'Next failed');
         Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));
         const resource={age:1,cpu_percent:25,memory_total_bytes:8*1073741824,memory_used_bytes:win?3*1073741824:null,network_rx_bytes_s:win?null:1000,network_tx_bytes_s:win?null:2000};
         const fixture={ui_mode:'portable',host_platform:portableHost,version:'gemma-native-1',instance_id:'owned-fixture',provider:'ollama',selection_epoch:1,activity_revision:0,model:'demo:7b',model_ready:true,identity_verified:true,health_age:1,connected:true,bridge:false,loaded_available:true,discovery_available:true,installed_models:[{name:'demo:7b',loaded:false},{name:'other:7b',loaded:false}],loaded:[],active:[],recent:[],requests:0,finished:0,failed:0,fragments:0,total_input:0,total_output:0,input_reports:0,output_reports:0,cached_reports:0,counts_missing:0,runner:{available:false,found:false,active:false,cpu:null,samples:0,observed_seconds:0,rss_bytes:null},resources:resource,power:{watts:10,source:'adapter_input',age:1},ai_power:{watts:5}};
@@ -48,6 +55,21 @@ final class Gate:NSObject,WKNavigationDelegate {
         check((mac?el('powerWatts').textContent==='10.0 W'&&el('aiPowerWatts').textContent==='≈ 5.0 W':el('powerWatts').textContent==='—'&&el('aiPowerWatts').textContent==='—')&&el('runnerCPU').textContent==='—'&&el('runnerRSS').textContent==='—','unsupported attribution fabricated');
         check(exportSessionSummary('owned-fixture')===null,'native-only export leaked');
         check(win?el('ollamaCmd').textContent.startsWith('$env:OLLAMA_HOST='):el('ollamaCmd').textContent.startsWith('OLLAMA_HOST='),'wrong shell hint');
+        check(el('tutorialStatus').textContent.includes('Confirmed local model selected.'),'known model status not projected');
+        el('tutorialNext').click();check(tutorialIndex===2&&highlighted('ollamaCmd')&&highlighted('codexCmd')&&el('tutorialStatus').textContent.includes('Use only the command')&&tutorialCalls===0,'actual client instructions changed settings');
+        el('tutorialNext').click();check(tutorialIndex===3&&el('totalIn').closest('.metric').getAttribute('data-tour-spotlight')==='yes'&&el('tutorialStatus').textContent.includes('No reported counts')&&el('tutorialCopy').textContent.includes('Live events are not tokens'),'usage step absent or invented data');
+        render({...fixture,active:[{id:4,model_match:true,fragments:3,live_packets:3,live_tokens:8,elapsed:2,first:1,progress_age:.1}]});check(el('tutorialStatus').textContent.includes('Live routed progress observed'),'actual fresh stream status not shown');
+        render({...fixture,active:[{id:4,model_match:false,fragments:3,progress_age:.1}]});check(!el('tutorialStatus').textContent.includes('Live routed progress observed'),'mismatch counted by tutorial');
+        render({...fixture,finished:1,requests:1,total_input:8,total_output:4,input_reports:1,output_reports:1});check(el('tutorialStatus').textContent.includes('Reported counts available'),'final report status not shown');
+        monitorDisconnected();check(el('tutorialStatus').textContent.includes('Usage unavailable'),'stale tutorial status retained');
+        render(fixture);
+        el('tutorialNext').click();check(tutorialIndex===4&&highlighted('portableCompactToggle')&&el('tutorialCopy').textContent.includes('not neural activations'),'view step absent');
+        el('portableCompactToggle').click();check(compactMode&&visualPaused&&el('tutorialStatus').textContent.includes('Compact view open.'),'actual compact click failed during tour');
+        el('tutorialNext').click();check(el('portableTutorial').hidden&&compactMode&&!highlighted('portableCompactToggle')&&localStorage.getItem(tutorialPreferenceKey)==='yes'&&tutorialCalls===0,'Done did not preserve actual view or caused requests');
+        setCompact(false,false);check(!visualPaused,'compact tour altered pause preference');
+        initPortableTutorial();check(el('portableTutorial').hidden,'dismissal reset');
+        check(el('guidedSetupToggle').getClientRects().length>0&&el('portableTutorial').getClientRects().length===0,'hidden guide occupied layout');
+
         el('portablePause').click();check(visualPaused&&el('portablePause').getAttribute('aria-pressed')==='true','pause action failed');
         Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));check(!renderVisible&&frameHandle===null&&visualPaused,'hidden browser kept renderer running');
         Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));check(renderVisible&&visualPaused,'visibility resumed explicit pause');

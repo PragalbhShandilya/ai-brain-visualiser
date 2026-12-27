@@ -880,7 +880,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.error(400,"Use the printed canonical local visualiser URL.");return
                 platform=self.server.monitor.host_platform.encode("ascii")
                 page=page.replace(b'<html lang="en" data-theme="jarvis">',b'<html lang="en" data-theme="jarvis" data-ui-mode="portable" data-host-platform="'+platform+b'">',1)
-                page=page.replace(b'<div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>',b'<div class="setupActions" id="setupActions" hidden></div>',1)
+                page=page.replace(b'<div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a></div>',b'<div class="setupActions" id="setupActions" hidden></div>',1)
                 if b'data-ui-mode="portable"' not in page or b'observatory-action://' in page or b'ollama.com/download/mac' in page:
                     self.error(500,"Portable preview template does not satisfy local browser guardrails.");return
             self.send_bytes(200,page,"text/html; charset=utf-8");return

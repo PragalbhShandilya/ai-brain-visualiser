@@ -20,7 +20,7 @@ const fixture={instance_id:'fixture',selection_epoch:1,activity_revision:0,model
 function drain(){if(!rafPending.size)return;check(rafPending.size===1,'more than one RAF');const [id,cb]=[...rafPending][0];rafPending.delete(id);cb(time);}
 const row={...fixture,version:'gemma-native-1',provider:'ollama',health_age:0,connected:false,model_ready:false,identity_verified:false,discovery_available:false,loaded_available:false,installed_models:[]};
 let result=guidedSetupState(row);
-check(result.autoOffer&&result.runtime.text.includes('No response')&&result.model.text.includes('Awaiting')&&!result.showOllama,'offline guide');
+check(result.autoOffer&&result.runtime.text.includes('No Ollama runtime detected')&&result.model.text.includes('Awaiting')&&!result.showOllama,'offline guide');
 result=guidedSetupState({...row,health_age:null});check(!result.autoOffer&&result.runtime.state==='pending','initial stale assumed absent');
 result=guidedSetupState({...row,connected:true});check(result.runtime.state==='ready'&&result.model.text.includes('inventory unavailable'),'API reach vs discovery');
 result=guidedSetupState({...row,connected:true,discovery_available:true,loaded_available:true});check(result.model.text.includes('No confirmed installed'),'empty confirmed inventory');

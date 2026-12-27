@@ -457,28 +457,36 @@ header[hidden]{display:none!important}
 .compactFoot{padding:0 5px}
 @media(max-width:320px){.compactPanel{padding:10px;gap:7px}.compactIcon{width:34px;height:34px;flex-basis:34px}.compactResources{gap:4px}.compactResource strong{font-size:12px}}
 
-/* Optional, browser-local onboarding; never used by the native desktop app. */
-#portableHelp[hidden],#portableTutorial:not([open]){display:none!important}
-#portableTutorial{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:20px;border:1px solid #45474b;border-radius:16px;background:#1d1f23;color:#f0f0f0;font:13px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 12px 48px #0008}
-#portableTutorial::backdrop{background:#0009}
-#portableTutorial h2{font:650 19px/1.25 system-ui,sans-serif;margin:0 0 4px;letter-spacing:0}
-#portableTutorial ol{padding-left:23px;margin:12px 0;display:grid;gap:10px}
-#portableTutorial li strong{display:block;color:#92bdff}
-#portableTutorial p{margin:0;color:#bfc3c8}
-#portableTutorial .tutorialActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
-#portableTutorial button{font:600 12px/1.3 system-ui,sans-serif;padding:7px 12px;border:1px solid #52565b;border-radius:7px;min-height:32px;background:#303238;color:#f0f0f0}
-#portableTutorial #tutorialSetup{color:#111;background:#5ee3cc;border-color:#5ee3cc}
+/* Browser-only coachmarks: a non-blocking, in-flow guide, not a modal. */
+#portableHelp[hidden],#portableTutorial[hidden],#tutorialOther[hidden]{display:none!important}
+#portableTutorial{flex:0 0 auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:10px 13px;border:1px solid #45474b;border-radius:12px;background:#1d1f23;color:#f0f0f0;font:12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-height:40vh;overflow:auto}
+#portableTutorial h2{font:650 15px/1.3 system-ui,sans-serif;margin:0;letter-spacing:0}
+#tutorialStep{font:600 11px/1.3 system-ui,sans-serif;color:#92bdff;margin:0 0 2px}
+#tutorialCopy,#tutorialStatus{margin:3px 0 0;color:#d3d6da;overflow-wrap:anywhere}
+#tutorialStatus:empty{display:none}
+#tutorialStatus{font:500 11px/1.3 system-ui,sans-serif;color:#5ee3cc}
+#portableTutorial .tutorialActions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#portableTutorial button{font:600 11px/1.3 system-ui,sans-serif;text-transform:none;letter-spacing:0;padding:6px 9px;border:1px solid #52565b;border-radius:7px;min-height:29px;background:#303238;color:#f0f0f0}
+#portableTutorial button:disabled{opacity:.45;cursor:default}
+#portableTutorial #tutorialNext{color:#111;background:#5ee3cc;border-color:#5ee3cc}
 #portableTutorial button:focus-visible,#portableHelp:focus-visible{outline:2px solid #92bdff;outline-offset:2px}
+[data-tour-spotlight="yes"]{outline:2px solid #5ee3cc!important;outline-offset:-2px!important;box-shadow:0 0 0 1px #5ee3cc44!important}
 :root[data-ui-mode=portable][data-compact=on] #portableHelp{font:600 11px/1.3 var(--compact-font);color:var(--compact-fg);border:1px solid var(--compact-border);background:var(--compact-surface);border-radius:7px;padding:4px 8px;min-height:25px}
+@media(max-width:720px){#portableTutorial{grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 10px}#portableTutorial .tutorialActions{justify-content:flex-start}}
 @media(prefers-color-scheme:light){
  #portableTutorial{background:#f9fafb;color:#222;border-color:#d6d9dc}
- #portableTutorial p{color:#52565a}#portableTutorial li strong{color:#2454ad}
+ #tutorialCopy{color:#52565a}#tutorialStep{color:#2454ad}#tutorialStatus{color:#00665c}
  #portableTutorial button{background:#fff;color:#222;border-color:#bcc2c8}
- #portableTutorial #tutorialSetup{background:#00665c;color:white;border-color:#00665c}
+ #portableTutorial #tutorialNext{background:#00665c;color:white;border-color:#00665c}
+ [data-tour-spotlight="yes"]{outline-color:#5ee3cc!important}
 }
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
-<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableHelp" type="button" hidden aria-haspopup="dialog" aria-controls="portableTutorial">Help</button><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
+<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableHelp" type="button" hidden aria-expanded="false" aria-controls="portableTutorial">Help</button><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
+<section id="portableTutorial" aria-labelledby="tutorialTitle" hidden>
+ <div><p id="tutorialStep"></p><h2 id="tutorialTitle" tabindex="-1"></h2><p id="tutorialCopy"></p><p id="tutorialStatus" role="status"></p></div>
+ <div class="tutorialActions"><button id="tutorialOther" type="button" hidden>Other runtimes</button><button id="tutorialDone" type="button">Skip</button><button id="tutorialBack" type="button">Back</button><button id="tutorialNext" type="button">Next</button></div>
+</section>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
@@ -488,7 +496,7 @@ header[hidden]{display:none!important}
  <select id="modelSelect" disabled><option value="">Discovering installed models…</option></select>
  <p class="smallNote" id="portableNotice" hidden>Experimental local browser preview. Keep the launcher terminal open; Ctrl+C there stops the monitor.</p>
  <p id="modelSetupNote" class="smallNote" role="status">Looking for a local Ollama server; no inference is sent.</p>
- <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a><a href="https://ollama.com/download/mac">Get Ollama for Mac</a></div>
+ <div class="setupActions" id="setupActions"><a href="observatory-action://open-ollama">Open Ollama</a></div>
  <div id="windowFocusSection" hidden><label for="requestFocus">Window view</label><select id="requestFocus"><option value="">All observed requests</option></select><p id="requestFocusNote" class="smallNote" role="status">Shared model; choose a routed request.</p></div>
  <p id="routeCoverage" class="smallNote">Connect a client for token counts.</p>
  <section id="guidedSetup" aria-labelledby="guidedSetupTitle" hidden>
@@ -598,17 +606,7 @@ header[hidden]{display:none!important}
  <p class="compactFoot">— unavailable · Browser view, not a widget. Full dashboard: setup &amp; other runtimes.</p>
 </section>
 </main>
-<dialog id="portableTutorial" aria-labelledby="tutorialTitle">
- <h2 id="tutorialTitle">Getting started</h2>
- <p>Three steps to monitor an existing local model.</p>
- <ol>
-  <li><strong>Connect</strong> Start your local runtime, choose a model in Setup, then use the optional client connection command. Send a normal prompt in that client.</li>
-  <li><strong>Read usage</strong> Live events are not tokens. Final reports provide input/output totals and last native prompt/output speeds. Waiting may include queue, loading and prompt evaluation. A dash means unavailable.</li>
-  <li><strong>Choose a view</strong> Drag or zoom the illustrative brain (not neural activations). Compact view shows numbers without animation; it is a browser view, not a desktop widget.</li>
- </ol>
- <p>No automatic downloads or prompt storage. Keep the launcher terminal open; Ctrl+C stops it.</p>
- <div class="tutorialActions"><button id="tutorialDone" type="button">Skip</button><button id="tutorialSetup" type="button" autofocus>Open setup</button></div>
-</dialog>
+
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
@@ -2017,7 +2015,7 @@ function guidedSetupState(s,serverMetrics=false){
   runtime=!s?setupStep("attention","Local monitor unavailable."):
    !fresh?setupStep("pending","Checking local monitor…"):
    connected?setupStep("ready","Ollama API reached."):
-   setupStep("attention","No response from the Ollama API.");
+   setupStep("attention","No Ollama runtime detected.");
   if(!connected)model=setupStep("pending","Awaiting a runtime.");
   else if(!discovery)model=setupStep("attention","Model inventory unavailable.");
   else if(!s.installed_models.length)model=setupStep("attention","No confirmed installed local models.");
@@ -2433,7 +2431,7 @@ function ollamaConnectionDiagnostic(state){
  if(!state||typeof state.connected!=="boolean")return result("unknown","Local monitor unavailable.");
  if(!state.connected){
   if(Number.isFinite(state.health_age)&&state.health_age>9)return result("stale","Ollama status stale · waiting for fresh inventory.");
-  return result("offline","Ollama unavailable · open your local Ollama app.");
+  return result("offline","No Ollama runtime detected · start your existing runtime.");
  }
  if(state.discovery_available!==true||!Array.isArray(state.installed_models))return result("inventory_unknown","Ollama responded; model inventory unavailable.");
  const models=state.installed_models;
@@ -2719,7 +2717,7 @@ function render(s){
  const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
  set("ollamaCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:OLLAMA_HOST="'+origin+'"; ollama run '+s.model:"OLLAMA_HOST="+origin+" ollama run "+s.model):"Select a confirmed installed local model first.");
  set("codexCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:CODEX_OSS_BASE_URL="'+origin+'/v1"; codex --oss --local-provider ollama -m '+s.model:"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model):"Optional per-client connection instructions appear here.");
- if(portableUI){compactState=compactProjection(s);syncCompact();}
+ if(portableUI){compactState=compactProjection(s);syncCompact();observeTutorial(s);}
 }
 function monitorDisconnected(){
  refreshGuidedSetup(null);
@@ -2750,7 +2748,7 @@ function monitorDisconnected(){
  renderPower(null);renderAIPower(null);renderResources(null,null);renderNativePhases(nativePhaseSummary(null));el("observedRateCard").hidden=false;
  set("statsNote","Showing the last received snapshot.");
  el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");
- compactState=null;syncCompact();
+ compactState=null;syncCompact();if(portableUI)observeTutorial(null);
 }
 let telemetryTimer=null,telemetryInFlight=false,telemetryWake=false,telemetryGeneration=0;
 // Visible active polling remains 250ms. Idle uses 500ms (ambient freshness
@@ -2872,40 +2870,89 @@ function trimPortableCopy(){
  };
  for(const [id,value] of Object.entries(copy))set(id,value);
 }
-const tutorialPreferenceKey="visualiserPortableTutorialDismissedV1";
-let tutorialInvoker=null,tutorialInitialized=false;
-function openPortableTutorial(){
+// Versioned local dismissal only; the walkthrough uses existing UI controls.
+const tutorialPreferenceKey="visualiserPortableTutorialDismissedV2";
+let tutorialInvoker=null,tutorialInitialized=false,tutorialIndex=-1,tutorialStartCompact=false,tutorialExplicitView=false,tutorialOtherPath=false;
+let tutorialState={runtime:"Checking local monitor…",model:"Choose a confirmed installed model.",usage:"No current usage report.",ready:false};
+const tutorialSteps=[
+ {title:"Open Setup",copy:"Click the highlighted Setup button. Start your existing runtime if needed.",targets:()=>[el("guidedSetupToggle")],status:()=>el("guidedSetup").hidden?tutorialState.runtime:"Setup is open. Next to choose a model."},
+ {title:"Choose a model",copy:"Select an installed Ollama model. For a different runtime, use Other runtimes.",targets:()=>[el("modelSelect")],status:()=>tutorialState.model},
+ {title:"Connect your client",copy:"Copy the highlighted connection command into your terminal and send a prompt in that client. This is optional.",targets:()=>[el("ollamaCmd"),el("codexCmd")],status:()=>tutorialState.ready?"Use only the command for your client.":"Confirmed model required before routing."},
+ {title:"Watch usage",copy:"Live events are not tokens. Final reports give counts and last native prompt/output speeds. Waiting can include queue, load or prompt evaluation. — means unavailable.",targets:()=>["totalIn","totalOut","promptNativeRate","outputNativeRate","rate"].map(id=>el(id).closest(".metric")).filter(node=>node&&!node.hidden),status:()=>tutorialState.usage},
+ {title:"Choose a view",copy:"Try Compact view for numbers without animation. The interactive brain is illustrative, not neural activations; compact is a browser view, not a widget.",targets:()=>[el("portableCompactToggle")],status:()=>compactMode?"Compact view open. Full dashboard restores the visualiser.":""}
+];
+function observeTutorial(s){
  if(!portableUI||secondaryWindow)return;
- const dialog=el("portableTutorial");
- if(dialog.open||typeof dialog.showModal!=="function")return;
- tutorialInvoker=document.activeElement;
- dialog.showModal();el("tutorialSetup").focus();
+ const state=guidedSetupState(s);
+ const verified=!!s&&Number.isFinite(s.health_age)&&s.health_age>=0&&s.health_age<=9&&s.connected===true&&s.model_ready===true&&s.identity_verified===true&&!selectionChanging;
+ const matching=verified&&s.active.some(r=>r.model_match===true&&typeof r.progress_age==="number"&&r.progress_age>=0&&r.progress_age<=5&&(r.fragments>0||r.live_packets>0));
+ const reports=verified&&(Number.isSafeInteger(s.input_reports)&&s.input_reports>0||Number.isSafeInteger(s.output_reports)&&s.output_reports>0);
+ tutorialState={runtime:state.runtime.text,model:state.model.text,ready:verified&&state.showOllama,usage:matching?"Live routed progress observed.":reports?"Reported counts available for selected model.":verified?"No reported counts yet. Continue whenever ready.":"Usage unavailable. Continue whenever ready."};
+ updateTutorialStatus();
 }
-function closePortableTutorial(openSetup=false){
- const dialog=el("portableTutorial");if(!dialog.open)return;
+function updateTutorialStatus(){
+ if(tutorialIndex<0)return;
+ const status=tutorialOtherPath&&tutorialIndex===2?"Explicit check only; no scan or automatic connection.":tutorialOtherPath&&tutorialIndex===3?"Other-runtime metrics are separate; check their source labels.":tutorialSteps[tutorialIndex].status();
+ if(el("tutorialStatus").textContent!==status)set("tutorialStatus",status);
+}
+function clearTutorialTargets(){for(const node of document.querySelectorAll('[data-tour-spotlight="yes"]'))node.removeAttribute("data-tour-spotlight");}
+function spotlightTutorial(scroll=true){
+ clearTutorialTargets();if(tutorialIndex<0)return;
+ const targets=(tutorialOtherPath&&tutorialIndex===2?[el("inventoryKind"),el("inventoryOrigin"),el("inventoryQuery")]:tutorialOtherPath&&tutorialIndex===3?[el("otherDiscovery")]:tutorialSteps[tutorialIndex].targets()).filter(Boolean);
+ for(const target of targets)target.setAttribute("data-tour-spotlight","yes");
+ if(scroll&&targets.length)targets[0].scrollIntoView?.({block:"center",inline:"nearest",behavior:"auto"});
+}
+function showTutorialStep(index){
+ if(tutorialIndex<0)return;
+ tutorialIndex=Math.max(0,Math.min(tutorialSteps.length-1,index));
+ if(tutorialIndex<4){setCompact(false,tutorialExplicitView);setFullScreen(false,false);}
+ if(tutorialIndex<=1)tutorialOtherPath=false;
+ if(tutorialIndex===1){guidedSetupChoice=true;showGuidedSetup(true);}
+ const step=tutorialSteps[tutorialIndex];
+ set("tutorialStep",`Step ${tutorialIndex+1} of ${tutorialSteps.length}`);set("tutorialTitle",step.title);set("tutorialCopy",tutorialOtherPath&&tutorialIndex===2?"Enter the existing runtime’s trusted local address, then click Discover models or Start metrics yourself. Discovery alone does not report usage.":tutorialOtherPath&&tutorialIndex===3?"LM Studio opt-in routed counts and llama.cpp server metrics appear separately. Other discovery may only show inventory. Check labels; — means unavailable.":step.copy);
+ el("tutorialBack").disabled=tutorialIndex===0;
+ el("tutorialOther").hidden=tutorialIndex!==1;
+ set("tutorialNext",tutorialIndex===4?"Done":"Next");
+ updateTutorialStatus();spotlightTutorial();el("tutorialTitle").focus?.({preventScroll:true});
+}
+function openPortableTutorial(){
+ if(!portableUI||secondaryWindow||tutorialIndex>=0)return;
+ tutorialInvoker=document.activeElement;tutorialStartCompact=compactMode;tutorialExplicitView=false;tutorialOtherPath=false;tutorialIndex=0;
+ el("portableTutorial").hidden=false;el("portableHelp").setAttribute("aria-expanded","true");
+ showTutorialStep(0);
+}
+function closePortableTutorial(){
+ if(tutorialIndex<0)return;
  try{localStorage.setItem(tutorialPreferenceKey,"yes")}catch(e){}
- dialog.close();
- if(openSetup){
-  setCompact(false);setFullScreen(false,false);guidedSetupChoice=true;showGuidedSetup(true);focusSetupControl("guidedSetupToggle");
- }else if(tutorialInvoker&&tutorialInvoker!==document.body){tutorialInvoker.focus?.();}
+ tutorialIndex=-1;clearTutorialTargets();el("portableTutorial").hidden=true;el("portableHelp").setAttribute("aria-expanded","false");
+ if(tutorialStartCompact&&!tutorialExplicitView)setCompact(true,false);
+ if(tutorialInvoker&&tutorialInvoker!==document.body&&tutorialInvoker.getClientRects().length)tutorialInvoker.focus?.();
  else el("portableHelp").focus();
- tutorialInvoker=null;
+ tutorialInvoker=null;adjust();
 }
 function initPortableTutorial(){
- if(!portableUI||secondaryWindow||tutorialInitialized||typeof el("portableTutorial").showModal!=="function")return;
+ if(!portableUI||secondaryWindow||tutorialInitialized)return;
  tutorialInitialized=true;
- const dialog=el("portableTutorial");
  el("portableHelp").hidden=false;
- el("portableHelp").addEventListener("click",openPortableTutorial);
- el("tutorialDone").addEventListener("click",()=>closePortableTutorial(false));
- el("tutorialSetup").addEventListener("click",()=>closePortableTutorial(true));
- dialog.addEventListener("cancel",event=>{event.preventDefault();closePortableTutorial(false);});
- // Consume Escape before existing visualiser/compact shortcuts.
+ el("portableHelp").addEventListener("click",()=>tutorialIndex<0?openPortableTutorial():closePortableTutorial());
+ el("tutorialDone").addEventListener("click",closePortableTutorial);
+ el("tutorialBack").addEventListener("click",()=>showTutorialStep(tutorialIndex-1));
+ el("tutorialNext").addEventListener("click",()=>tutorialIndex===4?closePortableTutorial():showTutorialStep(tutorialIndex+1));
+ el("tutorialOther").addEventListener("click",()=>{
+  if(tutorialIndex!==1)return;
+  tutorialOtherPath=true;clearTutorialTargets();el("inventoryKind").setAttribute("data-tour-spotlight","yes");focusSetupControl("inventoryKind");
+  set("tutorialCopy","Choose an existing runtime and trusted loopback origin. Discover models only when ready. Discovery is not proof of local inference.");
+ });
+ el("guidedSetupToggle").addEventListener("click",()=>{if(tutorialIndex===0)showTutorialStep(1);});
+ el("portableCompactToggle").addEventListener("click",()=>{
+  if(tutorialIndex>=0){tutorialExplicitView=true;if(tutorialIndex<4&&compactMode)showTutorialStep(4);else{spotlightTutorial(false);updateTutorialStatus();}}
+ });
+ el("fullscreenToggle").addEventListener("click",()=>{if(tutorialIndex>=0&&fullScreen)closePortableTutorial();});
  window.addEventListener("keydown",event=>{
-  if(dialog.open&&event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();closePortableTutorial(false);}
+  if(tutorialIndex>=0&&event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();closePortableTutorial();}
  },true);
  let dismissed=false;try{dismissed=localStorage.getItem(tutorialPreferenceKey)==="yes"}catch(e){}
- if(!dismissed&&!compactMode)openPortableTutorial();
+ if(!dismissed&&!compactMode&&!fullScreen)openPortableTutorial();
 }
 if(portableUI){
  trimPortableCopy();
