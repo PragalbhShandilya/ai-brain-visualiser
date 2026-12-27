@@ -6,9 +6,11 @@ AI Brain Visualiser is a free, open-source **Ollama token usage monitor and loca
 
 Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
-**[Download source releases (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
+**[Download the latest stable Mac source release (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/latest)** · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
 Choose **Source code (zip)** on the release page. Free MIT-licensed source code for Apple Silicon, macOS 14+. Build locally; no signed prebuilt application is published. The `main` branch may contain newer development changes.
+
+**Windows and Linux (experimental):** [Try the local browser preview — source only](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1). Requires an existing Python 3.9+ installation and browser; no paid signing or automatic downloads. Windows reports device CPU and RAM where supported; Linux also includes aggregate network rates where available. Native Mac menus, export and power/model-process estimates are not included. This is not a native Windows/Linux app.
 
 ![Animated amber activity visualizer and Ollama usage dashboard on macOS with simulated metrics](docs/images/visualiser-demo-animated.gif)
 
@@ -33,7 +35,7 @@ No paid Apple Developer membership, Homebrew or separate Python packages are req
    ```
 
    Architecture should be `arm64`. Python should report 3.9 or newer.
-3. Download **Source code (zip)** from the [release page](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases), then unzip it into a writable folder such as Documents. Open Terminal, type `cd ` (with a trailing space), drag the extracted folder into Terminal, and press Enter. Run:
+3. Download **Source code (zip)** from the [latest stable Mac release page](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/latest), then unzip it into a writable folder such as Documents. Open Terminal, type `cd ` (with a trailing space), drag the extracted folder into Terminal, and press Enter. Run:
 
    ```sh
    bash "./Open Observatory.command"
