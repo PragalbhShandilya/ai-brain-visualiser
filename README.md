@@ -5,7 +5,7 @@ AI Brain Visualiser is a free, open-source **Ollama token monitor and local LLM 
 | Platform | Source release | Requirements |
 |---|---|---|
 | macOS (native, stable) | [Latest stable Mac release](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/latest) | Apple Silicon, macOS 14+, existing Python 3.9+, Apple Command Line Tools |
-| Windows / Linux (experimental local browser preview) | [Source preview](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1) | Existing Python 3.9+ and browser |
+| Windows / Linux (experimental local browser preview) | [Source preview](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.2) | Existing Python 3.9+ and browser |
 
 Choose **Source code (zip)**; there is no prebuilt installer, paid signing requirement or automatic dependency/model download. Windows reports CPU and RAM where supported; Linux also supports aggregate non-loopback network rates where available. Native Mac menus, export and power/model-process estimates are not included in the browser preview. Hosted Windows/Linux/Mac fixture checks passed; no physical Windows/Linux or actual browser certification.
 
@@ -57,12 +57,12 @@ Use the compact **Setup** guide in Usage for runtime, model and usage steps. The
 
 ### Windows and Linux quick start
 
-Download and extract the [experimental browser preview source ZIP](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.1), not the Mac source. With existing Python 3.9+ installed:
+Download and extract the [experimental browser preview source ZIP](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.2), not the Mac source. With existing Python 3.9+ installed:
 
 - Windows: double-click **Start Visualiser.cmd** or run `& '.\Start Visualiser.cmd'` in PowerShell. The guarded launcher lists already-installed Python runtimes and rejects Store aliases; it will not install Python.
 - Linux: run `sh ./start-visualiser.sh` from the extracted folder.
 
-Keep the terminal open and paste the printed literal loopback URL (normally `http://127.0.0.1:11435/observatory`) into your existing browser. To stop, restore the client endpoint, then press Ctrl+C in the monitor terminal. Closing the browser tab does not stop the monitor. [Full preview instructions and platform limits](https://github.com/PragalbhShandilya/ai-brain-visualiser/blob/v3.1.0-portable-preview.1/README.md#windows-and-linux--experimental-browser-preview).
+Keep the terminal open and paste the printed literal loopback URL (normally `http://127.0.0.1:11435/observatory`) into your existing browser. To stop, restore the client endpoint, then press Ctrl+C in the monitor terminal. Closing the browser tab does not stop the monitor. [Full preview instructions and platform limits](https://github.com/PragalbhShandilya/ai-brain-visualiser/blob/v3.1.0-portable-preview.2/README.md#windows-and-linux--experimental-browser-preview).
 
 ### Upgrade an existing source build
 
