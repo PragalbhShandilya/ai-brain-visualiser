@@ -402,9 +402,63 @@ header[hidden]{display:none!important}
 .setupGuideSteps li[data-state="attention"] .stepNumber{color:#e9bc77;border-color:#78623d}
 #guidedSetup .setupGuideActions{display:grid;gap:5px}
 #guidedSetup .setupGuideActions button{min-height:29px;font-size:10px;text-align:left;padding:5px 8px}
+/* Portable compact panel follows native UsageSummary/MonitorPanel tokens.
+   Scoped to compact browser only; the cinematic/full/native views are unchanged. */
+#portableCompactToggle[hidden],#compactDashboard[hidden],#compactSplit[hidden]{display:none!important}
+:root[data-ui-mode=portable][data-compact=on]{
+ color-scheme:dark light;--compact-bg:#181d24;--compact-surface:#252525;--compact-border:#343434;
+ --compact-fg:#e0e0e0;--compact-muted:#a8a8a8;--compact-blue:#92bdff;--compact-teal:#5ee3cc;
+ --compact-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+@media(prefers-color-scheme:light){:root[data-ui-mode=portable][data-compact=on]{
+ --compact-bg:#f1f2f4;--compact-surface:#fff;--compact-border:#e2e2e2;
+ --compact-fg:#252525;--compact-muted:#6d6d6d;--compact-blue:#2454ad;--compact-teal:#00665c;
+}}
+:root[data-ui-mode=portable][data-compact=on] body{background:var(--compact-bg);color:var(--compact-fg)}
+:root[data-ui-mode=portable][data-compact=on] .wrap{max-width:376px;padding:6px 8px;gap:6px}
+:root[data-ui-mode=portable][data-compact=on] header{border:0;padding:1px 2px;gap:6px;flex-wrap:wrap;min-height:28px}
+:root[data-ui-mode=portable][data-compact=on] .brand h1{font:600 12px/1.3 var(--compact-font);color:var(--compact-fg);letter-spacing:0}
+:root[data-ui-mode=portable][data-compact=on] .modebar,:root[data-ui-mode=portable][data-compact=on] header>.status,:root[data-ui-mode=portable][data-compact=on] .main{display:none!important}
+:root[data-ui-mode=portable][data-compact=on] #portableCompactToggle{font:600 11px/1.3 var(--compact-font);color:var(--compact-fg);border:1px solid var(--compact-border);background:var(--compact-surface);border-radius:7px;padding:4px 8px;min-height:25px}
+:root[data-ui-mode=portable][data-compact=on] #portableCompactToggle:focus-visible{outline:2px solid var(--compact-teal);outline-offset:2px}
+#compactDashboard{min-height:0;overflow:auto;flex:1 1 auto;display:flex;flex-direction:column;gap:5px;padding:1px;color:var(--compact-fg);font:12px/1.3 var(--compact-font);overscroll-behavior:contain}
+#compactDashboard>*{flex-shrink:0;min-width:0}
+.compactPanel{padding:12px 16px;border:1px solid var(--compact-border);border-radius:20px;background:var(--compact-surface);display:flex;flex-direction:column;gap:9px}
+.compactSummary{display:flex;align-items:center;gap:10px;min-width:0}
+.compactIcon{width:42px;height:42px;flex:0 0 42px;background:color-mix(in srgb,var(--compact-teal) 10%,transparent);border-radius:50%;display:grid;place-items:center;color:var(--compact-teal)}
+.compactIcon svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.compactIdentity{min-width:0}
+#compactModel{font:600 19px/1.2 var(--compact-font);margin:0;overflow-wrap:anywhere;color:var(--compact-fg)}
+.compactStatus{font:500 12px/1.35 var(--compact-font);color:var(--compact-muted);overflow-wrap:anywhere;margin-top:3px}
+.compactStatus[data-state=active]{color:var(--compact-teal)}
+.compactStatus:before{content:"◌";margin-right:5px}.compactStatus[data-state=active]:before{content:"≋"}
+.compactStatus[data-state=error]:before{content:"!"}
+.compactGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.compactToken{min-width:0}
+.compactToken label{font:500 12px/1.3 var(--compact-font);color:var(--compact-blue)}
+.compactToken:nth-child(2) label{color:var(--compact-teal)}
+.compactToken strong{display:block;font:650 24px/1.2 var(--compact-font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--compact-fg)}
+.compactToken small{font-size:10px;color:var(--compact-muted)}
+#compactSplit{height:4px;display:flex;gap:3px;margin:0;border-radius:6px}
+#compactSplitIn,#compactSplitOut{height:4px;border-radius:6px;min-width:0}
+#compactSplitIn{background:var(--compact-blue)}#compactSplitOut{background:var(--compact-teal)}
+#compactCoverage{font:400 12px/1.3 var(--compact-font);color:var(--compact-muted);margin:0;overflow-wrap:anywhere}
+.compactRateRow,.compactNetwork{display:flex;align-items:baseline;justify-content:space-between;gap:7px;min-width:0}
+.compactRateRow label{color:var(--compact-muted);font-size:13px}
+.compactRateRow strong{font:600 13px/1.3 var(--compact-font);font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.compactDivider{height:1px;background:var(--compact-border);margin:0}
+.compactResources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.compactResource{min-width:0}
+.compactResource label{font:500 11px/1.3 var(--compact-font);color:var(--compact-muted);overflow-wrap:anywhere}
+.compactResource strong{display:block;margin-top:3px;font:650 14px/1.25 var(--compact-font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.compactNetwork{font:500 12px/1.3 var(--compact-font);flex-wrap:wrap}
+.compactNetwork span{font-variant-numeric:tabular-nums;white-space:nowrap}
+#compactResourceScope,.compactFoot{font:400 10px/1.3 var(--compact-font);color:var(--compact-muted);margin:0;overflow-wrap:anywhere}
+.compactFoot{padding:0 5px}
+@media(max-width:320px){.compactPanel{padding:10px;gap:7px}.compactIcon{width:34px;height:34px;flex-basis:34px}.compactResources{gap:4px}.compactResource strong{font-size:12px}}
 </style></head><body><main class="wrap">
 <header id="appHeader"><div class="brand"><h1 id="productName">AI Brain Visualiser</h1></div>
-<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div></header>
+<div class="modebar"><button id="jarvisMode" aria-pressed="true">Visualiser 1</button><button id="ultronMode" aria-pressed="false">Visualiser 2</button></div><div id="status" class="status"><i></i><span id="statusText">CONNECTING</span></div><button id="portableCompactToggle" type="button" hidden aria-controls="compactDashboard" aria-pressed="false">Compact view</button></header>
 <div class="main"><section class="core panel" aria-label="Interactive activity visualiser"><canvas id="brain" tabindex="0" role="img" aria-label="Illustrative activity visualiser, with occasional decorative idle glows that do not indicate inference. Drag or flick to rotate, scroll to orbit, or click a schematic node. With keyboard focus, use arrow keys to orbit, plus or minus to zoom, and zero to reset zoom. Enter or Space selects the node nearest the centre; Shift plus arrow keys follow visible links. Escape clears inspection, stops manual momentum or exits Full Screen; automatic orbit may resume."></canvas>
 <div class="coreTop" id="coreTop"><div><h2 id="brainStyle" hidden>Visualiser 1 / Concentric core</h2><span class="mode" id="mode" hidden>Awaiting local model</span><span class="mode" id="brainSourceBadge" role="status" hidden>llama.cpp · unavailable</span></div><div><div class="opticControls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomReset" aria-label="Reset zoom">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="resetView">Reset orbit</button><button id="fullscreenToggle" aria-controls="appHeader telemetryPanel" aria-pressed="false" aria-label="Full Screen — hide controls and statistics within this window">Full Screen</button></div><div id="camera" class="visuallyHidden" aria-hidden="true"></div></div></div>
 <div class="coreBottom" id="coreBottom"><div><div id="nodeInfo" class="nodeName" role="status" aria-live="polite"></div></div></div></section>
@@ -493,11 +547,37 @@ header[hidden]{display:none!important}
  <div class="metric"><label>Server avg tok/s</label><strong id="llamaSpeed">—</strong></div>
  </div><p class="smallNote">Server aggregate · not per-model, per-request or billed counts. Requires an already enabled /metrics endpoint.</p><button id="llamaVisualSource" type="button" aria-pressed="false">Visualise server</button>
  </section>
-</section></aside></div></main>
+</section></aside></div>
+<section id="compactDashboard" aria-label="Compact local AI usage" hidden>
+ <div class="compactPanel">
+  <div class="compactSummary">
+   <span class="compactIcon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 7c-4-6-10-2-10 2C1 10 1 17 5 19c-2 5 3 9 7 7 1 3 4 2 4-1V7Zm0 0c4-6 10-2 10 2 5 1 5 8 1 10 2 5-3 9-7 7-1 3-4 2-4-1M6 9c3-1 5 1 5 4M5 19c3 1 6-1 6-4M26 9c-3-1-5 1-5 4M27 19c-3 1-6-1-6-4M11 21c2 0 3 2 3 3M21 21c-2 0-3 2-3 3"/></svg></span>
+   <div class="compactIdentity"><h2 id="compactModel">No model selected</h2><div id="compactStatus" class="compactStatus" role="status">Connecting</div></div>
+  </div>
+  <div class="compactGrid" aria-label="Selected Ollama model reported tokens">
+   <div class="compactToken"><label>Input tokens</label><strong id="compactIn">—</strong><small id="compactInNote">Not reported</small></div>
+   <div class="compactToken"><label>Output tokens</label><strong id="compactOut">—</strong><small id="compactOutNote">Not reported</small></div>
+  </div>
+  <div id="compactSplit" hidden aria-hidden="true"><span id="compactSplitIn"></span><span id="compactSplitOut"></span></div>
+  <p id="compactCoverage">Routed coverage unavailable</p>
+  <div class="compactRateRow"><label id="compactRateLabel">Throughput</label><strong id="compactRate">—</strong></div>
+  <div class="compactDivider" aria-hidden="true"></div>
+  <div class="compactResources" aria-label="Device resources and estimated Ollama uplift">
+   <div class="compactResource"><label id="compactCPULabel">CPU</label><strong id="compactCPU">—</strong></div>
+   <div class="compactResource"><label id="compactRAMLabel">RAM</label><strong id="compactRAM">—</strong></div>
+   <div class="compactResource"><label>Ollama uplift est.</label><strong id="compactAI">—</strong></div>
+  </div>
+  <div class="compactNetwork"><span id="compactNetworkLabel">Device network</span><span><span aria-label="Device receive">↓</span> <span id="compactRX">—</span> &nbsp;<span aria-label="Device send">↑</span> <span id="compactTX">—</span></span></div>
+  <p id="compactResourceScope">Device totals only; — unavailable.</p>
+ </div>
+ <p class="compactFoot">— unavailable · browser view, not a widget. Full dashboard for setup and other runtimes.</p>
+</section>
+</main>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), canvas=el("brain"),ctx=canvas.getContext("2d");
 const portableUI=document.documentElement.dataset.uiMode==="portable";
+let compactMode=false,compactPriorPaused=false,compactState=null;
 const portableHost=portableUI&&["windows","linux","macos"].includes(document.documentElement.dataset.hostPlatform)?document.documentElement.dataset.hostPlatform:"unknown";
 const palettes={jarvis:{main:[255,172,60],bright:[255,222,142],hot:[255,250,231],faint:[218,105,38],shell:[255,177,67],glow:[154,60,8],secondary:[110,196,245]},ultron:{main:[77,191,255],bright:[185,241,255],hot:[239,253,255],faint:[53,122,226],shell:[85,186,249],glow:[9,64,129],secondary:[151,216,255]}};
 let visualMode="jarvis",selected=-1,projection=[],drag=null,moved=false,geom,events=[],pulse=0,sequence=0,viewW=0,viewH=0,lastFrame=0,fitTop=58,fitBottom=46;
@@ -603,7 +683,7 @@ function updateRenderPressure(state){
  renderPressure=!!(busy&&known&&(renderPressure?cpu>=60:cpu>=75));
 }
 function scheduleFrame(staticRedraw=false){
- if(!renderVisible||frameHandle!==null||(visualPaused&&!staticRedraw))return;
+ if(compactMode||!renderVisible||frameHandle!==null||(visualPaused&&!staticRedraw))return;
  frameHandle=requestAnimationFrame(now=>{
   frameHandle=null;
   if(!visualPaused)observeVSync(now);
@@ -1100,6 +1180,7 @@ function backingScale(w,h,dpr){
 }
 let canvasScale=1;
 function adjust(){
+ if(compactMode)return;
  const bounds=canvas.getBoundingClientRect(),d=backingScale(bounds.width,bounds.height,window.devicePixelRatio);
  viewW=bounds.width;viewH=bounds.height;
  fitTop=Math.max(50,(el("coreTop").offsetHeight||36)+20);
@@ -1596,6 +1677,7 @@ function frameDue(now,interval){
  return true;
 }
 function frame(now,staticRedraw=false){
+ if(compactMode)return;
  if(!renderVisible||(visualPaused&&!staticRedraw))return;
  expireLlamaVisual(now);
  const w=viewW,h=viewH;if(!w||!h){scheduleFrame();return;}
@@ -2578,6 +2660,7 @@ function render(s){
  const origin=location.origin,canRoute=!secondaryWindow&&typeof s.model==="string"&&s.model_ready!==false&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(s.model);
  set("ollamaCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:OLLAMA_HOST="'+origin+'"; ollama run '+s.model:"OLLAMA_HOST="+origin+" ollama run "+s.model):"Select a confirmed installed local model first.");
  set("codexCmd",canRoute?(portableUI&&portableHost==="windows"?'$env:CODEX_OSS_BASE_URL="'+origin+'/v1"; codex --oss --local-provider ollama -m '+s.model:"CODEX_OSS_BASE_URL="+origin+"/v1 codex --oss --local-provider ollama -m "+s.model):"Optional per-client connection instructions appear here.");
+ if(portableUI){compactState=compactProjection(s);syncCompact();}
 }
 function monitorDisconnected(){
  refreshGuidedSetup(null);
@@ -2608,6 +2691,7 @@ function monitorDisconnected(){
  renderPower(null);renderAIPower(null);renderResources(null,null);
  set("statsNote","Showing the last received snapshot.");
  el("modelSelect").disabled=true;set("modelSetupNote","Local monitor unavailable; reconnecting.");set("routeCoverage","Exact routing unavailable");set("ollamaCmd","Local monitor unavailable; reconnect before routing.");set("codexCmd","Local monitor unavailable; reconnect before routing.");
+ compactState=null;syncCompact();
 }
 let telemetryTimer=null,telemetryInFlight=false,telemetryWake=false,telemetryGeneration=0;
 // Visible active polling remains 250ms. Idle uses 500ms (ambient freshness
@@ -2645,6 +2729,68 @@ async function tick(){
  }
 }
 
+// Mirrors native UsageSummary semantics; no raw payload or request is retained.
+function compactProjection(s){
+ const ready=s?.connected===true&&s.model_ready===true;
+ const safeCount=n=>Number.isSafeInteger(n)&&n>=0;
+ const total=ready&&safeCount(s.finished)?s.finished:0,i=ready&&safeCount(s.input_reports)&&s.input_reports<=total?s.input_reports:0,o=ready&&safeCount(s.output_reports)&&s.output_reports<=total?s.output_reports:0;
+ const both=ready&&safeCount(s.counts_missing)&&s.counts_missing<=total?Math.min(total-s.counts_missing,i,o):0;
+ const input=i>0&&safeCount(s.total_input)?s.total_input:null,output=o>0&&safeCount(s.total_output)?s.total_output:null;
+ const routed=ready?s.active.filter(r=>r.model_match===true):[],stream=routed.filter(r=>(r.fragments||0)>0||(r.live_packets||0)>0).sort((a,b)=>(a.progress_age??Infinity)-(b.progress_age??Infinity))[0];
+ const fresh=stream&&typeof stream.progress_age==="number"&&Number.isFinite(stream.progress_age)&&stream.progress_age>=0&&stream.progress_age<=5;
+ const status=!s?.connected?"Ollama offline":!ready?"Select a verified local model":fresh?"Observed routed stream":stream?"Awaiting further stream progress":routed.length?"Awaiting model output":s.active.some(r=>r.model_match===false)?"Model mismatch · counts excluded":s.runner?.active?"Runner active · activity only":s.runner?.available?"No observed activity":"Activity attribution unavailable";
+ const coverage=!ready?"Routed coverage unavailable":!total?"No completed routed requests":both===total&&i===total&&o===total?both+"/"+total+" routed completions with both counts":both+"/"+total+" both counts · in "+i+"/"+total+" · out "+o+"/"+total;
+ let rateLabel="Throughput",rate="—";
+ const validNumber=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0;
+ if(fresh&&safeCount(stream.live_tokens)&&stream.live_packets>1&&validNumber(stream.elapsed)&&validNumber(stream.first)&&stream.elapsed-stream.first>.25){
+  rateLabel="Token stream";rate=fmt(stream.live_tokens/(stream.elapsed-stream.first),1)+" events/s";
+ }else if(ready&&!routed.length&&!s.active.some(r=>r.model_match===false)){
+  const last=s.recent.find(r=>r.status==="complete"&&r.model_match===true&&safeCount(r.output));
+  if(last&&validNumber(last.rate)){rateLabel="Last native rate";rate=fmt(last.rate,1)+" tokens/s";}
+  else if(last&&validNumber(last.elapsed)&&last.elapsed>0){rateLabel="Last wall avg.";rate=fmt(last.output/last.elapsed,1)+" tokens/s";}
+ }
+ return {model:typeof s?.model==="string"&&ready?s.model:"No model selected",status,state:fresh?"active":!ready||status.startsWith("Model mismatch")?"error":"idle",
+   input,output,coverage,share:total>0&&both===total&&i===total&&o===total&&input>0&&output>0?input/(input+output):null,rateLabel,rate,
+   uplift:fresh?el("aiPowerWatts").textContent.replace(/^≈ /,""):"—"};
+}
+function syncCompact(){
+ if(!compactMode)return;
+ const c=compactState||{model:"No fresh data",status:"Monitor unavailable · data not current",state:"error",input:null,output:null,coverage:"Routed coverage unavailable",share:null,rateLabel:"Throughput",rate:"—",uplift:"—"};
+ set("compactModel",c.model);set("compactStatus",c.status);el("compactStatus").dataset.state=c.state;
+ // Unknown totals stay distinct; the split is only shown for complete reports.
+ set("compactIn",c.input===null?"—":count(c.input));set("compactOut",c.output===null?"—":count(c.output));
+ el("compactInNote").hidden=c.input!==null;el("compactOutNote").hidden=c.output!==null;
+ set("compactCoverage",c.coverage);const split=el("compactSplit");split.hidden=c.share===null;
+ if(c.share!==null){el("compactSplitIn").style.flexGrow=String(c.share);el("compactSplitOut").style.flexGrow=String(1-c.share);}
+ set("compactRateLabel",c.rateLabel);set("compactRate",c.rate);
+ const copy=(from,to)=>set(to,el(from).textContent);
+ const networkLabel=portableHost==="macos"?"Mac network":portableHost==="windows"?"Windows network":"Linux network";
+ copy("deviceCPULabel","compactCPULabel");copy("deviceRAMLabel","compactRAMLabel");
+ copy("deviceCPU","compactCPU");set("compactRAM",el("deviceRAM").textContent.replace(/ \/ /,"/").replace(/\.0 GiB$/," GiB"));
+ copy("deviceRX","compactRX");copy("deviceTX","compactTX");set("compactNetworkLabel",networkLabel);
+ set("compactAI",c.uplift);
+ const power=el("powerWatts").textContent;
+ const scope=portableHost==="macos"?(power==="—"?"Device power —; uplift estimates extra Mac power above idle.":el("powerLabel").textContent+" "+power+"; uplift above idle."):portableHost==="windows"?"Network and power unavailable; CPU single-group only.":"Power unavailable; non-loopback network may overlap.";
+ set("compactResourceScope",scope);
+ el("compactCPU").title=el("deviceCPUScope").textContent;el("compactRAM").title=el("deviceRAMScope").textContent;el("compactRX").title=el("deviceNetworkScope").textContent;el("compactTX").title=el("deviceNetworkScope").textContent;
+}
+function setCompact(on,updateURL=true){
+ if(!portableUI||secondaryWindow)return;
+ on=!!on;if(on===compactMode)return;
+ const button=el("portableCompactToggle");
+ if(on){
+  compactPriorPaused=visualPaused;compactMode=true;setFullScreen(false,false);
+  document.documentElement.dataset.compact="on";el("compactDashboard").hidden=false;
+  setRenderPaused(true);if(frameHandle!==null){cancelAnimationFrame(frameHandle);frameHandle=null;}
+  syncCompact();
+ }else{
+  compactMode=false;document.documentElement.dataset.compact="off";el("compactDashboard").hidden=true;
+  setRenderPaused(compactPriorPaused);adjust();
+ }
+ button.textContent=on?"Full dashboard":"Compact view";button.setAttribute("aria-pressed",String(on));
+ const pauseButton=el("portablePause");if(pauseButton){pauseButton.textContent=visualPaused?"Resume":"Pause";pauseButton.setAttribute("aria-pressed",String(visualPaused));}
+ if(updateURL)try{const url=new URL(location.href);if(on)url.searchParams.set("view","compact");else if(url.searchParams.get("view")==="compact")url.searchParams.delete("view");history.replaceState(null,"",url);}catch(e){}
+}
 if(portableUI){
  // Browser visibility/focus, separate from native WKWebView callbacks.
  el("portableNotice").hidden=false;
@@ -2661,6 +2807,10 @@ if(portableUI){
  window.addEventListener("focus",browserVisibility);window.addEventListener("blur",browserVisibility);
  browserVisibility();
  renderResources(null,null);renderPower(null);renderAIPower(null);
+ const compactToggle=el("portableCompactToggle");compactToggle.hidden=secondaryWindow;
+ compactToggle.addEventListener("click",()=>setCompact(!compactMode));
+ window.addEventListener("keydown",event=>{if(event.key==="Escape"&&compactMode){event.preventDefault();setCompact(false);compactToggle.focus();}});
+ if(new URLSearchParams(location.search).get("view")==="compact")setCompact(true,false);
 }
 tick();
 </script></body></html>
