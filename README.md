@@ -9,7 +9,7 @@ AI Brain Visualiser is a free, open-source **Ollama token monitor and local LLM 
 
 Choose **Source code (zip)**; there is no prebuilt installer, paid signing requirement or automatic dependency/model download. Windows reports CPU and RAM where supported; Linux also supports aggregate non-loopback network rates where available. Native Mac menus, export and power/model-process estimates are not included in the browser preview. Hosted Windows/Linux/Mac fixture checks passed; no physical Windows/Linux or actual browser certification.
 
-[Build on your Mac](#build-and-open-on-your-mac) · [Windows/Linux quick start](#windows-and-linux-quick-start) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
+[Build on your Mac](#build-and-open-on-your-mac) · [Windows/Linux quick start](#windows-and-linux-quick-start) · [Connect token tracking](#connect-token-tracking) · [Menu bar and widget](#menu-bar-and-desktop-widget) · [Contribute](CONTRIBUTING.md)
 
 ![AI Brain Visualiser v3.0.1 showing animated amber and blue local LLM activity graphs and sample Ollama token usage metrics](docs/images/visualiser-demo-animated.gif)
 
@@ -168,6 +168,20 @@ Unavailable or stale measurements are displayed as unknown, not invented values.
 Choose **Session charts** in the primary visualiser for up to 10 minutes of numeric observations at five-second resolution. The charts distinguish selected Ollama reported totals/count coverage, native eval and wall completion rates, whole-Mac estimated RAM, and estimated Ollama incremental energy only during valid covered adjacent sensor intervals. Optional llama.cpp charts remain separate server aggregates. Unavailable intervals are gaps, not zeros. The charts use existing live samples and bounded memory only; they add no polling or animation loops, and do not include LM Studio's separate route aggregate.
 
 On the native Mac app, after enabling **Show Menu Bar Monitor**, explicitly select **Keep Monitoring After Last Window Closes** in its menu to keep the same owned local monitor running without a visualiser window. OFF by default each launch. The menu remains Ollama-scoped (device resources remain whole Mac), and can reopen the app. Choose Quit, or turn off/hide the monitor while windowless, to stop it. No background daemon, login item, or hidden animated window is created.
+
+### Menu bar and desktop widget
+
+**Menu bar monitor — available now on native Mac.** Choose **AI Brain Visualiser > Show Menu Bar Monitor** to view a compact Ollama status and open its menu for reported counts, coverage, speed, estimated power and Mac resources. It can keep monitoring after the final window closes only with explicit opt-in.
+
+![Menu bar monitor illustrative preview showing the actual menu presentation fields and synthetic sample metrics](docs/images/menu-bar-preview.png)
+
+*Illustrative menu preview rendered from the native presentation values with synthetic sample data; not a live desktop screenshot.*
+
+**Desktop WidgetKit — source prototype only, not installable yet.** The small and medium widget views show a recent timestamped usage snapshot rather than live streaming. [Prototype and packaging requirements](prototypes/WidgetKit/README.md).
+
+![Small and expanded medium previews rendered from the experimental desktop WidgetKit prototype with synthetic sample metrics](docs/images/desktop-widget-prototype.png)
+
+*Rendered source prototype, synthetic data. The medium layout is enlarged in this preview for readability; final WidgetKit layout and signed extension are not yet shipped.*
 
 ## Experimental LM Studio text-chat token tracking
 
