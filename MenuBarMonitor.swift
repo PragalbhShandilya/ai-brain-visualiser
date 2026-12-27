@@ -59,6 +59,14 @@ struct MenuBarPresentation {
     var upload = "—"
     var status: String { summary.activity.label }
 
+    // The branded icon identifies the monitor; reserve text for compact usage.
+    func statusItemTitle(hasIcon: Bool) -> String {
+        guard hasIcon else { return title }
+        if title == "Ollama" { return "" }
+        let prefix = "Ollama "
+        return title.hasPrefix(prefix) ? String(title.dropFirst(prefix.count)) : title
+    }
+
     static let unavailable = Self(summary: UsageSummary(activity: .unavailable, model: "No fresh data"), title: "Ollama —")
 
     static func valid(_ x: Double?) -> Double? {
@@ -271,6 +279,14 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
         pollEpoch += 1
         let status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         self.item = status
+        // Reuse the exact app icon, with a compact 18-point presentation.
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "png"),
+           let brand = NSImage(contentsOf: url) {
+            brand.size = NSSize(width: 18, height: 18)
+            brand.isTemplate = false
+            status.button?.image = brand
+            status.button?.imagePosition = .imageLeft
+        }
         status.menu = makeMenu()
         present(.unavailable)
         let timer = Timer(timeInterval: 3, repeats:true) { [weak self] _ in self?.poll() }
@@ -360,7 +376,7 @@ final class MenuBarMonitor: NSObject, NSMenuDelegate {
     func present(_ value: MenuBarPresentation) {
         latest = value
         if menuOpen { panel?.rootView = MonitorPanel(value: value) }
-        item?.button?.title = value.title
+        item?.button?.title = value.statusItemTitle(hasIcon: item?.button?.image != nil)
         item?.button?.toolTip = "\(value.status) · \(value.summary.model)"
         item?.button?.setAccessibilityLabel("Ollama usage monitor")
         item?.button?.setAccessibilityValue("\(value.summary.model), \(value.status), \(value.summary.speed?.reading ?? "Speed unknown")")

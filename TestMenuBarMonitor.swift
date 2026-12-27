@@ -17,6 +17,8 @@ struct TestMenuBarMonitor {
         let idle = try show()
         precondition(idle.status == "No observed activity" && idle.summary.input == nil && idle.summary.output == nil && idle.title == "Ollama")
         precondition(idle.summary.uplift == "—" && idle.summary.inputShare == nil)
+        precondition(idle.statusItemTitle(hasIcon: true).isEmpty && idle.statusItemTitle(hasIcon: false) == "Ollama")
+        precondition(MenuBarPresentation.unavailable.statusItemTitle(hasIcon: true) == "—")
         let zero = try show(["finished":1,"input_reports":1,"output_reports":1])
         precondition(zero.summary.input == 0 && zero.summary.output == 0 && zero.summary.inputShare == nil)
         let offline = try show(["connected":false, "finished":1,"input_reports":1,"total_input":20])
@@ -28,6 +30,7 @@ struct TestMenuBarMonitor {
         let stream: [String:Any]  = ["model_match":true,"fragments":5,"live_packets":4,"live_tokens":10,"elapsed":3.0,"first":1.0,"progress_age":0.1]
         let current = try show(["active":[stream],"ai_power":["watts":4.2]])
         precondition(current.status == "Observed routed stream" && current.summary.speed?.reading == "5.0 events/s" && current.summary.uplift == "4.2 W" && current.title.hasPrefix("Ollama "))
+        precondition(current.statusItemTitle(hasIcon: true) == "5.0 events/s" && current.statusItemTitle(hasIcon: false).hasPrefix("Ollama "))
         let stalled = try show(["active":[stream.merging(["progress_age":20.0]){_,b in b}]])
         precondition(stalled.summary.speed == nil && stalled.summary.uplift == "—" && stalled.status == "Awaiting further stream progress")
         let concurrent = try show(["active":[stream.merging(["progress_age":20.0]){_,b in b},stream],"ai_power":["watts":4.2]])
