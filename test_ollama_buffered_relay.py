@@ -12,7 +12,7 @@ MODEL="fixture:1"
 tags={"models":[{"name":MODEL,"size":5,"digest":"a"*64}]}
 running={"models":[{"name":MODEL,"size":5,"digest":"a"*64}]}
 def reply(text):
- return json.dumps({"response":text,"done":True,"prompt_eval_count":3,"eval_count":5},separators=(",",":")).encode()
+ return json.dumps({"response":text,"done":True,"prompt_eval_count":3,"prompt_eval_duration":200000000,"eval_count":5,"eval_duration":1000000000},separators=(",",":")).encode()
 small=reply("SYNTHETIC")
 exact=reply("X"*(m.BUFFERED_REPLY_LIMIT-len(reply(""))))
 large=reply("Y"*(m.BUFFERED_REPLY_LIMIT-len(reply(""))+37))
@@ -51,6 +51,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as fixture,m.Server(0,fixture.
   assert st["finished"]==successes and st["failed"]==failures,current
   assert st["total_input"]==3*successes and st["total_output"]==5*successes,current
   assert st["recent"][0]["input"]==(3 if valid else None),current
+  row=st["recent"][0];assert tuple(row[k] for k in ("prompt_eval","prompt_rate","eval","rate"))==((.2,15,1,5) if valid else (None,None,None,None)),current
  # Non-inference/status responses still relay all bytes, with no accounting.
  c=http.client.HTTPConnection("127.0.0.1",proxy.server_port,timeout=5)
  c.request("GET","/v1/models")

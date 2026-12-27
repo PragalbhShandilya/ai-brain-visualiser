@@ -10,6 +10,7 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -B test_monitor.py
 "$PYTHON" -B test_ollama_stream_framing.py
 "$PYTHON" -B test_ollama_buffered_relay.py
+"$PYTHON" -B test_native_phase_rates.py
 "$PYTHON" -B test_model_aliases.py
 "$PYTHON" -B test_power_accuracy.py
 "$PYTHON" -B test_discovery_endpoint.py

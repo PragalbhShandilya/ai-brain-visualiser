@@ -9,8 +9,8 @@ spec=importlib.util.spec_from_file_location("monitor","gemma-monitor.py"); m=imp
 MODEL="fixture:1"
 tags={"models":[{"name":MODEL,"size":5,"digest":"a"*64}]}
 running={"models":[{"name":MODEL,"size":5,"digest":"a"*64}]}
-native=b'{"done":true,"prompt_eval_count":3,"eval_count":5}\n'
-chat=b'data: {"choices":[{"index":0,"finish_reason":"stop","delta":{}}],"usage":{"prompt_tokens":2,"completion_tokens":7}}\n\ndata: [DONE]\n\n'
+native=b'{"done":true,"prompt_eval_count":3,"prompt_eval_duration":200000000,"eval_count":5,"eval_duration":1000000000}\n'
+chat=b'data: {"choices":[{"index":0,"finish_reason":"stop","delta":{}}],"usage":{"prompt_tokens":2,"completion_tokens":7},"prompt_eval_duration":200000000,"eval_duration":1000000000}\n\ndata: [DONE]\n\n'
 responses=b'event: response.completed\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":4,"output_tokens":6}}}\n\n'
 cases={
  "native-good":("/api/chat","application/x-ndjson",native,0,True),
@@ -57,5 +57,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as fixture,m.Server(0,fixture.
   assert st["finished"]==successes and st["failed"]==failures,current
   assert st["total_input"]==input_total and st["total_output"]==output_total,current
   assert st["recent"][0]["status"]==("complete" if valid else "error / disconnected"),current
+  row=st["recent"][0];timings=tuple(row[k] for k in ("prompt_eval","prompt_rate","eval","rate"))
+  assert timings==((.2,15,1,5) if valid and path=="/api/chat" else (None,None,None,None)),(current,timings)
  proxy.shutdown();fixture.shutdown()
 print("PASS complete native/compatible/Responses streams; short declared lengths and named SSE errors/mismatches excluded while original bytes forwarded")

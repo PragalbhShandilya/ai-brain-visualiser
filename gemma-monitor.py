@@ -91,6 +91,15 @@ def token_count(x):
 def seconds(value):
     n=number(value)
     return None if n is None else n/1e9
+def native_phase_duration(value):
+    # Ollama documents integer nanoseconds; zero or malformed values
+    # cannot establish a usable measured phase duration.
+    return value/1e9 if isinstance(value,int) and not isinstance(value,bool) and 0<value<=10**18 else None
+def native_phase_rate(count,duration):
+    n=token_count(count)
+    if n is None or duration is None:return None
+    result=n/duration
+    return result if math.isfinite(result) else None
 
 class IncrementalPower:
     """Conservative whole-device uplift during confirmed routed inference.
@@ -219,7 +228,7 @@ class Monitor:
         # Explicit one-time upgrade handoff: no prompt / response content and no disk history.
         if not isinstance(snapshot,dict) or snapshot.get("model")!=self.model or snapshot.get("active"):return
         fields=["finished","failed","fragments","total_input","total_output","counts_missing","input_reports","output_reports","cached_reports","total_cached"]
-        row_fields=("id","model","endpoint","client","first","fragments","live_tokens","live_packets","expect_live","input","output","cached","rate","eval","load","model_match","elapsed","status")
+        row_fields=("id","model","endpoint","client","first","fragments","live_tokens","live_packets","expect_live","input","output","cached","rate","eval","prompt_rate","prompt_eval","load","model_match","elapsed","status")
         with self.lock:
             for key in fields:
                 val=number(snapshot.get(key))
@@ -248,7 +257,7 @@ class Monitor:
             self.ai_power.unavailable("request changed; collecting fresh active power samples")
             self.counter+=1; rid=self.counter
             self.active[rid]={"id":rid,"model":model,"endpoint":path,"client":client,"started":time.monotonic(),
-                              "first":None,"last_progress":None,"fragments":0,"live_tokens":0,"live_packets":0,"expect_live":expect_live,"input":None,"output":None,"cached":None,"rate":None,"eval":None,"load":None,"model_match":True}
+                              "first":None,"last_progress":None,"fragments":0,"live_tokens":0,"live_packets":0,"expect_live":expect_live,"input":None,"output":None,"cached":None,"rate":None,"eval":None,"prompt_rate":None,"prompt_eval":None,"load":None,"model_match":True}
             return rid
     def inspect(self,rid,payload,final=False):
         if not isinstance(payload,dict): return
@@ -273,7 +282,7 @@ class Monitor:
                     self.fragments=max(0,self.fragments-r["fragments"])
                     self.activity_revision+=1
                 r["model_match"]=False
-                r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["load"]=None
+                r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["prompt_rate"]=r["prompt_eval"]=r["load"]=None
                 r["fragments"]=r["live_tokens"]=r["live_packets"]=0
                 r["first"]=r["last_progress"]=None;r["expect_live"]=False
                 r.pop("_final_usage",None)
@@ -336,11 +345,18 @@ class Monitor:
             detail=usage.get("input_tokens_details",usage.get("prompt_tokens_details",{}))
             if cache is None and isinstance(detail,dict):cache=token_count(detail.get("cached_tokens"))
             # Missing final usage must remain missing, even after provisional usage.
-            duration=seconds(payload.get("eval_duration"));load=seconds(payload.get("load_duration"))
+            # Native timing belongs only to the two Ollama native endpoints
+            # and raw native counts. A compatible usage field cannot establish
+            # a phase rate even if an implementation returns extra timings.
+            native=endpoint in ("/api/chat","/api/generate")
+            duration=native_phase_duration(payload.get("eval_duration")) if native else None
+            prompt_duration=native_phase_duration(payload.get("prompt_eval_duration")) if native else None
+            load=seconds(payload.get("load_duration")) if native else None
             # Keep candidate metadata private until successful delivery and
             # terminal stream validation. Do not expose it as exact mid-request.
-            r["_final_usage"]=dict(input=inp,output=out,cached=cache,eval=duration,load=load,
-                                   rate=out/duration if duration and out is not None else None)
+            r["_final_usage"]=dict(input=inp,output=out,cached=cache,eval=duration,load=load,prompt_eval=prompt_duration,
+                                   rate=native_phase_rate(payload.get("eval_count"),duration),
+                                   prompt_rate=native_phase_rate(payload.get("prompt_eval_count"),prompt_duration))
     def end(self,rid,ok):
         with self.lock:
             r=self.active.pop(rid,None)
@@ -350,12 +366,12 @@ class Monitor:
             r["elapsed"]=time.monotonic()-r.pop("started")
             if r.pop("api_error",False):ok=False
             if not r["model_match"]:
-                ok=False; r["input"]=r["output"]=r["cached"]=r["rate"]=None
+                ok=False; r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["prompt_rate"]=r["prompt_eval"]=r["load"]=None
                 r["status"]="model mismatch"
             else:r["status"]="complete" if ok else "error / disconnected"
             candidate=r.pop("_final_usage",None)
             if ok and candidate:r.update(candidate)
-            if not ok:r["input"]=r["output"]=r["cached"]=r["rate"]=None
+            if not ok:r["input"]=r["output"]=r["cached"]=r["rate"]=r["eval"]=r["prompt_rate"]=r["prompt_eval"]=r["load"]=None
             # Only aggregate final available counts on successfully delivered requests.
             if ok:
                 self.finished+=1

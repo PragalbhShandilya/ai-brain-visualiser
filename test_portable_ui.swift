@@ -39,15 +39,27 @@ final class Gate:NSObject,WKNavigationDelegate {
         Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));check(renderVisible&&visualPaused,'visibility resumed explicit pause');
         el('portablePause').click();check(!visualPaused,'explicit resume failed');
         check(!el('portableCompactToggle').hidden&&el('compactDashboard').hidden,'compact control missing or default changed');
-        const sample={...fixture,finished:3,requests:3,total_input:1248,total_output:486,input_reports:3,output_reports:3,recent:[{model_match:true,status:'complete',input:354,output:92,rate:19.4,elapsed:5.5}]};
+        const sample={...fixture,finished:3,requests:3,total_input:1248,total_output:486,input_reports:3,output_reports:3,recent:[{model_match:true,status:'complete',endpoint:'/api/chat',input:354,output:92,prompt_eval:2,prompt_rate:177,eval:4,rate:23,elapsed:6.5}]};
         render(sample);
         el('portableCompactToggle').click();
         check(compactMode&&visualPaused&&!el('compactDashboard').hidden&&frameHandle===null,'compact did not suspend canvas');
-        check(el('compactIn').textContent==='1,248'&&el('compactOut').textContent==='486'&&el('compactRate').textContent==='19.4 tokens/s'&&el('compactCoverage').textContent==='3/3 routed completions with both counts'&&!el('compactSplit').hidden,'reported totals/rate/coverage lost');
+        check(el('compactIn').textContent==='1,248'&&el('compactOut').textContent==='486'&&el('compactRate').textContent==='23.0 tokens/s'&&el('compactObservedRate').hidden&&el('compactPromptNative').textContent==='177.0 tokens/s'&&el('compactOutputNative').textContent==='23.0 tokens/s'&&el('promptNativeRate').textContent==='177.0 tok/s'&&el('outputNativeRate').textContent==='23.0 tok/s'&&el('compactCoverage').textContent==='3/3 routed completions with both counts'&&!el('compactSplit').hidden,'reported totals/rate/coverage lost');
         render({...sample,input_reports:2,output_reports:1,counts_missing:2});check(el('compactCoverage').textContent==='1/3 both counts · in 2/3 · out 1/3'&&el('compactSplit').hidden,'partial reports coverage false');
         render({...sample,active:[{id:4,model_match:true,fragments:5,live_packets:4,live_tokens:60,elapsed:4,first:1,progress_age:.1}]});
         check(el('compactRate').textContent==='20.0 events/s'&&el('compactStatus').textContent==='Observed routed stream','live events mislabeled');
         check(mac?el('compactAI').textContent==='5.0 W':el('compactAI').textContent==='—','power attribution wrong');
+        check(!el('compactObservedRate').hidden&&el('compactPromptNative').textContent==='177.0 tokens/s'&&el('compactOutputNative').textContent==='23.0 tokens/s','live stream overwrote last native phases');
+        render({...sample,active:[{id:4,model_match:true,fragments:0,live_packets:0,elapsed:2}]});
+        check(!el('compactPhaseNote').hidden&&el('compactPhaseNote').textContent.includes('queue, load and prompt evaluation')&&el('rateNote').textContent.includes('queue, load and prompt evaluation'),'waiting mislabeled as measured prompt');
+        render({...sample,recent:[{...sample.recent[0],endpoint:'/v1/chat/completions',elapsed:4,rate:999,prompt_rate:999}]});
+        check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—'&&el('compactRate').textContent==='23.0 tokens/s'&&el('compactRateLabel').textContent==='Last wall avg.'&&!el('compactObservedRate').hidden,'compatible timing was fabricated');
+        render({...sample,recent:[{...sample.recent[0],prompt_eval:0,eval:null}]});check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—','invalid phase shown');
+        render({...sample,recent:[{...sample.recent[0],input:0,output:0,prompt_rate:0,rate:0}],total_input:0,total_output:0});check(el('compactPromptNative').textContent==='0.0 tokens/s'&&el('compactOutputNative').textContent==='0.0 tokens/s','genuine reported zero phase lost');
+        render({...sample,recent:[{...sample.recent[0],input:null,output:null}]});check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—','missing count phase leaked');
+        render({...sample,model_ready:undefined});check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—','unknown identity stale phase leaked');
+        render({...sample,model_ready:false});check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—','unverified model stale phase leaked');
+        render({...sample,active:[{id:44,model_match:false,fragments:5}]});check(el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—','mismatch phase leaked');
+
         render({...sample,total_input:0,total_output:0});check(el('compactIn').textContent==='0'&&el('compactOut').textContent==='0'&&el('compactSplit').hidden,'genuine zero split fabricated');
         render({...sample,total_input:Number.MAX_SAFE_INTEGER+1});check(el('compactIn').textContent==='—'&&el('compactSplit').hidden,'unsafe count fabricated');
         render(sample);
@@ -58,7 +70,7 @@ final class Gate:NSObject,WKNavigationDelegate {
         check(el('compactModel').textContent==='demo:7b'&&el('compactStatus').textContent==='Activity attribution unavailable','model/status incorrect');
         check(el('compactDashboard').scrollWidth<=el('compactDashboard').clientWidth+1,'compact view horizontal clipping');
         const beforeSequence=sequence;addPulse(1);adjust();scheduleFrame(true);check(frameHandle===null&&sequence===beforeSequence,'compact allocated canvas work');
-        monitorDisconnected();check(el('compactStatus').textContent.includes('data not current')&&el('compactIn').textContent==='—'&&el('compactSplit').hidden&&el('compactCPU').textContent==='—','stale compact state');
+        monitorDisconnected();check(el('compactStatus').textContent.includes('data not current')&&el('compactPromptNative').textContent==='—'&&el('compactOutputNative').textContent==='—'&&el('compactIn').textContent==='—'&&el('compactSplit').hidden&&el('compactCPU').textContent==='—','stale compact state');
         render(fixture);check(el('compactIn').textContent==='—'&&el('compactInNote').textContent==='Not reported','unknown fabricated as zero');
         window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));check(!compactMode&&!visualPaused&&el('compactDashboard').hidden,'Escape full dashboard resume failed');
         el('portablePause').click();setCompact(true,false);setCompact(false,false);check(visualPaused,'prior explicit pause lost');
