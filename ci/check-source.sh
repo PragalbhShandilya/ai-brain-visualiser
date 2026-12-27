@@ -8,6 +8,7 @@ PYTHON="${PYTHON:-python3}"
 "$PYTHON" -c 'import sys;assert sys.version_info >= (3,9)'
 "$PYTHON" -B -m unittest -v test_inventory.py test_device_resources.py
 "$PYTHON" -B test_monitor.py
+"$PYTHON" -B test_model_aliases.py
 "$PYTHON" -B test_power_accuracy.py
 "$PYTHON" -B test_discovery_endpoint.py
 "$PYTHON" -B test_llama_metrics.py

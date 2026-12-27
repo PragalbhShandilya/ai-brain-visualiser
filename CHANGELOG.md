@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.0 beta.27 — runtime inventory and rendering efficiency
+
+- Dedicated read-only MLX-LM advertised model discovery and allowlisted LM Studio native model format/type, reported size, maximum context and loaded configured-context range/coverage. Generation, exact usage and execution locality stay unknown; no external model routing, startup, scan or log access.
+- Ollama conflicting name/model aliases fail closed across both inventories and the final routing recheck; equal aliases and single-field compatibility preserved.
+- Reused renderer depth buffers and static trigonometry, reduced transient quaternion arrays, and skipped completely offscreen straight Visualiser 1 geometry at large zoom with a conservative margin. Exact pixel parity across both styles, active/idle, three zooms, three poses and node inspection in 36 synthetic offscreen samples. Fresh explicitly selected llama.cpp processing now also participates in measured whole-Mac CPU-pressure pacing; queued, idle, stale or unselected server state does not. These changes reduce draw work, not a measured device CPU/RAM/watts or LLM throughput claim.
+
 ## 3.0.0 beta.26 — compact readability and accessible node inspection
 
 - Complete long token counts stay readable in compact windows, rather than ellipsizing, with existing theme and layout preserved.

@@ -12,7 +12,7 @@ class Fixture(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def do_GET(self):
         calls.append(("GET",self.path))
-        body=json.dumps({"models":[{"key":"local/model","loaded_instances":[{"id":"instance"}]}]}) if self.path=="/api/v1/models" else '{"data":[{"id":"configured/model"},{"id":"/private/path"}]}'
+        body=json.dumps({"models":[{"key":"local/model","format":"gguf","size_bytes":123456789,"max_context_length":8192,"loaded_instances":[{"id":"private-instance","config":{"context_length":4096,"ignored":"SYNTHETIC_SECRET"}}]}]}) if self.path=="/api/v1/models" else '{"data":[{"id":"configured/model"},{"id":"/private/path"}]}'
         raw=body.encode();self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
     def do_POST(self):
         calls.append(("POST",self.path));self.send_error(403)
@@ -36,11 +36,15 @@ with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as fixture,m.Server(0,65534,he
     assert calls==[]
     code,result=post(query);assert code==200 and result["models"][0]["loaded"] is True
     assert result["models"][0]["active"] is None and not result["models"][0]["routable"]
+    assert result["models"][0]["model_metadata"]["configured_context_min"]==4096
+    assert "private-instance" not in json.dumps(result) and "SYNTHETIC_SECRET" not in json.dumps(result)
     code,result=post({**query,"kind":"openai-compatible"});assert code==200
     assert [r["name"] for r in result["models"]]==["configured/model"] and result["models"][0]["loaded"] is None
     assert "/private/path" not in json.dumps(result)
-    assert calls==[("GET","/api/v1/models"),("GET","/v1/models")],calls
+    code,result=post({**query,"kind":"mlx-lm"});assert code==200 and result["kind"]=="mlx-lm"
+    assert result["models"][0]["loaded"] is None and result["models"][0]["active"] is None and result["models"][0]["model_metadata"] is None and not result["models"][0]["routable"]
+    assert calls==[("GET","/api/v1/models"),("GET","/v1/models"),("GET","/v1/models")],calls
     s=monitor.monitor.state()
     assert not s["installed_models"] and not s["model_ready"] and s["requests"]==0
-    print("PASS: explicit owned-origin discovery, no auto-probes, both read-only GETs, blocked remote/self/upstream/malformed, sanitized metadata; Ollama routing unchanged")
+    print("PASS: explicit owned-origin discovery, no auto-probes, LM Studio, MLX-LM and compatible read-only GETs, blocked remote/self/upstream/malformed, sanitized metadata; Ollama routing unchanged")
     monitor.shutdown();fixture.shutdown()

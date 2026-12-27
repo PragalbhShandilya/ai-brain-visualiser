@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from local_inventory import Inventory, LIMIT
 
-LM, API = "lmstudio", "openai-compatible"
+LM, API, MLX = "lmstudio", "openai-compatible", "mlx-lm"
 BASE = "http://localhost:1234"
 
 
@@ -62,6 +62,48 @@ class Discovery(unittest.TestCase):
         self.assertNotIn("FIXTURE_PRIVATE_TEXT",json.dumps(state))
         self.assertEqual(self.fetch({"data":[{"id":"unknown","format":None}]},API)["models"],[])
 
+    def test_lmstudio_metadata(self):
+        rows=self.fetch({"models":[
+            {"key":"mlx-community/model","type":"llm","format":"mlx","size_bytes":7714091504,
+             "max_context_length":131072,"description":"FIXTURE_PRIVATE_TEXT","params_string":"FIXTURE_PRIVATE_PARAMS",
+             "loaded_instances":[{"id":"private-instance-A","config":{"context_length":4096,"secret":"FIXTURE_SECRET"}},
+                                 {"id":"private-instance-B","config":{"context_length":8192}},
+                                 {"id":"private-instance-C","config":{}}]},
+            {"key":"invalid-numbers","type":"unrecognized","format":"unrecognized","size_bytes":True,"max_context_length":-1,
+             "loaded_instances":[{"id":"instance","config":{"context_length":1.5}}]},
+            {"key":"unknown","format":None,"loaded_instances":[]},
+            {"key":"overflow","size_bytes":9007199254740992,"max_context_length":1000000001},
+            {"key":"too-many","loaded_instances":[{"id":f"x{i}"} for i in range(257)]} ]})["models"]
+        by={x["name"]:x for x in rows}
+        self.assertNotIn("too-many",by)
+        row=by["mlx-community/model"]
+        self.assertEqual(row["model_metadata"],dict(model_type="llm",format="mlx",size_bytes=7714091504,
+            max_context_length=131072,configured_context_min=4096,configured_context_max=8192,context_reports=2))
+        self.assertEqual(row["loaded_instances"],3)
+        self.assertIs(row["active"],None);self.assertIs(row["usage"],None);self.assertFalse(row["routable"])
+        invalid=by["invalid-numbers"]["model_metadata"]
+        self.assertEqual(invalid["context_reports"],0)
+        self.assertTrue(all(v is None for k,v in invalid.items() if k!="context_reports"))
+        self.assertEqual(by["unknown"]["model_metadata"]["context_reports"],0)
+        self.assertIsNone(by["overflow"]["model_metadata"]["size_bytes"])
+        payload=json.dumps(rows)
+        for forbidden in ("private-instance","FIXTURE_PRIVATE","FIXTURE_SECRET"):
+            self.assertNotIn(forbidden,payload)
+
+    def test_mlx_lm_inventory(self):
+        data={"data":[{"id":"mlx-community/example","loaded":True,"active":True,"usage":42,
+                       "size_bytes":1234,"format":"mlx","max_context_length":4096},
+                      {"id":"/private/model/path"},{"id":"remote:cloud"}]}
+        result=self.fetch(data,MLX)
+        self.assertEqual([x["name"] for x in result["models"]],["mlx-community/example"])
+        row=result["models"][0]
+        self.assertTrue(row["advertised"])
+        self.assertIsNone(row["loaded"]);self.assertIsNone(row["active"]);self.assertIsNone(row["usage"])
+        self.assertIsNone(row["model_metadata"]);self.assertFalse(row["routable"])
+        self.assertEqual(row["locality"],"unverified")
+        self.assertNotEqual(row["model_id"],self.fetch(data,API)["models"][0]["model_id"])
+        self.assertNotIn("/private/model/path",json.dumps(result))
+
     def test_namespaces(self):
         data = {"data":[{"id":"a","loaded":True,"active":True,"usage":42}]}
         item = self.fetch(data, API)["models"][0]
@@ -95,7 +137,7 @@ class Discovery(unittest.TestCase):
             self.assertIsNone(result["models"])
 
     def test_invalid(self):
-        for bad in (b'not JSON',b'{"models":[],"models":[]}',{},[],{"models":None},b"x"*(LIMIT+1)):
+        for bad in (b'not JSON',b'{"models":[],"models":[]}',b'{"models":[],"x":NaN}',b'{"models":[],"x":1e999}',{},[],{"models":None},b"x"*(LIMIT+1)):
             self.assertFalse(self.fetch(bad)["discovery_available"])
         self.assertEqual(self.fetch({"models":[]})["models"],[])
 

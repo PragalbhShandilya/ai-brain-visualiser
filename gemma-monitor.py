@@ -594,10 +594,24 @@ def watch_power(server):
         server.monitor.power_sample(power_snapshot(),background_snapshot())
         server.stop_event.wait(POWER_INTERVAL)
 
+def valid_model_tag(value):
+    return isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}",value) is not None
+
+
+def model_aliases(item):
+    # Valid names are retained only for blocking ambiguous duplicate rows.
+    if not isinstance(item,dict):return set()
+    return {item[key] for key in ("name","model") if key in item and valid_model_tag(item[key])}
+
+
 def model_tag(item):
     if not isinstance(item,dict):return None
-    name=item.get("name",item.get("model"))
-    return name if isinstance(name,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}",name) else None
+    provided=[item[key] for key in ("name","model") if key in item]
+    # Ollama's documented name/model aliases agree. A single present field
+    # remains supported, but conflicting or malformed co-present aliases
+    # cannot establish the identity of a local model.
+    if not provided or not all(valid_model_tag(v) for v in provided) or len(set(provided))!=1:return None
+    return provided[0]
 
 def model_digest(item):
     if not isinstance(item,dict):return None
@@ -630,7 +644,9 @@ def discover_local_models(tags,running):
     installed={};excluded=0;blocked=set();digests={}
     for item in tags["models"]+ps:
         name=model_tag(item)
-        if not name:continue
+        if not name:
+            blocked.update(model_aliases(item))
+            continue
         if not local_model_name(item):blocked.add(name)
         digest=model_digest(item)
         if digest:

@@ -410,8 +410,8 @@ header[hidden]{display:none!important}
 <section class="panel history"><div class="sectionLabel" id="scopeHistoryLabel">Session history</div><div class="tablewrap"><table><thead><tr><th>ID</th><th>Client</th><th>Endpoint</th><th>State</th><th>In</th><th>Out</th><th>Wall(s)</th></tr></thead><tbody id="history"><tr><td colspan="7">No routed requests yet.</td></tr></tbody></table></div><p class="smallNote" id="summary">Waiting for the first request.</p></section></section>
 <section class="detailSection" id="connectDetails" aria-labelledby="connectDetailsTitle"><h3 id="connectDetailsTitle" class="sectionTitle">Connect token tracking</h3><section class="panel info"><p><span id="bridgeNote">Checking routing…</span></p><code id="ollamaCmd">Select a confirmed installed local model first.</code><code id="codexCmd">Optional per-client connection instructions appear here.</code><p>Optional routing; no Ollama restart, global changes or prompt. Direct clients may bypass counts.</p></section></section>
 <section class="detailSection modelSetup" id="otherDiscovery" aria-labelledby="otherDiscoveryTitle"><h3 id="otherDiscoveryTitle" class="sectionTitle">Other runtimes · experimental</h3>
- <p class="smallNote">Read-only discovery and optional llama.cpp server metrics.</p>
- <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
+ <p class="smallNote">Read-only model discovery (LM Studio, MLX-LM, compatible APIs); optional llama.cpp server metrics.</p>
+ <label for="inventoryKind">Provider</label><select id="inventoryKind"><option value="lmstudio">LM Studio</option><option value="mlx-lm">MLX-LM</option><option value="openai-compatible">OpenAI-compatible API</option><option value="llamacpp">llama.cpp metrics</option></select>
  <label for="inventoryOrigin">Trusted loopback origin</label><input id="inventoryOrigin" type="text" inputmode="url" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
  <button id="inventoryQuery">Discover models</button>
  <p class="smallNote" id="inventoryStatus" role="status">Enter a trusted local origin to discover models. No scan.</p>
@@ -520,7 +520,11 @@ function setRenderForeground(foreground){
 function updateRenderPressure(state){
  const r=state?.resources;
  const cpu=r?.cpu_percent;
- const busy=Array.isArray(state?.active)&&(state.active.length>0||state.runner?.active===true);
+ const now=performance.now(),external=llamaVisualSnapshot;
+ // Selected server processing is a fresh, explicit aggregate observation.
+ // Whole-Mac CPU is still the only pressure signal; no server CPU attribution.
+ const externalBusy=visualSource==="llamacpp"&&llamaTracking&&external&&Number.isSafeInteger(external.active)&&external.active>0&&now>=external.time&&now-external.time<=llamaVisualFreshness;
+ const busy=(Array.isArray(state?.active)&&(state.active.length>0||state.runner?.active===true))||!!externalBusy;
  const known=typeof cpu==="number"&&Number.isFinite(cpu)&&cpu>=0&&cpu<=100&&typeof r?.age==="number"&&r.age>=0&&r.age<=9;
  // Observe actual whole-device CPU only. Stale/missing data is not pressure.
  renderPressure=!!(busy&&known&&(renderPressure?cpu>=60:cpu>=75));
@@ -567,8 +571,9 @@ function qNorm(q){const n=Math.hypot(...q);return n>1e-10?q.map(v=>v/n):[1,0,0,0
 function qMul(a,b){return [a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]}
 function qAxis(axis,angle){const n=Math.hypot(...axis);if(n<1e-10||Math.abs(angle)<1e-10)return [1,0,0,0];const k=Math.sin(angle/2)/n;return [Math.cos(angle/2),axis[0]*k,axis[1]*k,axis[2]*k]}
 function qRotate(q,p){
- const u=[q[1],q[2],q[3]],v=[p.x,p.y,p.z],t=[2*(u[1]*v[2]-u[2]*v[1]),2*(u[2]*v[0]-u[0]*v[2]),2*(u[0]*v[1]-u[1]*v[0])];
- return {x:v[0]+q[0]*t[0]+u[1]*t[2]-u[2]*t[1],y:v[1]+q[0]*t[1]+u[2]*t[0]-u[0]*t[2],z:v[2]+q[0]*t[2]+u[0]*t[1]-u[1]*t[0]}
+ const x=p.x,y=p.y,z=p.z,w=q[0],a=q[1],b=q[2],c=q[3];
+ const tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);
+ return {x:x+w*tx+b*tz-c*ty,y:y+w*ty+c*tx-a*tz,z:z+w*tz+a*ty-b*tx};
 }
 function qBetween(a,b){
  const dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1);
@@ -1330,6 +1335,7 @@ function drawIris(cx,cy,scale,p){
 
 // Thin sections through a deforming membrane. Project the same 3-D surface
 // at adjacent latitudes so folds stay coherent during free rotation.
+const membraneAngles=Array.from({length:65},(_,i)=>{const a=i*Math.PI/32;return {a,cos:Math.cos(a),sin:Math.sin(a)};});
 function drawMembrane(cx,cy,scale,p){
  const t=motionClock*.001,load=reduceMotion?0:visualEnergy;
  const radius=.24+.036*load+.012*Math.sin(t*1.4);
@@ -1337,13 +1343,13 @@ function drawMembrane(cx,cy,scale,p){
  ctx.save();
  ctx.globalCompositeOperation="lighter";
  for(let band=-10;band<=10;band++){
-  const latitude=band*.135,c=Math.cos(latitude),s=Math.sin(latitude);
+  const latitude=band*.135,c=Math.cos(latitude),s=Math.sin(latitude),wave=.08*Math.cos(3*latitude-t);
   ctx.beginPath();
   for(let i=0;i<=64;i++){
-   const a=i*Math.PI/32;
+   const {a,cos,sin}=membraneAngles[i];
    const fold=Math.sin(4*a+2*latitude+t*1.2)*c;
-   const r=radius*(1+(.15+.08*load)*fold+.08*Math.cos(3*latitude-t));
-   const v=qRotate(pose,{x:r*c*Math.cos(a),y:r*(s+.22*fold),z:r*c*Math.sin(a)});
+   const r=radius*(1+(.15+.08*load)*fold+wave);
+   const v=qRotate(pose,{x:r*c*cos,y:r*(s+.22*fold),z:r*c*sin});
    const k=scale*3.45/(3.45-v.z*.72);
    const x=cx+k*v.x,y=cy+k*v.y;
    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
@@ -1532,11 +1538,22 @@ function frame(now,staticRedraw=false){
  }
  const coords=geom.points.map((q,index)=>projectPoint(q,index,cx,cy,scale,now));
  projection=coords;const illumination=visualPaused?{edgePower:new Map(),nodePower:new Map()}:collectPathFlashes(now);
- const related=new Set(selected<0?[]:[selected]);
- if(selected>=0)for(const h of visibleNodeLinks(selected))related.add(h.to);
+ const related=selected<0?null:new Set([selected]);
+ if(related)for(const h of visibleNodeLinks(selected))related.add(h.to);
  // Far-to-near wire order and intensity create volumetric depth.
- const depthBuckets=Array.from({length:9},()=>[]);
- for(const e of geom.edges){if(e.visualAllowed===false)continue;const band=clamp(Math.floor((coords[e.i].z+coords[e.j].z+2.5)*1.65),0,8);depthBuckets[band].push(e);}
+ // Amber's outer rings extend beyond the viewport at large zoom.
+ // A straight segment remains inside its endpoint bounding rectangle;
+ // a 16px margin conservatively includes antialiasing, highlight and glow.
+ // The organic renderer retains its complete curved paths.
+ const clipViewport=visualMode==="jarvis"&&zoomLevel>=2,clipPad=16;
+ let clipMasks=null;
+ if(clipViewport){
+  clipMasks=geom.viewportMasks||(geom.viewportMasks=new Uint8Array(coords.length));
+  for(const a of coords)clipMasks[a.index]=(a.x<-clipPad?1:a.x>w+clipPad?2:0)|(a.y<-clipPad?4:a.y>h+clipPad?8:0);
+ }
+ const depthBuckets=geom.depthBuckets||(geom.depthBuckets=Array.from({length:9},()=>[]));
+ for(const bucket of depthBuckets)bucket.length=0;
+ for(const e of geom.edges){if(e.visualAllowed===false||(clipMasks&&(clipMasks[e.i]&clipMasks[e.j])))continue;const band=clamp(Math.floor((coords[e.i].z+coords[e.j].z+2.5)*1.65),0,8);depthBuckets[band].push(e);}
  ctx.shadowColor=rgba(p.main,.30);
  const faintStyle=rgba(p.faint,1),shellStyle=rgba(p.shell,1),mainStyle=rgba(p.main,1),brightStyle=rgba(p.bright,1);
  for(const bucket of depthBuckets)for(const e of bucket){const a=coords[e.i],b=coords[e.j],front=clamp((a.z+b.z+2.1)/4.2,0,1),highlight=e.i===selected||e.j===selected;
@@ -1552,7 +1569,11 @@ function frame(now,staticRedraw=false){
   traceGeometryEdge(e,coords);
  }
  ctx.shadowBlur=0;
- for(const a of coords.slice().sort((x,y)=>x.z-y.z)){const front=clamp((a.z+1.12)/2.24,0,1),highlight=related.has(a.index),r=(a.q.layer===5&&visualMode==="jarvis"?1.9:.65)+a.q.jitter*.85+front*.5+(highlight?1.8:0);
+ // The previous depth order is nearly sorted under continuous motion.
+ // Reuse index storage and retain the original stable index tie break.
+ const depthOrder=geom.depthOrder||(geom.depthOrder=geom.points.map((_,index)=>index));
+ depthOrder.sort((a,b)=>coords[a].z-coords[b].z||a-b);
+ for(const index of depthOrder){if(clipMasks&&clipMasks[index])continue;const a=coords[index],front=clamp((a.z+1.12)/2.24,0,1),highlight=related?.has(a.index),r=(a.q.layer===5&&visualMode==="jarvis"?1.9:.65)+a.q.jitter*.85+front*.5+(highlight?1.8:0);
   const pointAlpha=visualMode==="jarvis"?.12+front*.36:.08+front*.37,energy=opticalTransmission(front,illumination.nodePower.get(a.index)||0);
   // Light spills only from near, strongly energized junctions.
   if(front>.62&&energy>.68&&!reduceMotion&&geom.links[a.index].length>=3){
@@ -1926,6 +1947,23 @@ function clearOtherDiscovery(message){
  el("inventoryResults").replaceChildren();
  set("inventoryStatus",message);
 }
+function inventoryModelLabel(row,kind){
+ const parts=[String(row.name),kind==="lmstudio"&&row.loaded===true?"loaded (reported)":kind==="lmstudio"&&row.loaded===false?"not loaded (reported)":"load unknown"];
+ if(kind==="lmstudio"){
+  const m=row.model_metadata||{};
+  const integer=n=>Number.isSafeInteger(n)&&n>0;
+  if(integer(row.loaded_instances))parts.push(count(row.loaded_instances)+" loaded instance"+(row.loaded_instances===1?"":"s"));
+  if(["llm","embedding","decision"].includes(m.model_type))parts.push(m.model_type==="llm"?"LLM":m.model_type);
+  if(["gguf","mlx"].includes(m.format))parts.push(m.format.toUpperCase());
+  if(integer(m.size_bytes))parts.push((m.size_bytes>=1e7?fmt(m.size_bytes/1e9,2)+" GB":fmt(m.size_bytes/1e6,2)+" MB")+" reported model size");
+  if(integer(m.max_context_length))parts.push("max context "+count(m.max_context_length));
+  if(integer(m.configured_context_min)&&integer(m.configured_context_max)&&m.configured_context_max>=m.configured_context_min&&integer(m.context_reports)&&integer(row.loaded_instances)&&m.context_reports<=row.loaded_instances){
+   const range=m.configured_context_min===m.configured_context_max?count(m.configured_context_min):count(m.configured_context_min)+"–"+count(m.configured_context_max);
+   parts.push("configured context "+range+(m.context_reports<row.loaded_instances?" ("+count(m.context_reports)+"/"+count(row.loaded_instances)+" reported)":""));
+  }
+ }
+ parts.push("activity unknown");return parts.join(" · ");
+}
 async function discoverOtherModels(){
  if(secondaryWindow||otherDiscoveryBusy||!ownInstance)return;
  const origin=el("inventoryOrigin").value.trim(),kind=el("inventoryKind").value;
@@ -1942,7 +1980,7 @@ async function discoverOtherModels(){
   set("inventoryStatus","Checked "+new Date().toLocaleTimeString()+" · "+state.models.length+" advertised · "+(state.excluded_models||0)+" excluded · local execution and activity unverified");
   for(const row of state.models){
    const item=document.createElement("li");
-   item.textContent=row.name+" · "+(row.loaded===true?"loaded (reported)":row.loaded===false?"not loaded (reported)":"load unknown")+" · activity unknown";
+   item.textContent=inventoryModelLabel(row,kind);
    el("inventoryResults").append(item);
   }
  }catch(e){if(epoch===otherDiscoveryEpoch)set("inventoryStatus","Discovery unavailable; no model usage was inferred.");}

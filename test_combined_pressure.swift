@@ -17,6 +17,18 @@ c.evaluateScript(html.components(separatedBy:"<script>")[1].components(separated
 if let f=failure {print(f);exit(1)}
 c.evaluateScript("""
 const results=[];
+const externalPressure=(cpu,age=.1)=>updateRenderPressure({active:[],runner:{active:false},resources:{cpu_percent:cpu,age}});
+visualSource="llamacpp";llamaTracking=true;llamaVisualSnapshot={active:1,queued:0,time};
+externalPressure(90);check(renderPressure&&paceInterval(false,false)>30,"fresh selected llama processing not pressure paced");
+externalPressure(65);check(renderPressure,"external pressure hysteresis lost");
+externalPressure(59);check(!renderPressure,"external pressure did not clear");
+llamaVisualSnapshot={active:0,queued:2,time};externalPressure(90);check(!renderPressure,"queued external activity falsely busy");
+llamaVisualSnapshot={active:0,queued:0,time};externalPressure(90);check(!renderPressure,"idle external activity falsely busy");
+llamaVisualSnapshot={active:1,queued:0,time:time-llamaVisualFreshness-1};externalPressure(90);check(!renderPressure,"stale external activity falsely busy");
+llamaVisualSnapshot={active:1,queued:0,time:time+1};externalPressure(90);check(!renderPressure,"future external activity falsely busy");
+llamaVisualSnapshot={active:1,queued:0,time};externalPressure(90,10);check(!renderPressure,"stale Mac CPU falsely pressured");
+visualSource="ollama";externalPressure(90);check(!renderPressure,"unselected external source falsely busy");
+llamaTracking=false;llamaVisualSnapshot=null;
 for(const mode of ['jarvis','ultron']){
  setMode(mode,false);resetView();resetActivity();setRenderForeground(true);
  nativeRefresh=60;refreshBackoff=0;updateRenderPressure({active:[{id:1}],resources:{cpu_percent:90,age:.1}});
@@ -57,4 +69,4 @@ for(const mode of ['jarvis','ultron']){
 """)
 if let f=failure {print("FAIL: "+f);exit(1)}
 print(c.evaluateScript("JSON.stringify(results)")!.toString()!)
-print("PASS: synthetic pressure 30Hz, retained whole-route visible flash, native drag cadence, stale pressure and hidden resume.")
+print("PASS: selected fresh external processing pressure gate, Ollama pressure 30Hz, retained whole-route flash, native drag cadence, stale pressure and hidden resume.")

@@ -2,7 +2,7 @@
 
 **Know how your local AI is being used.**
 
-AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Optional experimental llama.cpp server metrics are available separately.
+AI Brain Visualiser is a free, open-source **Ollama token usage monitor and local LLM activity visualizer** for Apple Silicon Macs. Track API-reported input and output tokens, generation speed, Mac CPU, RAM and network usage, and conditional Ollama-related power estimates. Experimental read-only model discovery for LM Studio and MLX-LM, and optional llama.cpp server metrics, are available separately.
 
 Use your existing compatible AI client: this is a monitoring companion, not another chat app. Exact Ollama token counts require the optional local route; direct clients may show activity only. Monitoring stays local and does not store conversation text.
 
@@ -69,11 +69,13 @@ The app does not automatically restart Ollama, download models, change global co
 | CPU, RAM, network | Mac-wide CPU, estimated resident RAM and device receive/send rates |
 | Matched runner | CPU and resident memory when a local model's runner can be attributed |
 | Estimated Ollama power | Conditional device-draw uplift above a stable idle baseline for an isolated routed request; not directly measured model power |
+| LM Studio (experimental) | Read-only reported loaded-instance count, model format/size and configured/max context; generation and usage unknown |
+| MLX-LM (experimental) | Advertised model identifiers only; loading, execution and usage unverified |
 | llama.cpp (experimental) | Read-only server-level processed counters, active/queued requests and reported average throughput from an explicitly enabled metrics endpoint |
 
 Use **Command-N** to open another view and focus on an observed local routed request. Additional views share the same monitor, not separate agents or model instances. Enable the optional **Show Menu Bar Monitor** from the app menu for a compact summary while the app is running.
 
-Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing to reduce its own resource use; this is not a model-speed benchmark.
+Drag, rotate and zoom either visualiser. Path flashes and material motion continue while you rotate. **Full Screen** hides the panels; Escape restores them. Visualiser 1 uses a faceted straight-edge map with angular shortest-path flashes between its rotating concentric shells; Visualiser 2 uses connected curved paths. Decorative idle flashes are separate from monitored activity. **View > Pause Visualisation** stops continuous drawing in the focused window while usage stays live; manual orbit, zoom and layout changes redraw a static view. Resume Visualisation restores fresh activity. Windows start active and pause is not persisted. Node inspection holds the camera while material motion continues and activity remains observable. Explicit Pause stops the animation; Reduce Motion continues to suppress automatic material movement. The viewer adapts its rendering cadence to observed workload and display timing. Large-zoom Visualiser 1 avoids drawing geometry completely outside the viewport, while preserving the graph and appearance. Fresh selected llama.cpp processing can also trigger measured whole-Mac CPU-pressure pacing; it is not server-specific CPU attribution. This is not a model-speed or device-power benchmark.
 
 ## Connect token tracking
 
@@ -96,13 +98,19 @@ After a successful, compatible routed request finishes, the API-reported input/o
 ## Supported models and limitations
 
 - **Ollama:** tracks confirmed, installed local models supported by Ollama. Cloud or ambiguous models are not routed.
-- **Other runtimes:** experimental, read-only discovery from trusted loopback LM Studio and OpenAI-compatible endpoints. Native LM Studio loaded indications are reported loading state, not proof of generation. Optional llama.cpp metrics are server-level only. Exact routed usage and request history remain Ollama-only. The primary brain view can explicitly switch to observed llama.cpp server activity.
+- **Other runtimes:** experimental, read-only discovery from trusted loopback LM Studio, MLX-LM and OpenAI-compatible endpoints. LM Studio reports loaded instances and configured model context, not generation or actual context usage. MLX-LM and compatible inventories advertise IDs but do not establish loading or activity. Optional llama.cpp metrics are server-level only. Exact routed usage and request history remain Ollama-only. The primary brain view can explicitly switch to observed llama.cpp server activity.
 - **Token counts:** exact where the API reports final usage for a routed request. Other local clients may show activity without counts. Live stream events are not exact token counts. Responses API totals cover all compatible clients, with reported-field coverage shown when incomplete. Codex is identified only by the client’s self-reported product label, not authenticated identity.
 - **Resources:** CPU, RAM and network are device-wide. RAM is an estimate (active, wired and physical compressor pages). Network rates cover en interfaces, excluding loopback and tunnels. Attributed runner RSS may include shared pages; it is not the model weight or GPU allocation.
 - **Power:** estimated Ollama-related incremental device draw is available only for a fresh, isolated, verified routed request and reliable idle/active comparison. An ambiguous running inventory, competing request, changed model identity, sensor gap or charging suppresses the estimate. Direct and llama.cpp activity are not attributed as model watts. Other workloads may contribute. Device power is shown separately, not wall-socket power.
 - **Graphics:** the brain is an illustrative activity visualizer, not an inspection of model internals.
 
 Unavailable or stale measurements are displayed as unknown, not invented values.
+
+## Experimental LM Studio and MLX-LM inventory
+
+Choose **LM Studio** or **MLX-LM** under Other runtimes, enter an explicit HTTP loopback origin for your own already-running trusted local server, and select **Discover models**. This is a deliberate one-shot query, not a scan or automatic startup. LM Studio uses its documented [native models endpoint](https://lmstudio.ai/docs/developer/rest/list), showing reported model kind, format, size, maximum context and configured loaded-instance context with coverage when available. These are model/configuration facts, not RAM allocations, live token use, concurrency, or generation.
+
+MLX-LM uses the documented [OpenAI-compatible model list](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md). It shows only advertised safe model IDs: local execution, loading, activity and usage remain unverified. No external runtime logs, credentials, model paths or prompt text are retained. Exact routed counts and request history remain Ollama-only; optional llama.cpp aggregate metrics are separate.
 
 ## Experimental llama.cpp server metrics
 
@@ -133,11 +141,14 @@ For reproducible issues, include the source tag/commit, macOS version, Apple Sil
 
 ## Verification for contributors
 
+For renderer comparisons, use `swift test_pixel_parity.swift PATH/TO/index.html` and `swift benchmark_viewport.swift PATH/TO/index.html` on two source revisions, in the same environment. The former outputs deterministic canvas pixel hashes; timings in the latter are synthetic renderer submission/readback, not LLM throughput or device power.
+
 Run the deterministic and loopback-fixture tests on an Apple Silicon Mac from the source folder. The GitHub source-check workflow runs deterministic checks on public main-branch pushes and pull requests targeting main, with a manual run option. It does not package or publish binaries. The native WebKit fixtures (`test-native-ui.py`, `test_llama_webkit.swift`, `test_llama_source_webkit.swift`, `test_llama_multi_webkit.swift`, `test_power_scope_webkit.swift`, `test_session_export_webkit.swift`, `test_pause_webkit.swift`, `test_node_inspection_webkit.swift` and `test_token_count_fit.swift`) require a local macOS window environment; they are not included in the hosted source-only workflow:
 
 ```sh
 python3 -B -m unittest -v test_inventory.py test_device_resources.py
 python3 -B test_monitor.py
+python3 -B test_model_aliases.py
 python3 -B test_discovery_endpoint.py
 python3 -B test_llama_metrics.py
 python3 -B test_llama_endpoint.py

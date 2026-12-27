@@ -5,13 +5,15 @@ import socket
 import threading
 import time
 import json
+import math
 import re
 
-PATHS = {"lmstudio": "/api/v1/models", "openai-compatible": "/v1/models", "llamacpp": "/metrics"}
+PATHS = {"lmstudio": "/api/v1/models", "mlx-lm": "/v1/models", "openai-compatible": "/v1/models", "llamacpp": "/metrics"}
 LIMIT = 2 * 1024 * 1024
 ORIGIN = re.compile(r"http://(localhost|127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})/?")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}")
 REMOTE = re.compile(r"(?:^|[/:._@+-])(cloud|remote)(?:$|[/:._@+-])", re.I)
+MAX_SAFE = 9007199254740991
 
 
 def safe_name(key):
@@ -53,6 +55,42 @@ def uncertain(row, *, nullable_format=False):
     return False
 
 
+def positive_integer(value, maximum=MAX_SAFE):
+    # Model metadata is a declared integer, not live usage; malformed and
+    # absent values remain unknown without inventing zeros or rounding.
+    return value if type(value) is int and 0 < value <= maximum else None
+
+
+def lm_metadata(row, instances):
+    kind = row.get("type")
+    fmt = row.get("format")
+    kind = kind if isinstance(kind, str) and kind in ("llm", "embedding", "decision") else None
+    fmt = fmt if isinstance(fmt, str) and fmt in ("gguf", "mlx") else None
+    contexts = []
+    if instances is not None:
+        for instance in instances:
+            config = instance.get("config")
+            context = positive_integer(config.get("context_length"), 10**9) if isinstance(config, dict) else None
+            if context is not None:
+                contexts.append(context)
+    return dict(model_type=kind, format=fmt, size_bytes=positive_integer(row.get("size_bytes")),
+                max_context_length=positive_integer(row.get("max_context_length"), 10**9),
+                configured_context_min=min(contexts) if contexts else None,
+                configured_context_max=max(contexts) if contexts else None,
+                context_reports=len(contexts) if instances is not None else None)
+
+
+def inventory_json(raw):
+    def reject_constant(_value):
+        raise ValueError("nonfinite JSON")
+    def finite_float(value):
+        n = float(value)
+        if not math.isfinite(n): raise ValueError("nonfinite JSON")
+        return n
+    return json.loads(raw.decode("utf8"), object_pairs_hook=unique_object,
+                      parse_constant=reject_constant, parse_float=finite_float)
+
+
 def parse_rows(payload, native, namespace):
     rows = payload.get("models" if native else "data") if isinstance(payload, dict) else None
     if not isinstance(rows, list) or len(rows) > 256 or uncertain(payload):
@@ -67,10 +105,10 @@ def parse_rows(payload, native, namespace):
         if duplicate or uncertain(row, nullable_format=native) or REMOTE.search(key):
             blocked.add(key)
             continue
-        loaded = count = None
+        loaded = count = instances = None
         if native and "loaded_instances" in row:
             instances = row["loaded_instances"]
-            if not isinstance(instances, list) or any(
+            if not isinstance(instances, list) or len(instances) > 256 or any(
                 uncertain(i) or not isinstance(i.get("id"), str)
                 or not NAME.fullmatch(i["id"]) or REMOTE.search(i["id"]) for i in instances
             ) or len({i["id"] for i in instances}) != len(instances):
@@ -80,7 +118,8 @@ def parse_rows(payload, native, namespace):
         found[key] = dict(provider=namespace, model_id=namespace + ":" + hashlib.sha256(key.encode()).hexdigest()[:24],
                           name=key, advertised=True, installed=None, loaded=loaded,
                           loaded_instances=count, active=None, locality="unverified",
-                          identity_verified=False, routable=False, usage=None)
+                          identity_verified=False, routable=False, usage=None,
+                          model_metadata=lm_metadata(row, instances) if native else None)
     models = [found[k] for k in sorted(found) if k not in blocked]
     return models, len(rows) - len(models)
 
@@ -95,7 +134,6 @@ METRICS = {
     "llamacpp:predicted_tokens_seconds": ("output_tokens_per_second", False),
 }
 METRIC_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
-MAX_SAFE = 9007199254740991
 
 def parse_metrics(raw):
     values = {}
@@ -136,7 +174,7 @@ class Inventory:
         metrics = self.kind == "llamacpp"
         state = dict(provider=self.provider, kind=self.kind, status="unavailable",
                      connected=False, discovery_available=False, models=None, excluded_models=None,
-                     capabilities=dict(advertised=True, loaded_instances=native, active=False,
+                     capabilities=dict(advertised=True, loaded_instances=native, model_metadata=native, active=False,
                                        installed=False, exact_usage=False, routing=False))
         if metrics:
             state.update(metrics_available=False, metrics=None, capabilities=dict(server_metrics=True, exact_usage=False, routing=False))
@@ -172,8 +210,7 @@ class Inventory:
                 return dict(state, reason="invalid_size")
             if metrics:
                 return dict(state, status="available", metrics_available=True, metrics=parse_metrics(body))
-            models, excluded = parse_rows(json.loads(body.decode("utf8"), object_pairs_hook=unique_object),
-                                          native, self.provider)
+            models, excluded = parse_rows(inventory_json(body), native, self.provider)
             state.update(discovery_available=True, models=models, excluded_models=excluded,
                          status="degraded" if excluded else "available")
             if excluded:

@@ -31,8 +31,15 @@ def main():
         def log_message(self,*args):pass
         def do_GET(self):
             calls.append(("GET",self.path))
-            if self.path!="/v1/models":self.send_error(404);return
-            raw=json.dumps({"data":[{"id":"advertised/model"},{"id":"/private/path"}]}).encode()
+            if self.path=="/v1/models":
+                data={"data":[{"id":"advertised/model","loaded":True,"active":True,"usage":99},{"id":"/private/path"}]}
+            elif self.path=="/api/v1/models":
+                data={"models":[{"key":"local/model","type":"llm","format":"mlx","size_bytes":7714091504,"max_context_length":131072,
+                                  "loaded_instances":[{"id":"private-instance-a","config":{"context_length":4096}},
+                                                      {"id":"private-instance-b","config":{"context_length":8192}},
+                                                      {"id":"private-instance-c","config":{}}],"description":"SYNTHETIC_SECRET"}]}
+            else:self.send_error(404);return
+            raw=json.dumps(data).encode()
             self.send_response(200);self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
         def do_POST(self):
             calls.append(("POST",self.path));self.send_error(403)
@@ -60,7 +67,7 @@ def main():
             assert calls==[],calls
             if not args.layout_only:
                 subprocess.run(["swift","test_discovery_ui.swift",monitor_origin+"/observatory",f"http://127.0.0.1:{fixture.server_port}"],cwd=ROOT,check=True,timeout=25)
-                assert calls==[("GET","/v1/models")],calls
+                assert calls==[("GET","/v1/models"),("GET","/v1/models"),("GET","/api/v1/models")],calls
             print("PASS: native layout and explicit discovery fixtures; zero automatic discovery or inference.")
         finally:
             proc.terminate();proc.wait(timeout=5)
