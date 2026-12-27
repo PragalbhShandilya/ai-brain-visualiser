@@ -31,7 +31,7 @@ class Fixture(BaseHTTPRequestHandler):
       elif inventory_mode=="stall" and self.path=="/api/tags":
         time.sleep(.5);self.wfile.write(data)
       else:self.wfile.write(data)
-    except (BrokenPipeError,ConnectionResetError):pass
+    except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
  def do_POST(self):
     raw=self.rfile.read(int(self.headers.get("Content-Length","0")));del raw
     fault=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("fault",["valid"])[0]
@@ -82,7 +82,7 @@ class Fixture(BaseHTTPRequestHandler):
         payload=b'{"model":"demo:7b","done":true,"prompt_eval_count":2,"eval_count":3}\n'
         ctype="application/x-ndjson"
       self.send_response(200);self.send_header("Content-Type",ctype);self.end_headers();self.wfile.write(payload);self.wfile.flush()
-    except (BrokenPipeError,ConnectionResetError):pass
+    except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
 def serve(server):
     t=threading.Thread(target=server.serve_forever,daemon=True);t.start();return t
 failures=[]

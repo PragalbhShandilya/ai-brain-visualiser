@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import importlib.util,threading,time,socket,json,urllib.request,urllib.error
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 spec=importlib.util.spec_from_file_location("monitor","gemma-monitor.py")
@@ -15,13 +16,21 @@ class Mock(BaseHTTPRequestHandler):
         data=b'{"done":true,"prompt_eval_count":2,"eval_count":3}'
         self.send_response(200);self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(data)));self.end_headers();self.wfile.write(data)
-def serve(server):threading.Thread(target=server.serve_forever,daemon=True).start()
-with ThreadingHTTPServer(("127.0.0.1",0),Mock) as upstream:
-    serve(upstream)
-    with m.Server(0,upstream.server_port,name,health=False) as proxy:
+@contextmanager
+def serve(server):
+    thread=threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        assert not thread.is_alive(), 'Fixture server did not stop'
+with ThreadingHTTPServer(("127.0.0.1",0),Mock) as upstream, serve(upstream):
+    with m.Server(0,upstream.server_port,name,health=False) as proxy, serve(proxy):
         inventory=[{"name":name,"digest":"sha256:"+digest,"size":1000}]
         proxy.monitor.set_health(True,[],installed=inventory)
-        serve(proxy);base=f"http://127.0.0.1:{proxy.server_port}"
+        base=f"http://127.0.0.1:{proxy.server_port}"
         op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         def post(body,path="/api/generate"):
             req=urllib.request.Request(base+path,data=body,headers={"Content-Type":"application/json"})
@@ -51,7 +60,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),Mock) as upstream:
                 if duration:time.sleep(duration)
                 result=sock.recv(4096)
                 return result
-            except (ConnectionResetError,BrokenPipeError):return b""
+            except (ConnectionResetError,BrokenPipeError,ConnectionAbortedError):return b""
             finally:sock.close()
         good=b'POST /api/generate HTTP/1.0\r\nHost: 127.0.0.1:'+str(proxy.server_port).encode()+b'\r\nContent-Type: application/json\r\n'
         response=raw_request(good+b'Content-Length: 10\r\nContent-Length: 10\r\n\r\n1234567890')
