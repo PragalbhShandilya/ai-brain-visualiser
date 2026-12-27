@@ -1,6 +1,13 @@
 # Changes
 
-## Experimental Windows/Linux source preview
+## 3.1.0-portable-preview.2 — guided browser monitoring
+
+- Five-step interactive first-run walkthrough highlights existing Setup, model selection, explicit client connection, genuine usage state and Compact view. Back, Next, Skip, Escape and Help replay; only local dismissal preference saved. No provider/model execution or install/download CTAs.
+- Compact browser dashboard with matching native menu usage hierarchy, light/dark appearance, reported token coverage, separate native prompt/output rates, labeled live events and available device resources. Compact pauses canvas work, not telemetry; this is not a native tray or desktop widget.
+- Native Ollama completion reports expose separate prompt and output timing/rates only when valid counts and durations are supplied. Compatible API final counts stay distinct; absent timing stays unavailable. Waiting may include queue, model load or prompt evaluation.
+- Source-only Windows/Linux/macOS browser preview: no package or model downloads, no automatic runtime startup, no paid identity or binary installer. Automated source/fixture checks do not certify physical Windows/Linux browser performance.
+
+## 3.1.0-portable-preview.1 — experimental Windows/Linux source preview
 
 - Dependency-free foreground browser companion using the existing local monitor and renderer, already-installed Python 3.9+, exact canonical loopback URL and explicit terminal lifecycle. Windows launcher lists only pre-existing runtimes and disables install-on-demand; no browser or provider starts automatically.
 - Platform-aware device counters: Windows single-group CPU and physical RAM; Linux kernel-visible CPU, approximate RAM and non-loopback interface rates. Unavailable power/runner/GPU/Windows network stay unknown.

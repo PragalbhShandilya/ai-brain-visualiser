@@ -8,7 +8,7 @@ Use your existing compatible AI client: this is a monitoring companion, not anot
 
 **[Source releases (no binary installer)](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases)** · [Windows/Linux preview](#windows-and-linux--experimental-browser-preview) · [Build on your Mac](#build-and-open-on-your-mac) · [Connect token tracking](#connect-token-tracking) · [Contribute](CONTRIBUTING.md)
 
-Choose **Source code (zip)** on the corresponding release page. Native Mac stable: [v3.0.1](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.1), Apple Silicon/macOS 14+. This experimental branch provides a Windows/Linux browser preview from source; not a native Windows or Linux app. No signed prebuilt application is published.
+Choose **Source code (zip)** on the corresponding release page. Native Mac stable: [v3.0.1](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.0.1), Apple Silicon/macOS 14+. Experimental Windows/Linux: [v3.1.0-portable-preview.2](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.2). This branch provides a browser preview from source; not a native Windows or Linux app. No signed prebuilt application is published.
 
 ![Animated amber activity visualizer and Ollama usage dashboard on macOS with simulated metrics](docs/images/visualiser-demo-animated.gif)
 
@@ -71,7 +71,7 @@ The app never automatically starts a runtime, downloads model weights or compone
 
 This is the same local visualiser running in your browser, not a native desktop app or binary installer. It needs an already-installed Python 3.9+ and an existing browser. No additional packages, administrator rights, model/runtime downloads or global setup changes are required. If Python is missing, stop; the launcher does not install it.
 
-1. Download and extract **Source code (zip)** from the experimental preview release (or use the [experimental branch source](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/experimental/windows-linux) while its hosted checks are pending). Use a writable folder.
+1. Download and extract **Source code (zip)** from [v3.1.0-portable-preview.2](https://github.com/PragalbhShandilya/ai-brain-visualiser/releases/tag/v3.1.0-portable-preview.2) (or the [experimental branch source](https://github.com/PragalbhShandilya/ai-brain-visualiser/tree/experimental/windows-linux)). Use a writable folder.
 2. **Windows:** double-click `Start Visualiser.cmd`, or run this from PowerShell in the extracted folder:
 
    ```powershell
@@ -92,7 +92,13 @@ This is the same local visualiser running in your browser, not a native desktop 
 
 **First run:** The first full-dashboard visit highlights five real controls and walks through Setup, model choice, optional client connection, usage and Compact view. Use **Next**, **Back**, **Skip**, Escape or replay anytime with **Help**. You run any connection commands yourself; the guide never connects a provider or generates a prompt. Only your dismissal preference is saved in browser-local storage; no usage tracking. Direct compact links skip the automatic guide.
 
-**Compact usage view (experimental branch source only; not in preview.1):** Select **Compact view** in the browser header, or append `?view=compact` to the printed viewer URL. Use **Full dashboard** or Escape to restore the regular visualiser. The compact view displays selected Ollama model/status, reported input/output coverage, separate last native prompt/output rates, labeled live/wall throughput and supported device resources; other runtimes and controls remain in the full dashboard. Missing and disconnected values stay unavailable. The proportional split appears only when both reported totals are present and coverage is complete. The visual canvas stops drawing while compact; the same monitor and telemetry polling continue. Existing pause preference is restored on return. No additional packages, model calls or settings are used. The compact view is also available in the experimental Mac browser launcher (`python3 -I -B portable_app.py`); it is not a native desktop widget or tray.
+![Step 3 of the guided browser tour highlights real Ollama or Codex local client connection commands](docs/images/portable-tour-connect.png)
+
+![Step 4 highlights usage metrics with synthetic example data, distinguishing final counts and live events](docs/images/portable-tour-usage.png)
+
+*Actual offscreen WebKit preview of the guided controls using synthetic sample metrics, not a physical Windows or Linux device screenshot.*
+
+**Compact usage view (preview.2):** Select **Compact view** in the browser header, or append `?view=compact` to the printed viewer URL. Use **Full dashboard** or Escape to restore the regular visualiser. The compact view displays selected Ollama model/status, reported input/output coverage, separate last native prompt/output rates, labeled live/wall throughput and supported device resources; other runtimes and controls remain in the full dashboard. Missing and disconnected values stay unavailable. The proportional split appears only when both reported totals are present and coverage is complete. The visual canvas stops drawing while compact; the same monitor and telemetry polling continue. Existing pause preference is restored on return. No additional packages, model calls or settings are used. The compact view is also available in the experimental Mac browser launcher (`python3 -I -B portable_app.py`); it is not a native desktop widget or tray.
 
 | Linux labels · dark appearance | Windows labels · light appearance |
 |---|---|
